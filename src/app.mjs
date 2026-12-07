@@ -1,0 +1,1179 @@
+import {
+  createBackup,
+  normalizeText,
+  persistSnapshot,
+  searchBible,
+  validateBackup,
+} from './bible-core.mjs';
+
+const API_BASE = 'https://bible-api.com';
+const TRANSLATION = 'bpm';
+const DATA_STORAGE_KEY = 'biblia-viva:data';
+const STORAGE_KEYS = {
+  favorites: 'biblia-viva:favorites',
+  notes: 'biblia-viva:notes',
+  progress: 'biblia-viva:plan-progress',
+  position: 'biblia-viva:reader-position',
+};
+const STORAGE_FIELDS = {
+  [STORAGE_KEYS.favorites]: 'favorites',
+  [STORAGE_KEYS.notes]: 'notes',
+  [STORAGE_KEYS.progress]: 'completedDays',
+  [STORAGE_KEYS.position]: 'position',
+};
+
+const readingPlan = [
+  { title: 'Um novo começo', bookId: 'JHN', chapter: 1, reference: 'João 1' },
+  { title: 'O amor que transforma', bookId: 'JHN', chapter: 3, reference: 'João 3' },
+  { title: 'Uma oração de confiança', bookId: 'PSA', chapter: 23, reference: 'Salmos 23' },
+  { title: 'A paz em meio à espera', bookId: 'ISA', chapter: 40, reference: 'Isaías 40' },
+  { title: 'Coragem para seguir', bookId: 'JOS', chapter: 1, reference: 'Josué 1' },
+  { title: 'O caminho do amor', bookId: '1CO', chapter: 13, reference: '1 Coríntios 13' },
+  { title: 'Uma nova esperança', bookId: 'ROM', chapter: 8, reference: 'Romanos 8' },
+];
+
+const elements = {
+  status: document.querySelector('#status-message'),
+  bookSelect: document.querySelector('#book-select'),
+  chapterSelect: document.querySelector('#chapter-select'),
+  previous: document.querySelector('#previous-chapter'),
+  next: document.querySelector('#next-chapter'),
+  chapterTitle: document.querySelector('#chapter-title'),
+  chapterPosition: document.querySelector('#chapter-position'),
+  translationLabel: document.querySelector('#translation-label'),
+  verseList: document.querySelector('#verse-list'),
+  searchForm: document.querySelector('#search-form'),
+  searchInput: document.querySelector('#search-input'),
+  searchSummary: document.querySelector('#search-summary'),
+  searchSummaryText: document.querySelector('#search-summary-text'),
+  searchLoadMore: document.querySelector('#search-load-more'),
+  favoriteCount: document.querySelector('#favorite-count'),
+  favoritesList: document.querySelector('#favorites-list'),
+  planList: document.querySelector('#plan-list'),
+  planProgressLabel: document.querySelector('#plan-progress-label'),
+  planProgress: document.querySelector('.progress-track'),
+  planProgressFill: document.querySelector('#plan-progress-fill'),
+  exportBackup: document.querySelector('#export-backup'),
+  importBackup: document.querySelector('#import-backup'),
+  importFile: document.querySelector('#import-file'),
+  noteDialog: document.querySelector('#note-dialog'),
+  noteForm: document.querySelector('#note-form'),
+  noteTitle: document.querySelector('#note-dialog-title'),
+  noteReference: document.querySelector('#note-reference'),
+  noteVerse: document.querySelector('#note-verse'),
+  noteText: document.querySelector('#note-text'),
+  deleteNote: document.querySelector('#delete-note'),
+};
+
+const state = {
+  books: [],
+  searchBooks: [],
+  chaptersByBook: new Map(),
+  currentBookId: '',
+  currentChapter: 1,
+  currentVerses: [],
+  searchMatches: null,
+  searchTerm: '',
+  globalSearch: null,
+  activeView: 'reader',
+  focusedVerse: null,
+  noteTarget: null,
+  favorites: readStoredArray(STORAGE_KEYS.favorites),
+  notes: readStoredObject(STORAGE_KEYS.notes),
+  completedDays: readStoredArray(STORAGE_KEYS.progress),
+  position: readStoredPosition(),
+  requestVersion: 0,
+  searchRequestVersion: 0,
+};
+
+/**
+ * Lê um valor local e sinaliza dados inválidos sem ocultar a falha ao usuário.
+ * @param {string} key Chave do armazenamento local.
+ * @returns {unknown} Valor salvo ou um contêiner vazio quando não há dados.
+ */
+function readStoredValue(key) {
+  try {
+    const storedSnapshot = localStorage.getItem(DATA_STORAGE_KEY);
+    if (storedSnapshot) {
+      const snapshot = JSON.parse(storedSnapshot);
+      const field = STORAGE_FIELDS[key];
+      return snapshot && typeof snapshot === 'object' && field in snapshot
+        ? snapshot[field]
+        : null;
+    }
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof DOMException) {
+      console.error('[storage] Não foi possível ler os dados locais.', error);
+      showStatus('Não foi possível ler os dados salvos neste navegador. Seus dados locais podem estar indisponíveis ou inválidos.', true);
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Lê uma lista armazenada sem aceitar formatos inesperados.
+ * @param {string} key Chave do armazenamento local.
+ * @returns {Array<unknown>} Lista válida ou lista vazia.
+ */
+function readStoredArray(key) {
+  const value = readStoredValue(key);
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * Lê um objeto armazenado para as anotações.
+ * @param {string} key Chave do armazenamento local.
+ * @returns {Record<string, string>} Objeto válido ou objeto vazio.
+ */
+function readStoredObject(key) {
+  const value = readStoredValue(key);
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+/**
+ * Lê a posição salva, descartando referências estruturalmente inválidas.
+ * @returns {{bookId: string, chapter: number}|null} Posição ou ausência de posição.
+ */
+function readStoredPosition() {
+  const value = readStoredValue(STORAGE_KEYS.position);
+  return value && typeof value.bookId === 'string'
+    && Number.isInteger(value.chapter) && value.chapter > 0
+    ? { bookId: value.bookId, chapter: value.chapter }
+    : null;
+}
+
+/**
+ * Salva o estado completo em uma única chave para tornar importações atômicas.
+ * @param {string} key Chave do armazenamento local.
+ * @param {unknown} value Valor serializável.
+ * @returns {boolean} Indica se os dados foram persistidos.
+ */
+function persistValue(key, value) {
+  try {
+    const snapshot = {
+      version: 1,
+      favorites: state.favorites,
+      notes: state.notes,
+      completedDays: state.completedDays,
+      position: state.position,
+      [STORAGE_FIELDS[key]]: value,
+    };
+    persistSnapshot(localStorage, DATA_STORAGE_KEY, snapshot);
+    return true;
+  } catch (error) {
+    if (error instanceof DOMException) {
+      console.error('[storage] Não foi possível salvar os dados locais.', error);
+      showStatus('O navegador não permitiu salvar os dados. Verifique as configurações de armazenamento do site.', true);
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Apresenta uma mensagem acessível de estado ou erro da aplicação.
+ * @param {string} message Texto para a pessoa usuária.
+ * @param {boolean} isError Define a aparência de erro.
+ * @returns {void}
+ */
+function showStatus(message, isError = false) {
+  elements.status.textContent = message;
+  elements.status.hidden = !message;
+  elements.status.classList.toggle('is-error', isError);
+}
+
+/**
+ * Faz uma requisição JSON com tempo limite e mensagens de rede explícitas.
+ * @param {string} url Endereço da API.
+ * @returns {Promise<unknown>} Resposta JSON validada pelo status HTTP.
+ */
+async function requestJson(url) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`A fonte bíblica respondeu com erro (${response.status}).`);
+    }
+    return await response.json();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('A conexão demorou demais. Tente novamente.');
+    }
+    if (error instanceof TypeError) {
+      throw new Error('Não foi possível acessar a Bíblia online. Verifique sua conexão.');
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Carrega a lista de livros e retoma a posição salva quando ela ainda existe.
+ * @returns {Promise<void>}
+ */
+async function initializeApp() {
+  setReaderLoading(true);
+  try {
+    const data = await requestJson(`${API_BASE}/data/${TRANSLATION}`);
+    if (!data || !Array.isArray(data.books) || data.books.length === 0) {
+      throw new Error('A fonte bíblica não retornou uma lista de livros válida.');
+    }
+
+    state.books = data.books;
+    try {
+      state.searchBooks = await loadSearchCorpus(state.books);
+    } catch (error) {
+      // A falha do corpus local não impede a leitura normal dos capítulos.
+      console.error('[bible] Não foi possível preparar a busca local.', error);
+    }
+    elements.importBackup.disabled = false;
+    elements.importBackup.setAttribute('aria-disabled', 'false');
+    const savedPosition = state.position;
+    const canRestorePosition = savedPosition
+      && state.books.some((book) => book.id === savedPosition.bookId);
+    state.currentBookId = canRestorePosition ? savedPosition.bookId : state.books[0].id;
+    populateBookSelect();
+    let loaded = await loadChapter(
+      state.currentBookId,
+      canRestorePosition ? savedPosition.chapter : 1,
+    );
+    if (!loaded && canRestorePosition) {
+      state.currentBookId = state.books[0].id;
+      state.position = null;
+      populateBookSelect();
+      loaded = await loadChapter(state.currentBookId, 1);
+    }
+    if (!loaded) {
+      return;
+    }
+    renderFavorites();
+    renderPlan();
+  } catch (error) {
+    console.error('[bible] Falha ao iniciar a leitura.', error);
+    showStatus(error.message || 'Não foi possível carregar a Bíblia. Tente novamente.', true);
+    elements.chapterTitle.textContent = 'Não foi possível carregar';
+    renderEmptyVerses('Verifique sua conexão e atualize a página para tentar novamente.');
+  } finally {
+    setReaderLoading(false);
+  }
+}
+
+/**
+ * Lê o USFX incluído no app e mantém apenas livros conhecidos na lista BPM da API.
+ * @param {Array<{id: string, name: string}>} availableBooks Livros BPM disponíveis no leitor.
+ * @returns {Promise<Array<object>>} Corpus local estruturado para busca.
+ */
+async function loadSearchCorpus(availableBooks) {
+  const response = await fetch('./corpus/por-bpm.usfx.xml');
+  if (!response.ok) {
+    throw new Error(`O corpus local respondeu com erro (${response.status}).`);
+  }
+  const documentXml = new DOMParser().parseFromString(await response.text(), 'application/xml');
+  if (documentXml.querySelector('parsererror')) {
+    throw new Error('O corpus local BPM não contém XML válido.');
+  }
+
+  const availableById = new Map(availableBooks.map((book) => [book.id, book]));
+  const parsedById = new Map();
+  for (const xmlBook of documentXml.querySelectorAll('book')) {
+    const idElement = Array.from(xmlBook.children).find((element) => element.tagName === 'id');
+    const bookId = idElement?.getAttribute('id');
+    const apiBook = availableById.get(bookId);
+    if (!apiBook) {
+      continue;
+    }
+
+    const chaptersByNumber = new Map();
+    let activeChapter = null;
+    let activeVerse = null;
+    const ignoredTags = new Set(['f', 'x', 'fig', 'id', 'ide', 'h', 'toc', 'rem', 's', 'r', 'mt']);
+    const visit = (node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const tag = node.tagName;
+        if (tag === 'c') {
+          const number = Number(node.getAttribute('id'));
+          activeChapter = Number.isInteger(number) ? number : null;
+          activeVerse = null;
+          if (activeChapter !== null) {
+            chaptersByNumber.set(activeChapter, { chapter: activeChapter, verses: [] });
+          }
+          return;
+        }
+        if (tag === 'v') {
+          const number = Number.parseInt(node.getAttribute('id'), 10);
+          activeVerse = activeChapter !== null && Number.isInteger(number)
+            ? { number, text: '' }
+            : null;
+          if (activeVerse) {
+            chaptersByNumber.get(activeChapter).verses.push(activeVerse);
+          }
+          return;
+        }
+        if (tag === 've') {
+          activeVerse = null;
+          return;
+        }
+        if (ignoredTags.has(tag)) {
+          return;
+        }
+        for (const child of node.childNodes) {
+          visit(child);
+        }
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE && activeVerse) {
+        activeVerse.text += node.nodeValue;
+      }
+    };
+
+    for (const child of xmlBook.childNodes) {
+      visit(child);
+    }
+    parsedById.set(bookId, {
+      id: bookId,
+      name: apiBook.name,
+      chapters: [...chaptersByNumber.values()].map((chapter) => ({
+        ...chapter,
+        verses: chapter.verses
+          .map((verse) => ({ ...verse, text: verse.text.replace(/\s+/g, ' ').trim() }))
+          .filter((verse) => verse.text),
+      })),
+    });
+  }
+
+  // Mantém a ordem e a disponibilidade dos livros definidas pelo leitor BPM existente.
+  return availableBooks.flatMap((book) => (parsedById.has(book.id) ? [parsedById.get(book.id)] : []));
+}
+
+/**
+ * Preenche o seletor de livros usando os nomes fornecidos pela tradução.
+ * @returns {void}
+ */
+function populateBookSelect() {
+  elements.bookSelect.replaceChildren();
+  for (const book of state.books) {
+    const option = document.createElement('option');
+    option.value = book.id;
+    option.textContent = book.name;
+    elements.bookSelect.append(option);
+  }
+  elements.bookSelect.value = state.currentBookId;
+  elements.bookSelect.disabled = false;
+}
+
+/**
+ * Obtém e guarda em memória os capítulos de um livro.
+ * @param {string} bookId Identificador do livro na API.
+ * @returns {Promise<Array<{chapter: number}>>} Capítulos disponíveis.
+ */
+async function getChapters(bookId) {
+  if (state.chaptersByBook.has(bookId)) {
+    return state.chaptersByBook.get(bookId);
+  }
+
+  const data = await requestJson(`${API_BASE}/data/${TRANSLATION}/${encodeURIComponent(bookId)}`);
+  if (!data || !Array.isArray(data.chapters)) {
+    throw new Error('A fonte bíblica não retornou capítulos válidos para este livro.');
+  }
+  state.chaptersByBook.set(bookId, data.chapters);
+  return data.chapters;
+}
+
+/**
+ * Carrega um capítulo e atualiza os controles do leitor.
+ * @param {string} bookId Identificador do livro.
+ * @param {number|null} chapter Número do capítulo, ou nulo para o primeiro capítulo.
+ * @param {{focusVerse?: number, persistPosition?: boolean, searchRequestVersion?: number}} options Opções de destaque, persistência e validade da busca.
+ * @returns {Promise<boolean>} Indica se o capítulo foi carregado.
+ */
+async function loadChapter(bookId, chapter, options = {}) {
+  const requestVersion = ++state.requestVersion;
+  setReaderLoading(true);
+  state.searchMatches = null;
+  state.searchTerm = '';
+  state.globalSearch = null;
+  elements.searchInput.value = '';
+  elements.searchSummary.hidden = true;
+  elements.searchSummaryText.textContent = '';
+  elements.searchLoadMore.hidden = true;
+  try {
+    const chapters = await getChapters(bookId);
+    if (requestVersion !== state.requestVersion
+        || (options.searchRequestVersion !== undefined
+          && options.searchRequestVersion !== state.searchRequestVersion)) {
+      return false;
+    }
+    const targetChapter = chapter ?? chapters[0]?.chapter;
+    const requestedChapter = chapters.find((item) => Number(item.chapter) === Number(targetChapter));
+    if (!requestedChapter) {
+      throw new Error('Esse capítulo não foi encontrado na tradução selecionada.');
+    }
+    const data = await requestJson(`${API_BASE}/data/${TRANSLATION}/${encodeURIComponent(bookId)}/${requestedChapter.chapter}`);
+    if (requestVersion !== state.requestVersion
+        || (options.searchRequestVersion !== undefined
+          && options.searchRequestVersion !== state.searchRequestVersion)) {
+      return;
+    }
+    if (!data || !Array.isArray(data.verses)) {
+      throw new Error('A fonte bíblica não retornou os versículos deste capítulo.');
+    }
+
+    state.currentBookId = bookId;
+    state.currentChapter = Number(requestedChapter.chapter);
+    state.currentVerses = data.verses.map((verse) => ({
+      number: Number(verse.verse),
+      text: verse.text,
+      book: data.verses[0]?.book || getBookName(bookId),
+    }));
+    state.focusedVerse = options.focusVerse || null;
+    state.position = { bookId, chapter: state.currentChapter };
+    elements.bookSelect.value = bookId;
+    populateChapterSelect(chapters);
+    renderChapter();
+    if (state.focusedVerse) {
+      requestAnimationFrame(scrollToFocusedVerse);
+    }
+    if (options.persistPosition !== false && persistValue(STORAGE_KEYS.position, state.position)) {
+      showStatus('');
+    }
+    return true;
+  } catch (error) {
+    if (requestVersion !== state.requestVersion
+        || (options.searchRequestVersion !== undefined
+          && options.searchRequestVersion !== state.searchRequestVersion)) {
+      return false;
+    }
+    console.error('[bible] Falha ao carregar o capítulo.', error);
+    showStatus(error.message || 'Não foi possível carregar este capítulo.', true);
+    elements.bookSelect.value = state.currentBookId;
+    elements.chapterTitle.textContent = 'Leitura indisponível';
+    renderEmptyVerses('Tente novamente ou escolha outro capítulo.');
+    return false;
+  } finally {
+    if (requestVersion === state.requestVersion) {
+      setReaderLoading(false);
+    }
+  }
+}
+
+/**
+ * Atualiza o seletor de capítulos e os controles de navegação.
+ * @param {Array<{chapter: number}>} chapters Capítulos do livro ativo.
+ * @returns {void}
+ */
+function populateChapterSelect(chapters) {
+  elements.chapterSelect.replaceChildren();
+  for (const chapter of chapters) {
+    const option = document.createElement('option');
+    option.value = String(chapter.chapter);
+    option.textContent = String(chapter.chapter);
+    elements.chapterSelect.append(option);
+  }
+  elements.chapterSelect.value = String(state.currentChapter);
+  elements.chapterSelect.disabled = false;
+
+  const position = chapters.findIndex((item) => Number(item.chapter) === state.currentChapter);
+  elements.previous.disabled = position <= 0;
+  elements.next.disabled = position < 0 || position >= chapters.length - 1;
+}
+
+/**
+ * Mostra o capítulo e recria as ações de cada versículo.
+ * @returns {void}
+ */
+function renderChapter() {
+  if (state.globalSearch) {
+    renderGlobalSearchResults();
+    return;
+  }
+  const bookName = getBookName(state.currentBookId);
+  elements.chapterTitle.textContent = `${bookName} ${state.currentChapter}`;
+  elements.chapterPosition.textContent = `${state.currentVerses.length} versículos`;
+  elements.translationLabel.textContent = 'BÍBLIA PORTUGUESA MUNDIAL · BPM';
+  elements.verseList.replaceChildren();
+
+  const verses = state.searchMatches || state.currentVerses;
+  if (verses.length === 0) {
+    renderEmptyVerses(state.searchTerm ? 'Nenhum versículo corresponde à busca neste capítulo.' : 'Este capítulo não possui versículos disponíveis.');
+    return;
+  }
+
+  for (const verse of verses) {
+    elements.verseList.append(createVerseRow(verse, bookName));
+  }
+}
+
+/**
+ * Exibe somente a página atual da busca e preserva as ações locais por referência.
+ * @returns {void}
+ */
+function renderGlobalSearchResults() {
+  const { term, total, results } = state.globalSearch;
+  elements.chapterTitle.textContent = 'Resultados da busca';
+  elements.chapterPosition.textContent = `${total} resultado(s)`;
+  elements.translationLabel.textContent = 'BÍBLIA PORTUGUESA MUNDIAL · BPM';
+  elements.verseList.replaceChildren();
+
+  if (results.length === 0) {
+    renderEmptyVerses('Nenhum versículo corresponde à busca na Bíblia.');
+  } else {
+    for (const result of results) {
+      const entry = document.createElement('section');
+      entry.className = 'global-result';
+      const reference = document.createElement('button');
+      reference.className = 'reference-link global-result-reference';
+      reference.type = 'button';
+      reference.textContent = `${result.bookName} ${result.chapter}:${result.number}`;
+      reference.addEventListener('click', () => openVerse(result.bookId, result.chapter, result.number));
+      entry.append(reference, createVerseRow(
+        result,
+        result.bookName,
+        result.bookId,
+        result.chapter,
+      ));
+      elements.verseList.append(entry);
+    }
+  }
+
+  elements.searchSummaryText.textContent = `Busca na Bíblia: “${term}” · mostrando ${results.length} de ${total} resultado(s)`;
+  elements.searchLoadMore.hidden = results.length >= total;
+  elements.searchSummary.hidden = false;
+}
+
+/**
+ * Cria uma linha de versículo sem interpretar texto externo como HTML.
+ * @param {{number: number, text: string}} verse Versículo a exibir.
+ * @param {string} bookName Nome do livro para a referência.
+ * @param {string} bookId Livro do versículo.
+ * @param {number} chapter Capítulo do versículo.
+ * @returns {HTMLElement} Linha acessível com ações de favorito e anotação.
+ */
+function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter = state.currentChapter) {
+  const row = document.createElement('article');
+  const key = makeVerseKey(bookId, chapter, verse.number);
+  row.className = 'verse-row';
+  row.id = `verse-${bookId}-${chapter}-${verse.number}`;
+  if (state.focusedVerse === verse.number) {
+    row.classList.add('is-focused');
+  }
+
+  const number = document.createElement('span');
+  number.className = 'verse-number';
+  number.textContent = String(verse.number);
+
+  const text = document.createElement('p');
+  text.className = 'verse-text';
+  text.textContent = verse.text;
+
+  const actions = document.createElement('div');
+  actions.className = 'verse-actions';
+
+  const favoriteButton = document.createElement('button');
+  const isFavorite = state.favorites.some((item) => item.key === key);
+  favoriteButton.className = `verse-action${isFavorite ? ' is-saved' : ''}`;
+  favoriteButton.type = 'button';
+  favoriteButton.textContent = isFavorite ? '♥' : '♡';
+  favoriteButton.setAttribute('aria-label', isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+  favoriteButton.setAttribute('aria-pressed', String(isFavorite));
+  favoriteButton.addEventListener('click', () => toggleFavorite(verse, bookName, bookId, chapter));
+
+  const noteButton = document.createElement('button');
+  noteButton.className = 'verse-action';
+  noteButton.type = 'button';
+  noteButton.textContent = state.notes[key] ? '▤' : '＋';
+  noteButton.setAttribute('aria-label', state.notes[key] ? 'Editar anotação' : 'Adicionar anotação');
+  noteButton.addEventListener('click', () => openNoteDialog(verse, bookName, bookId, chapter));
+
+  actions.append(favoriteButton, noteButton);
+  row.append(number, text, actions);
+  return row;
+}
+
+/**
+ * Exibe uma mensagem dentro da área de leitura sem criar conteúdo HTML.
+ * @param {string} message Texto de estado.
+ * @returns {void}
+ */
+function renderEmptyVerses(message) {
+  const empty = document.createElement('p');
+  empty.className = 'empty-state';
+  empty.textContent = message;
+  elements.verseList.replaceChildren(empty);
+}
+
+/**
+ * Exibe ou oculta o estado de carregamento dos controles do leitor.
+ * @param {boolean} isLoading Estado atual da requisição.
+ * @returns {void}
+ */
+function setReaderLoading(isLoading) {
+  elements.bookSelect.disabled = isLoading || state.books.length === 0;
+  elements.chapterSelect.disabled = isLoading || !state.currentBookId;
+  const chapters = state.chaptersByBook.get(state.currentBookId) || [];
+  const position = chapters.findIndex((item) => Number(item.chapter) === state.currentChapter);
+  elements.previous.disabled = isLoading || position <= 0;
+  elements.next.disabled = isLoading || position < 0 || position >= chapters.length - 1;
+  elements.chapterTitle.setAttribute('aria-busy', String(isLoading));
+}
+
+/**
+ * Retorna o nome legível de um livro, ou o identificador como último recurso.
+ * @param {string} bookId Identificador do livro.
+ * @returns {string} Nome do livro.
+ */
+function getBookName(bookId) {
+  return state.books.find((book) => book.id === bookId)?.name || bookId;
+}
+
+/**
+ * Cria uma chave estável para favorito e anotação de um versículo.
+ * @param {string} bookId Identificador do livro.
+ * @param {number} chapter Número do capítulo.
+ * @param {number} verse Número do versículo.
+ * @returns {string} Chave local do versículo.
+ */
+function makeVerseKey(bookId, chapter, verse) {
+  return `${bookId}.${chapter}.${verse}`;
+}
+
+/**
+ * Adiciona ou remove um versículo da lista de favoritos.
+ * @param {{number: number, text: string}} verse Versículo ativo.
+ * @param {string} bookName Nome do livro.
+ * @returns {void}
+ */
+function toggleFavorite(verse, bookName, bookId = state.currentBookId, chapter = state.currentChapter) {
+  const key = makeVerseKey(bookId, chapter, verse.number);
+  const existingIndex = state.favorites.findIndex((item) => item.key === key);
+  const nextFavorites = state.favorites.filter((item) => item.key !== key);
+  if (existingIndex < 0) {
+    nextFavorites.unshift({
+      key,
+      bookId,
+      bookName,
+      chapter,
+      number: verse.number,
+      text: verse.text,
+    });
+  }
+  if (persistValue(STORAGE_KEYS.favorites, nextFavorites)) {
+    state.favorites = nextFavorites;
+    renderChapter();
+    renderFavorites();
+    showStatus(existingIndex >= 0 ? 'Versículo removido dos favoritos.' : 'Versículo salvo nos favoritos.');
+  }
+}
+
+/**
+ * Renderiza favoritos e anotações na área pessoal.
+ * @returns {void}
+ */
+function renderFavorites() {
+  elements.favoriteCount.textContent = String(state.favorites.length);
+  elements.favoritesList.replaceChildren();
+  if (state.favorites.length === 0) {
+    elements.favoritesList.append(createEmptyState('Seus versículos favoritos aparecerão aqui. Toque no coração ao lado de um versículo durante a leitura.'));
+    return;
+  }
+
+  for (const favorite of state.favorites) {
+    const card = document.createElement('article');
+    card.className = 'saved-card';
+    const top = document.createElement('div');
+    top.className = 'saved-card-top';
+
+    const reference = document.createElement('button');
+    reference.className = 'reference-link';
+    reference.type = 'button';
+    reference.textContent = `${favorite.bookName} ${favorite.chapter}:${favorite.number}`;
+    reference.addEventListener('click', () => openVerse(favorite.bookId, favorite.chapter, favorite.number));
+
+    const actions = document.createElement('div');
+    actions.className = 'saved-actions';
+    const noteButton = createTextButton(state.notes[favorite.key] ? 'Editar anotação' : 'Anotar', () => openNoteDialog(favorite, favorite.bookName));
+    const removeButton = createTextButton('Remover', () => removeFavorite(favorite.key));
+    actions.append(noteButton, removeButton);
+    top.append(reference, actions);
+
+    const verse = document.createElement('p');
+    verse.className = 'saved-verse';
+    verse.textContent = favorite.text;
+    card.append(top, verse);
+    if (state.notes[favorite.key]) {
+      const note = document.createElement('p');
+      note.className = 'saved-note';
+      note.textContent = state.notes[favorite.key];
+      card.append(note);
+    }
+    elements.favoritesList.append(card);
+  }
+}
+
+/**
+ * Remove um favorito e atualiza a persistência e a interface.
+ * @param {string} key Chave do versículo.
+ * @returns {void}
+ */
+function removeFavorite(key) {
+  const nextFavorites = state.favorites.filter((item) => item.key !== key);
+  if (persistValue(STORAGE_KEYS.favorites, nextFavorites)) {
+    state.favorites = nextFavorites;
+    renderFavorites();
+    renderChapter();
+    showStatus('Versículo removido dos favoritos.');
+  }
+}
+
+/**
+ * Cria um botão textual reutilizável para ações nas listas salvas.
+ * @param {string} label Texto e rótulo acessível do botão.
+ * @param {() => void} action Ação disparada ao clicar.
+ * @returns {HTMLButtonElement} Botão configurado.
+ */
+function createTextButton(label, action) {
+  const button = document.createElement('button');
+  button.className = 'text-button';
+  button.type = 'button';
+  button.textContent = label;
+  button.addEventListener('click', action);
+  return button;
+}
+
+/**
+ * Abre a anotação de um versículo, preenchendo o texto já salvo se existir.
+ * @param {{number: number, text: string, key?: string, bookId?: string, chapter?: number}} verse Versículo alvo.
+ * @param {string} bookName Nome do livro.
+ * @returns {void}
+ */
+function openNoteDialog(verse, bookName, bookId = verse.bookId || state.currentBookId, chapter = verse.chapter || state.currentChapter) {
+  const key = verse.key || makeVerseKey(bookId, chapter, verse.number);
+  state.noteTarget = { key, verse: verse.number, bookId, chapter };
+  elements.noteTitle.textContent = state.notes[key] ? 'Sua anotação' : 'Guardar uma reflexão';
+  elements.noteReference.textContent = `${bookName} ${chapter}:${verse.number}`;
+  elements.noteVerse.textContent = verse.text;
+  elements.noteText.value = state.notes[key] || '';
+  elements.deleteNote.hidden = !state.notes[key];
+  elements.noteDialog.showModal();
+  elements.noteText.focus();
+}
+
+/**
+ * Salva uma anotação ou remove a existente sem enviar conteúdo para a API.
+ * @param {string} value Texto da anotação.
+ * @returns {void}
+ */
+function saveNote(value) {
+  if (!state.noteTarget) {
+    return;
+  }
+  const text = value.trim();
+  const nextNotes = { ...state.notes };
+  if (text) {
+    nextNotes[state.noteTarget.key] = text;
+  } else {
+    delete nextNotes[state.noteTarget.key];
+  }
+  if (persistValue(STORAGE_KEYS.notes, nextNotes)) {
+    state.notes = nextNotes;
+    elements.noteDialog.close();
+    renderFavorites();
+    renderChapter();
+    showStatus(text ? 'Anotação salva neste navegador.' : 'Anotação removida.');
+  }
+}
+
+/**
+ * Abre o capítulo associado a um versículo e destaca a linha correspondente.
+ * @param {string} bookId Identificador do livro.
+ * @param {number} chapter Capítulo do versículo.
+ * @param {number} verse Número do versículo.
+ * @returns {Promise<void>}
+ */
+async function openVerse(bookId, chapter, verse) {
+  activateView('reader');
+  await loadChapter(bookId, chapter, { focusVerse: verse });
+}
+
+/**
+ * Rola até o versículo que foi aberto a partir de uma lista pessoal.
+ * @returns {void}
+ */
+function scrollToFocusedVerse() {
+  document.querySelector(`#verse-${state.currentBookId}-${state.currentChapter}-${state.focusedVerse}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/**
+ * Cria um estado vazio reutilizável em listas sem itens.
+ * @param {string} message Orientação exibida à pessoa usuária.
+ * @returns {HTMLElement} Elemento de estado vazio.
+ */
+function createEmptyState(message) {
+  const empty = document.createElement('p');
+  empty.className = 'empty-state';
+  empty.textContent = message;
+  return empty;
+}
+
+/**
+ * Gera um arquivo JSON com todas as coleções locais e a posição atual.
+ * @returns {void}
+ */
+function exportLocalBackup() {
+  const backup = createBackup({
+    favorites: state.favorites,
+    notes: state.notes,
+    completedDays: state.completedDays,
+    position: state.position,
+  });
+  const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `biblia-viva-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  window.setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 1000);
+  showStatus('Backup local exportado.');
+}
+
+/**
+ * Valida o arquivo inteiro antes da confirmação e da única gravação no armazenamento.
+ * @param {File} file Arquivo selecionado pela pessoa usuária.
+ * @returns {Promise<void>}
+ */
+async function importLocalBackup(file) {
+  try {
+    const parsed = JSON.parse(await file.text());
+    const availableBookIds = state.books.map((book) => book.id);
+    const backup = validateBackup(parsed, availableBookIds);
+    if (backup.position) {
+      const chapters = await getChapters(backup.position.bookId);
+      if (!chapters.some((item) => Number(item.chapter) === backup.position.chapter)) {
+        throw new TypeError('O backup aponta para um capítulo que não existe.');
+      }
+    }
+
+    const summary = [
+      `Favoritos: ${backup.favorites.length}`,
+      `anotações: ${Object.keys(backup.notes).length}`,
+      `dias concluídos: ${backup.completedDays.length}`,
+      backup.position
+        ? `posição: ${backup.position.bookId} ${backup.position.chapter}`
+        : 'sem posição salva',
+    ].join(' · ');
+    if (!window.confirm(`Importar este backup substituirá os dados locais atuais. ${summary}. Deseja continuar?`)) {
+      showStatus('Importação cancelada; seus dados não foram alterados.');
+      return;
+    }
+
+    // Uma única chamada setItem substitui tudo ou deixa o snapshot anterior intacto.
+    persistSnapshot(localStorage, DATA_STORAGE_KEY, { version: 1, ...backup });
+    state.favorites = backup.favorites;
+    state.notes = backup.notes;
+    state.completedDays = backup.completedDays;
+    state.position = backup.position;
+    renderFavorites();
+    renderPlan();
+
+    if (backup.position) {
+      await loadChapter(backup.position.bookId, backup.position.chapter, { persistPosition: false });
+    } else {
+      renderChapter();
+    }
+    showStatus('Backup importado; os dados locais anteriores foram substituídos.');
+  } catch (error) {
+    console.error('[storage] Falha ao importar o backup.', error);
+    let message = error.message || 'Não foi possível importar o backup. Seus dados não foram alterados.';
+    if (error instanceof SyntaxError) {
+      message = 'O arquivo selecionado não contém JSON válido. Seus dados não foram alterados.';
+    } else if (error instanceof DOMException) {
+      message = 'O navegador não permitiu salvar o backup importado. Seus dados atuais foram mantidos.';
+    }
+    showStatus(message, true);
+  }
+}
+
+/**
+ * Renderiza os sete dias do plano e atualiza a barra de progresso.
+ * @returns {void}
+ */
+function renderPlan() {
+  elements.planList.replaceChildren();
+  const completed = new Set(state.completedDays);
+  for (const [index, day] of readingPlan.entries()) {
+    const dayNumber = index + 1;
+    const card = document.createElement('article');
+    card.className = `plan-card${completed.has(dayNumber) ? ' is-complete' : ''}`;
+
+    const badge = document.createElement('span');
+    badge.className = 'plan-day';
+    badge.textContent = completed.has(dayNumber) ? '✓' : String(dayNumber).padStart(2, '0');
+
+    const description = document.createElement('div');
+    const title = document.createElement('h2');
+    title.className = 'plan-title';
+    title.textContent = day.title;
+    const reference = document.createElement('p');
+    reference.className = 'plan-reference';
+    reference.textContent = day.reference;
+    description.append(title, reference);
+
+    const actions = document.createElement('div');
+    actions.className = 'plan-actions';
+    const readButton = document.createElement('button');
+    readButton.className = 'secondary-button';
+    readButton.type = 'button';
+    readButton.textContent = 'Ler trecho';
+    readButton.addEventListener('click', () => openVerse(day.bookId, day.chapter, 1));
+    const completeButton = createTextButton(completed.has(dayNumber) ? 'Desmarcar' : 'Concluir', () => togglePlanDay(dayNumber));
+    actions.append(readButton, completeButton);
+
+    card.append(badge, description, actions);
+    elements.planList.append(card);
+  }
+
+  const progress = completed.size;
+  elements.planProgressLabel.textContent = `${progress} de ${readingPlan.length} dias`;
+  elements.planProgress.setAttribute('aria-valuenow', String(progress));
+  elements.planProgressFill.style.width = `${(progress / readingPlan.length) * 100}%`;
+}
+
+/**
+ * Marca ou desmarca um dia concluído e persiste o progresso local.
+ * @param {number} dayNumber Dia do plano, começando em um.
+ * @returns {void}
+ */
+function togglePlanDay(dayNumber) {
+  const completed = new Set(state.completedDays);
+  if (completed.has(dayNumber)) {
+    completed.delete(dayNumber);
+  } else {
+    completed.add(dayNumber);
+  }
+  const nextCompletedDays = [...completed].sort((a, b) => a - b);
+  if (persistValue(STORAGE_KEYS.progress, nextCompletedDays)) {
+    state.completedDays = nextCompletedDays;
+    renderPlan();
+  }
+}
+
+/**
+ * Alterna a seção visível e atualiza a navegação lateral.
+ * @param {'reader' | 'favorites' | 'plan'} view Seção a mostrar.
+ * @returns {void}
+ */
+function activateView(view) {
+  state.activeView = view;
+  for (const section of document.querySelectorAll('.view')) {
+    const isActive = section.id === `${view}-view`;
+    section.classList.toggle('is-visible', isActive);
+    section.hidden = !isActive;
+  }
+  for (const button of document.querySelectorAll('.nav-item')) {
+    button.classList.toggle('is-active', button.dataset.view === view);
+  }
+  if (view === 'favorites') {
+    renderFavorites();
+  }
+  if (view === 'plan') {
+    renderPlan();
+  }
+}
+
+/**
+ * Interpreta uma referência completa no formato "João 3:16" ou "Salmos 23".
+ * @param {string} query Consulta digitada.
+ * @returns {{book: string, chapter: number, firstVerse: number|null, lastVerse: number|null}|null} Referência ou nulo.
+ */
+function parseReference(query) {
+  const match = query.trim().match(/^(.+?)\s+(\d{1,3})(?::(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?)?$/);
+  if (!match) {
+    return null;
+  }
+  const normalizedBook = normalizeText(match[1]);
+  const book = state.books.find((item) => normalizeText(item.name) === normalizedBook);
+  if (!book) {
+    return null;
+  }
+  return {
+    book: book.id,
+    chapter: Number(match[2]),
+    firstVerse: match[3] ? Number(match[3]) : null,
+    lastVerse: match[4] ? Number(match[4]) : (match[3] ? Number(match[3]) : null),
+  };
+}
+
+/**
+ * Aplica busca por referência ou pesquisa textual local em todo o corpus disponível.
+ * @param {string} query Consulta já aparada.
+ * @param {number} searchRequestVersion Versão que impede buscas antigas de sobrescrever a atual.
+ * @returns {Promise<void>}
+ */
+async function runSearch(query, searchRequestVersion) {
+  if (searchRequestVersion !== state.searchRequestVersion) {
+    return;
+  }
+  const reference = parseReference(query);
+  if (reference) {
+    if (reference.chapter < 1
+        || (reference.firstVerse !== null && reference.firstVerse < 1)
+        || (reference.lastVerse !== null && reference.lastVerse < reference.firstVerse)) {
+      throw new Error('A referência contém um capítulo ou versículo inválido.');
+    }
+    state.globalSearch = null;
+    const chapters = await getChapters(reference.book);
+    if (searchRequestVersion !== state.searchRequestVersion) {
+      return;
+    }
+    if (!chapters.some((item) => Number(item.chapter) === reference.chapter)) {
+      throw new Error('Esse capítulo não existe na Bíblia selecionada.');
+    }
+    const chapterOptions = { searchRequestVersion };
+    if (reference.firstVerse !== null) {
+      chapterOptions.focusVerse = reference.firstVerse;
+    }
+    const loaded = await loadChapter(reference.book, reference.chapter, chapterOptions);
+    if (!loaded) {
+      return;
+    }
+    if (searchRequestVersion !== state.searchRequestVersion) {
+      return;
+    }
+    elements.searchInput.value = query;
+    if (reference.firstVerse !== null) {
+      const matches = state.currentVerses.filter((verse) => verse.number >= reference.firstVerse && verse.number <= reference.lastVerse);
+      if (matches.length === 0) {
+        throw new Error('O versículo indicado não existe neste capítulo.');
+      }
+      state.searchMatches = matches;
+      renderChapter();
+      elements.searchSummaryText.textContent = `Resultado para ${query}`;
+      elements.searchLoadMore.hidden = true;
+      elements.searchSummary.hidden = false;
+    }
+    return;
+  }
+
+  if (state.searchBooks.length === 0) {
+    throw new Error('A busca global local não está disponível. Confira se o arquivo do corpus está presente.');
+  }
+  const page = searchBible(state.searchBooks, query, { offset: 0, limit: 50 });
+  state.searchMatches = null;
+  state.searchTerm = '';
+  state.globalSearch = { term: query, total: page.total, results: page.results };
+  activateView('reader');
+  renderGlobalSearchResults();
+}
+
+/**
+ * Acrescenta uma página de até 50 itens, sem aumentar o DOM de uma só vez.
+ * @returns {void}
+ */
+function loadMoreSearchResults() {
+  if (!state.globalSearch || state.globalSearch.results.length >= state.globalSearch.total) {
+    return;
+  }
+  const offset = state.globalSearch.results.length;
+  const page = searchBible(state.searchBooks, state.globalSearch.term, { offset, limit: 50 });
+  state.globalSearch.results.push(...page.results);
+  renderGlobalSearchResults();
+}
+
+/**
+ * Registra os eventos de navegação, leitura, busca e anotações.
+ * @returns {void}
+ */
+function bindEvents() {
+  for (const button of document.querySelectorAll('.nav-item')) {
+    button.addEventListener('click', () => activateView(button.dataset.view));
+  }
+
+  elements.bookSelect.addEventListener('change', async () => {
+    await loadChapter(elements.bookSelect.value, null);
+  });
+
+  elements.chapterSelect.addEventListener('change', () => {
+    loadChapter(state.currentBookId, Number(elements.chapterSelect.value));
+  });
+
+  elements.previous.addEventListener('click', () => moveChapter(-1));
+  elements.next.addEventListener('click', () => moveChapter(1));
+  elements.exportBackup.addEventListener('click', exportLocalBackup);
+  elements.importBackup.addEventListener('click', () => elements.importFile.click());
+  elements.importFile.addEventListener('change', async () => {
+    const [file] = elements.importFile.files || [];
+    if (file) {
+      await importLocalBackup(file);
+    }
+    elements.importFile.value = '';
+  });
+
+  elements.searchForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const searchRequestVersion = ++state.searchRequestVersion;
+    const query = elements.searchInput.value.trim();
+    if (!query) {
+      state.searchMatches = null;
+      state.searchTerm = '';
+      state.globalSearch = null;
+      elements.searchSummary.hidden = true;
+      elements.searchSummaryText.textContent = '';
+      elements.searchLoadMore.hidden = true;
+      renderChapter();
+      showStatus('Digite uma referência ou uma palavra para buscar.', true);
+      return;
+    }
+    try {
+      await runSearch(query, searchRequestVersion);
+      if (searchRequestVersion === state.searchRequestVersion) {
+        showStatus('');
+      }
+    } catch (error) {
+      if (searchRequestVersion !== state.searchRequestVersion) {
+        return;
+      }
+      console.error('[bible] Falha na busca.', error);
+      showStatus(error.message || 'Não foi possível concluir a busca.', true);
+    }
+  });
+  elements.searchLoadMore.addEventListener('click', loadMoreSearchResults);
+
+  elements.noteForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveNote(elements.noteText.value);
+  });
+  elements.deleteNote.addEventListener('click', () => saveNote(''));
+  document.querySelector('#close-note').addEventListener('click', () => elements.noteDialog.close());
+  document.querySelector('#cancel-note').addEventListener('click', () => elements.noteDialog.close());
+}
+
+/**
+ * Move o leitor para o capítulo anterior ou seguinte do mesmo livro.
+ * @param {-1 | 1} direction Direção da navegação.
+ * @returns {Promise<void>}
+ */
+async function moveChapter(direction) {
+  try {
+    const chapters = await getChapters(state.currentBookId);
+    const currentIndex = chapters.findIndex((item) => Number(item.chapter) === state.currentChapter);
+    const target = chapters[currentIndex + direction];
+    if (target) {
+      await loadChapter(state.currentBookId, Number(target.chapter));
+    }
+  } catch (error) {
+    console.error('[bible] Falha ao navegar entre capítulos.', error);
+    showStatus(error.message || 'Não foi possível mudar de capítulo.', true);
+  }
+}
+
+bindEvents();
+initializeApp();

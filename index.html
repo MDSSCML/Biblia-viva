@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f2e9">
+    <meta name="description" content="Leia a Bíblia, guarde seus versículos favoritos e acompanhe seu plano de leitura.">
+    <title>Bíblia Viva — leitura com calma</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./src/app.mjs"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegação principal">
+        <a class="brand" href="#" aria-label="Bíblia Viva, início">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>Bíblia<span class="brand-light">Viva</span></span>
+        </a>
+
+        <p class="nav-label">SUA JORNADA</p>
+        <nav class="primary-nav">
+          <button class="nav-item is-active" type="button" data-view="reader">
+            <span aria-hidden="true">⌂</span> Ler a Bíblia
+          </button>
+          <button class="nav-item" type="button" data-view="favorites">
+            <span aria-hidden="true">♡</span> Favoritos
+            <span id="favorite-count" class="nav-count">0</span>
+          </button>
+          <button class="nav-item" type="button" data-view="plan">
+            <span aria-hidden="true">◷</span> Plano de leitura
+          </button>
+        </nav>
+
+        <div class="sidebar-note">
+          <span class="note-spark" aria-hidden="true">✦</span>
+          <p>Um momento de pausa, uma palavra de cada vez.</p>
+        </div>
+        <p class="sidebar-foot">BÍBLIA PORTUGUESA MUNDIAL</p>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <form id="search-form" class="search-form" role="search">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <label class="sr-only" for="search-input">Buscar referência ou palavra em toda a Bíblia</label>
+            <input id="search-input" type="search" autocomplete="off" placeholder="Referência ou palavra em toda a Bíblia">
+            <button type="submit">Buscar</button>
+          </form>
+          <span class="online-label"><span class="online-dot"></span> Leitura online</span>
+        </header>
+
+        <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+
+        <section id="reader-view" class="view is-visible" aria-labelledby="reader-heading">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">UM TEMPO PARA A PALAVRA</p>
+              <h1 id="reader-heading">Leia com calma.</h1>
+              <p class="intro-copy">Encontre um lugar tranquilo e siga no seu ritmo.</p>
+            </div>
+            <div class="daily-mark" aria-hidden="true"><span>✦</span></div>
+          </div>
+
+          <section class="reader-card" aria-label="Leitor bíblico">
+            <div class="reader-toolbar">
+              <div class="select-group">
+                <label for="book-select">LIVRO</label>
+                <select id="book-select" disabled aria-label="Selecionar livro"></select>
+              </div>
+              <div class="select-group chapter-select-group">
+                <label for="chapter-select">CAPÍTULO</label>
+                <select id="chapter-select" disabled aria-label="Selecionar capítulo"></select>
+              </div>
+              <div class="chapter-arrows" aria-label="Navegar capítulos">
+                <button id="previous-chapter" class="icon-button" type="button" aria-label="Capítulo anterior" disabled>←</button>
+                <button id="next-chapter" class="icon-button" type="button" aria-label="Próximo capítulo" disabled>→</button>
+              </div>
+            </div>
+
+            <div class="chapter-heading">
+              <div>
+                <p id="translation-label" class="eyebrow">BÍBLIA PORTUGUESA MUNDIAL</p>
+                <h2 id="chapter-title">Preparando sua leitura...</h2>
+              </div>
+              <span id="chapter-position" class="chapter-position"></span>
+            </div>
+
+            <div id="search-summary" class="search-summary" hidden>
+              <span id="search-summary-text"></span>
+              <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
+            </div>
+            <div id="verse-list" class="verse-list" aria-live="polite"></div>
+          </section>
+          <p class="source-caption">Leitura de capítulos: bible-api.com · Busca textual: corpus BPM local do eBible.org, domínio público.</p>
+        </section>
+
+        <section id="favorites-view" class="view" aria-labelledby="favorites-heading" hidden>
+          <div class="page-heading">
+            <p class="eyebrow">GUARDADOS PARA VOCÊ</p>
+            <h1 id="favorites-heading">Seus favoritos</h1>
+            <p class="intro-copy">Versículos que você escolheu guardar neste navegador.</p>
+          </div>
+          <div id="favorites-list" class="saved-list"></div>
+        </section>
+
+        <section id="plan-view" class="view" aria-labelledby="plan-heading" hidden>
+          <div class="page-heading">
+            <p class="eyebrow">UM PASSO DE CADA VEZ</p>
+            <h1 id="plan-heading">Sete dias de esperança</h1>
+            <p class="intro-copy">Uma jornada curta para criar espaço para a leitura diária.</p>
+          </div>
+          <div class="plan-progress">
+            <div class="progress-copy">
+              <span>Seu progresso</span>
+              <strong id="plan-progress-label">0 de 7 dias</strong>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Progresso do plano" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0">
+              <span id="plan-progress-fill"></span>
+            </div>
+          </div>
+          <div id="plan-list" class="plan-list"></div>
+        </section>
+
+        <footer class="main-footer">
+          <span>Feito para uma leitura tranquila.</span>
+          <span>Suas anotações ficam neste dispositivo.</span>
+          <div class="backup-actions" aria-label="Backup dos dados locais">
+            <button id="export-backup" class="text-button" type="button">Exportar backup</button>
+            <button id="import-backup" class="text-button" type="button" disabled aria-disabled="true">Importar backup</button>
+            <input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Selecionar arquivo de backup">
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <dialog id="note-dialog" class="note-dialog" aria-labelledby="note-dialog-title">
+      <form id="note-form" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">ANOTAÇÃO PESSOAL</p>
+            <h2 id="note-dialog-title">Guardar uma reflexão</h2>
+          </div>
+          <button id="close-note" class="icon-button" type="button" aria-label="Fechar">×</button>
+        </div>
+        <p id="note-reference" class="note-reference"></p>
+        <blockquote id="note-verse" class="note-verse"></blockquote>
+        <label class="sr-only" for="note-text">Sua anotação</label>
+        <textarea id="note-text" rows="5" maxlength="2000" placeholder="Escreva sua reflexão..."></textarea>
+        <div class="dialog-actions">
+          <button id="delete-note" class="text-button delete-button" type="button" hidden>Excluir anotação</button>
+          <span class="action-spacer"></span>
+          <button id="cancel-note" class="secondary-button" type="button">Cancelar</button>
+          <button class="primary-button" type="submit">Salvar anotação</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

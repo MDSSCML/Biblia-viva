@@ -1,0 +1,174 @@
+/**
+ * Normaliza texto para que buscas não dependam de acentos, caixa ou espaços.
+ * @param {string} text Texto original.
+ * @returns {string} Texto em minúsculas, sem diacríticos e com espaços uniformes.
+ */
+export function normalizeText(text) {
+  return String(text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Filtra os versos do capítulo atual por texto ou número do versículo.
+ * @param {Array<{number: number, text: string}>} verses Versos carregados.
+ * @param {string} query Texto digitado na busca.
+ * @returns {Array<{number: number, text: string}>} Versos que correspondem à busca.
+ */
+export function searchChapter(verses, query) {
+  const normalizedQuery = normalizeText(query);
+  if (!normalizedQuery || !Array.isArray(verses)) {
+    return [];
+  }
+
+  if (/^\d+$/.test(normalizedQuery)) {
+    return verses.filter((verse) => String(verse.number) === normalizedQuery);
+  }
+
+  return verses.filter((verse) => normalizeText(verse.text).includes(normalizedQuery));
+}
+
+/**
+ * Busca texto em todos os livros de um corpus local mantendo referências completas.
+ * @param {Array<{id: string, name: string, chapters: Array<{chapter: number, verses: Array<{number: number, text: string}>}>}>} books Livros disponíveis na tradução.
+ * @param {string} query Texto procurado.
+ * @param {{offset?: number, limit?: number}} options Janela de resultados.
+ * @returns {{total: number, results: Array<object>}} Contagem total e página de resultados.
+ */
+export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
+  const normalizedQuery = normalizeText(query);
+  if (!normalizedQuery || !Array.isArray(books)) {
+    return { total: 0, results: [] };
+  }
+
+  const matches = [];
+  for (const book of books) {
+    if (!book || typeof book.id !== 'string' || typeof book.name !== 'string' || !Array.isArray(book.chapters)) {
+      continue;
+    }
+    for (const chapter of book.chapters) {
+      if (!chapter || !Array.isArray(chapter.verses)) {
+        continue;
+      }
+      for (const verse of chapter.verses) {
+        if (verse && normalizeText(verse.text).includes(normalizedQuery)) {
+          matches.push({
+            bookId: book.id,
+            bookName: book.name,
+            chapter: Number(chapter.chapter),
+            number: Number(verse.number),
+            text: verse.text,
+          });
+        }
+      }
+    }
+  }
+
+  // A interface pede páginas pequenas para não criar centenas de nós DOM de uma vez.
+  const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 50;
+  return { total: matches.length, results: matches.slice(safeOffset, safeOffset + safeLimit) };
+}
+
+/**
+ * Valida e normaliza os dados de um backup, sem alterar o armazenamento.
+ * @param {unknown} value Conteúdo JSON importado.
+ * @param {string[]|null} availableBookIds Livros conhecidos, quando já carregados.
+ * @returns {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: {bookId: string, chapter: number}|null}}
+ */
+export function validateBackup(value, availableBookIds = null) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1) {
+    throw new TypeError('O arquivo não é um backup Bíblia Viva compatível.');
+  }
+  if (typeof value.exportedAt !== 'string' || !Number.isFinite(Date.parse(value.exportedAt))) {
+    throw new TypeError('O backup não contém uma data de exportação válida.');
+  }
+
+  const { favorites, notes, completedDays, position } = value;
+  if (!Array.isArray(favorites) || !notes || typeof notes !== 'object' || Array.isArray(notes)
+      || !Array.isArray(completedDays)) {
+    throw new TypeError('O backup contém coleções inválidas.');
+  }
+
+  const validBookId = (bookId) => typeof bookId === 'string' && /^[A-Za-z0-9]+$/.test(bookId)
+    && (!availableBookIds || availableBookIds.includes(bookId));
+  const validVerseKey = (key) => typeof key === 'string'
+    && /^[A-Za-z0-9]+\.\d+\.\d+$/.test(key)
+    && validBookId(key.split('.')[0]);
+  const favoriteKeys = new Set();
+  const checkedFavorites = favorites.map((favorite) => {
+    if (!favorite || typeof favorite !== 'object' || Array.isArray(favorite)
+        || !validBookId(favorite.bookId)
+        || !Number.isInteger(favorite.chapter) || favorite.chapter < 1 || favorite.chapter > 150
+        || !Number.isInteger(favorite.number) || favorite.number < 1 || favorite.number > 200
+        || favorite.key !== `${favorite.bookId}.${favorite.chapter}.${favorite.number}`
+        || favoriteKeys.has(favorite.key)
+        || typeof favorite.bookName !== 'string' || typeof favorite.text !== 'string') {
+      throw new TypeError('O backup contém um favorito inválido.');
+    }
+    favoriteKeys.add(favorite.key);
+    return { ...favorite };
+  });
+
+  const checkedNotes = {};
+  for (const [key, text] of Object.entries(notes)) {
+    if (!validVerseKey(key) || typeof text !== 'string' || text.length > 2000) {
+      throw new TypeError('O backup contém uma anotação inválida.');
+    }
+    checkedNotes[key] = text;
+  }
+
+  const checkedDays = [...new Set(completedDays)];
+  if (checkedDays.length !== completedDays.length
+      || checkedDays.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) {
+    throw new TypeError('O backup contém progresso de leitura inválido.');
+  }
+
+  let checkedPosition = null;
+  if (position !== null) {
+    if (!position || typeof position !== 'object' || Array.isArray(position)
+        || !validBookId(position.bookId)
+        || !Number.isInteger(position.chapter) || position.chapter < 1 || position.chapter > 150) {
+      throw new TypeError('O backup contém uma posição de leitura inválida.');
+    }
+    checkedPosition = { bookId: position.bookId, chapter: position.chapter };
+  }
+
+  return {
+    favorites: checkedFavorites,
+    notes: checkedNotes,
+    completedDays: [...checkedDays].sort((a, b) => a - b),
+    position: checkedPosition,
+  };
+}
+
+/**
+ * Cria uma representação de backup independente do estado mutável da aplicação.
+ * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null}} data Dados locais.
+ * @param {string} exportedAt Data/hora do backup.
+ * @returns {object} Objeto pronto para serialização JSON.
+ */
+export function createBackup(data, exportedAt = new Date().toISOString()) {
+  return {
+    version: 1,
+    exportedAt,
+    favorites: data.favorites.map((item) => ({ ...item })),
+    notes: { ...data.notes },
+    completedDays: [...data.completedDays],
+    position: data.position ? { ...data.position } : null,
+  };
+}
+
+/**
+ * Substitui um snapshot com uma única gravação, evitando atualizações parciais.
+ * @param {{setItem: Function}} storage Armazenamento compatível com Storage.
+ * @param {string} key Chave canônica do estado local.
+ * @param {object} snapshot Dados completos a persistir.
+ * @returns {void}
+ */
+export function persistSnapshot(storage, key, snapshot) {
+  storage.setItem(key, JSON.stringify(snapshot));
+}
