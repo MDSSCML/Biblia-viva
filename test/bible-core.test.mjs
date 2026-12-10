@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createBackup,
+  formatVerseForSharing,
   normalizeText,
   persistSnapshot,
   searchBible,
   searchChapter,
+  shareVerseText,
   validateBackup,
 } from '../src/bible-core.mjs';
 
@@ -162,6 +164,84 @@ test('busca global retorna resultados vazios para consulta vazia ou corpus ausen
   // Confere que não há exceção nem resultados inventados.
   assert.deepEqual(emptyQuery, { total: 0, results: [] });
   assert.deepEqual(emptyCorpus, { total: 0, results: [] });
+});
+
+test('formata o texto compartilhado com referência e tradução', () => {
+  // Prepara um versículo com espaços extras.
+  const verse = {
+    bookName: '  João ',
+    chapter: 3,
+    number: 16,
+    text: '  Porque Deus amou o mundo.  ',
+  };
+
+  // Formata o texto que será enviado ao menu de compartilhamento ou copiado.
+  const result = formatVerseForSharing(verse);
+
+  // Confere referência, texto e identificação da tradução.
+  assert.equal(result, 'João 3:16\nPorque Deus amou o mundo.\n\nBíblia Portuguesa Mundial (BPM)');
+});
+
+test('rejeita dados incompletos ao formatar um versículo para compartilhar', () => {
+  // Prepara dados de referência e texto inválidos.
+  const invalidVerses = [
+    { bookName: 'João', chapter: 0, number: 16, text: 'Texto.' },
+    { bookName: 'João', chapter: 3, number: 0, text: 'Texto.' },
+    { bookName: 'João', chapter: 3, number: 16, text: '  ' },
+  ];
+
+  // Confere que nenhum conteúdo sem referência válida pode ser compartilhado.
+  for (const verse of invalidVerses) {
+    assert.throws(() => formatVerseForSharing(verse), /dados do versículo não são válidos/);
+  }
+});
+
+test('usa o compartilhamento nativo antes da cópia quando ambos estão disponíveis', async () => {
+  // Prepara ações simuladas para os dois recursos do dispositivo.
+  const calls = [];
+
+  // Executa o compartilhamento com ambas as opções disponíveis.
+  const result = await shareVerseText('João 3:16\nTexto.', {
+    share: async (text) => calls.push(['share', text]),
+    copy: async (text) => calls.push(['copy', text]),
+  });
+
+  // Confere que o menu nativo foi escolhido e a área de transferência não foi usada.
+  assert.equal(result, 'shared');
+  assert.deepEqual(calls, [['share', 'João 3:16\nTexto.']]);
+});
+
+test('copia o texto quando o compartilhamento nativo não está disponível', async () => {
+  // Prepara uma ação de cópia simulada.
+  const copied = [];
+
+  // Executa o fallback para a área de transferência.
+  const result = await shareVerseText('João 3:16\nTexto.', {
+    copy: async (text) => copied.push(text),
+  });
+
+  // Confere o resultado e o texto copiado.
+  assert.equal(result, 'copied');
+  assert.deepEqual(copied, ['João 3:16\nTexto.']);
+});
+
+test('retorna o modo manual se nenhum recurso de compartilhamento estiver disponível', async () => {
+  // Executa sem APIs do dispositivo.
+  const result = await shareVerseText('João 3:16\nTexto.');
+
+  // Confere que a interface pode oferecer o texto para cópia manual.
+  assert.equal(result, 'manual');
+});
+
+test('propaga falhas da ação de compartilhamento sem simular sucesso', async () => {
+  // Prepara uma falha da plataforma para não indicar sucesso indevido.
+  const failure = new Error('compartilhamento indisponível');
+
+  // Confere que o erro continua disponível para a interface comunicar a falha.
+  await assert.rejects(
+    shareVerseText('João 3:16\nTexto.', { copy: async () => { throw failure; } }),
+    failure,
+  );
 });
 
 test('cria e valida um backup completo com posição de leitura', () => {

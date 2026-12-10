@@ -154,5 +154,22 @@
         </div>
       </form>
     </dialog>
+
+    <dialog id="share-dialog" class="note-dialog" aria-labelledby="share-dialog-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">COMPARTILHAR</p>
+          <h2 id="share-dialog-title">Compartilhar versículo</h2>
+        </div>
+        <button id="close-share" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p class="share-instructions">O compartilhamento automático não está disponível. Copie o texto abaixo para enviar.</p>
+      <label class="sr-only" for="share-text">Texto do versículo para compartilhar</label>
+      <textarea id="share-text" rows="5" readonly></textarea>
+      <div class="dialog-actions">
+        <span class="action-spacer"></span>
+        <button id="copy-share-text" class="primary-button" type="button">Copiar texto</button>
+      </div>
+    </dialog>
   </body>
 </html>

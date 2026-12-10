@@ -74,6 +74,50 @@ export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
 }
 
 /**
+ * Formata um versículo completo para compartilhar fora do aplicativo.
+ * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados do versículo.
+ * @returns {string} Referência, texto e nome da tradução.
+ */
+export function formatVerseForSharing(verse) {
+  if (!verse || typeof verse.bookName !== 'string' || !verse.bookName.trim()
+      || !Number.isInteger(verse.chapter) || verse.chapter < 1
+      || !Number.isInteger(verse.number) || verse.number < 1
+      || typeof verse.text !== 'string' || !verse.text.trim()) {
+    throw new TypeError('Os dados do versículo não são válidos para compartilhamento.');
+  }
+
+  return `${verse.bookName.trim()} ${verse.chapter}:${verse.number}\n${verse.text.trim()}\n\nBíblia Portuguesa Mundial (BPM)`;
+}
+
+/**
+ * Usa o compartilhamento nativo, a cópia para a área de transferência ou informa que só há texto manual.
+ * @param {string} text Texto formatado para compartilhar.
+ * @param {{share?: (text: string) => Promise<void>, copy?: (text: string) => Promise<void>}} actions Ações da plataforma.
+ * @returns {Promise<'shared'|'copied'|'manual'>} Caminho usado para compartilhar.
+ */
+export async function shareVerseText(text, { share, copy } = {}) {
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new TypeError('O texto do versículo está vazio.');
+  }
+  if (share !== undefined && typeof share !== 'function') {
+    throw new TypeError('A ação de compartilhamento não é válida.');
+  }
+  if (copy !== undefined && typeof copy !== 'function') {
+    throw new TypeError('A ação de cópia não é válida.');
+  }
+
+  if (share) {
+    await share(text);
+    return 'shared';
+  }
+  if (copy) {
+    await copy(text);
+    return 'copied';
+  }
+  return 'manual';
+}
+
+/**
  * Valida e normaliza os dados de um backup, sem alterar o armazenamento.
  * @param {unknown} value Conteúdo JSON importado.
  * @param {string[]|null} availableBookIds Livros conhecidos, quando já carregados.

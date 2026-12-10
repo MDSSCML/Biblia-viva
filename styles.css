@@ -19,10 +19,12 @@
 }
 
 body {
-  min-width: 320px;
+  min-width: 0;
   margin: 0;
   background: var(--page);
   color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 button,
@@ -94,7 +96,7 @@ a:focus-visible {
 .nav-label,
 .sidebar-foot {
   color: rgba(242, 240, 228, 0.55);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.6px;
 }
@@ -164,7 +166,7 @@ a:focus-visible {
 
 .sidebar-foot {
   margin: 22px 4px 0;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 1px;
 }
 
@@ -209,7 +211,7 @@ a:focus-visible {
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .search-form input::placeholder {
@@ -224,7 +226,7 @@ a:focus-visible {
   border-radius: 6px;
   background: var(--green);
   color: white;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
   transition: background 160ms ease;
 }
@@ -239,7 +241,7 @@ a:focus-visible {
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -258,7 +260,7 @@ a:focus-visible {
   border-radius: 8px;
   background: #fff8e9;
   color: #684f2c;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -288,7 +290,7 @@ a:focus-visible {
 .eyebrow {
   margin: 0 0 10px;
   color: #8b846f;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 1.8px;
 }
@@ -316,7 +318,7 @@ h1 {
 .intro-copy {
   margin: 10px 0 0;
   color: #7d827a;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
@@ -356,7 +358,7 @@ h1 {
 
 .select-group label {
   color: #96978d;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 1.25px;
 }
@@ -415,20 +417,20 @@ h1 {
 
 .chapter-heading .eyebrow {
   margin-bottom: 7px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .chapter-heading h2 {
   margin: 0;
   color: #2c4236;
-  font-size: 27px;
+  font-size: 30px;
   letter-spacing: -0.5px;
 }
 
 .chapter-position {
   padding-bottom: 4px;
   color: #9a9b91;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -442,7 +444,7 @@ h1 {
   border-radius: 6px;
   background: var(--green-soft);
   color: #456351;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .search-summary[hidden],
@@ -457,7 +459,7 @@ h1 {
 
 .global-result-reference {
   margin-left: 41px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .global-result .verse-row {
@@ -494,7 +496,7 @@ h1 {
   padding-top: 4px;
   color: #b28a58;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 12px;
+  font-size: 14px;
   text-align: right;
 }
 
@@ -502,7 +504,7 @@ h1 {
   margin: 0;
   color: #4a544c;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.8;
   white-space: pre-line;
 }
@@ -522,8 +524,8 @@ h1 {
 
 .verse-action {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  min-height: 40px;
   place-items: center;
   border: 0;
   border-radius: 6px;
@@ -544,7 +546,7 @@ h1 {
   padding: 43px 20px;
   color: #858a81;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.7;
   text-align: center;
 }
@@ -552,7 +554,7 @@ h1 {
 .source-caption {
   margin: 12px 2px 0;
   color: #99998f;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .page-heading {
@@ -591,7 +593,7 @@ h1 {
   background: transparent;
   color: var(--green);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 16px;
+  font-size: 17px;
   text-align: left;
 }
 
@@ -604,7 +606,7 @@ h1 {
   margin: 13px 0 0;
   color: #596159;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.7;
 }
 
@@ -614,7 +616,7 @@ h1 {
   border-left: 2px solid #d5bd98;
   background: #faf8f2;
   color: #77776d;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-line;
 }
@@ -630,7 +632,7 @@ h1 {
   border-radius: 5px;
   background: transparent;
   color: #768074;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .text-button:hover {
@@ -651,7 +653,7 @@ h1 {
   gap: 12px;
   margin-bottom: 11px;
   color: #7c8279;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .progress-copy strong {
@@ -704,14 +706,14 @@ h1 {
   margin: 0;
   color: #35493b;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 400;
 }
 
 .plan-reference {
   margin: 5px 0 0;
   color: #91958b;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .plan-actions {
@@ -727,7 +729,7 @@ h1 {
   border-radius: 6px;
   background: #fffefa;
   color: #536354;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .secondary-button:hover {
@@ -743,7 +745,7 @@ h1 {
   padding-top: 15px;
   border-top: 1px solid rgba(84, 95, 82, 0.1);
   color: #9a9b91;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .backup-actions {
@@ -754,7 +756,7 @@ h1 {
 
 .backup-actions .text-button {
   color: var(--green);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .backup-actions button:disabled {
@@ -794,14 +796,14 @@ h1 {
   margin: 19px 0 5px;
   color: #9b815b;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .note-verse {
   margin: 0 0 15px;
   color: #777d73;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.65;
 }
 
@@ -814,7 +816,7 @@ h1 {
   border-radius: 7px;
   background: #fffefa;
   color: #39483e;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.6;
 }
 
@@ -886,6 +888,7 @@ h1 {
   .sidebar {
     position: sticky;
     inset: 0 0 auto;
+    flex-wrap: wrap;
     width: 100%;
     height: auto;
     padding: 11px 16px 9px;
@@ -896,7 +899,7 @@ h1 {
 
   .brand {
     gap: 8px;
-    font-size: 18px;
+    font-size: 19px;
   }
 
   .brand-mark {
@@ -917,10 +920,10 @@ h1 {
   }
 
   .nav-item {
-    min-height: 38px;
+    min-height: 44px;
     gap: 6px;
     padding: 0 8px;
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .nav-item > span:first-child {
@@ -930,7 +933,7 @@ h1 {
 
   .nav-count {
     margin-left: 0;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .main-content {
@@ -951,12 +954,12 @@ h1 {
   }
 
   .search-form input {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .search-form button {
     padding: 0 10px;
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .online-label {
@@ -985,7 +988,7 @@ h1 {
 
   .select-group select {
     max-width: 148px;
-    font-size: 14px;
+    font-size: 16px;
   }
 
   .chapter-select-group select {
@@ -1008,11 +1011,11 @@ h1 {
   }
 
   .chapter-heading h2 {
-    font-size: 23px;
+    font-size: 26px;
   }
 
   .chapter-position {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .verse-list {
@@ -1026,7 +1029,7 @@ h1 {
   }
 
   .verse-text {
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1.72;
   }
 
@@ -1036,8 +1039,8 @@ h1 {
   }
 
   .verse-action {
-    width: 26px;
-    height: 28px;
+    width: 36px;
+    min-height: 40px;
   }
 
   .main-footer {
@@ -1065,13 +1068,17 @@ h1 {
 
 @media (max-width: 420px) {
   .sidebar {
+    gap: 8px;
+  }
+
+  .sidebar {
     padding-right: 9px;
     padding-left: 10px;
   }
 
   .brand {
     gap: 6px;
-    font-size: 16px;
+    font-size: 18px;
   }
 
   .brand-mark {
@@ -1080,8 +1087,17 @@ h1 {
   }
 
   .nav-item {
-    padding: 0 6px;
-    font-size: 10px;
+    flex: 1 1 0;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 5px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  .primary-nav {
+    flex: 1 0 100%;
+    justify-content: space-between;
   }
 
   .main-content {
@@ -1107,8 +1123,19 @@ h1 {
     max-width: 123px;
   }
 
+  .verse-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
   .verse-actions {
-    flex-direction: column;
+    flex-direction: row;
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .saved-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .note-dialog {
@@ -1118,6 +1145,18 @@ h1 {
   .dialog-actions {
     flex-wrap: wrap;
   }
+}
+
+.share-instructions {
+  margin: 18px 0 10px;
+  color: #777d73;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.note-dialog textarea[readonly] {
+  min-height: 120px;
+  resize: vertical;
 }
 
 @media (prefers-reduced-motion: reduce) {

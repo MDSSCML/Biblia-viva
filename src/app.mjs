@@ -1,8 +1,10 @@
 import {
   createBackup,
+  formatVerseForSharing,
   normalizeText,
   persistSnapshot,
   searchBible,
+  shareVerseText,
   validateBackup,
 } from './bible-core.mjs';
 
@@ -63,6 +65,8 @@ const elements = {
   noteVerse: document.querySelector('#note-verse'),
   noteText: document.querySelector('#note-text'),
   deleteNote: document.querySelector('#delete-note'),
+  shareDialog: document.querySelector('#share-dialog'),
+  shareText: document.querySelector('#share-text'),
 };
 
 const state = {
@@ -589,7 +593,16 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   noteButton.setAttribute('aria-label', state.notes[key] ? 'Editar anotação' : 'Adicionar anotação');
   noteButton.addEventListener('click', () => openNoteDialog(verse, bookName, bookId, chapter));
 
-  actions.append(favoriteButton, noteButton);
+  const shareButton = document.createElement('button');
+  shareButton.className = 'verse-action';
+  shareButton.type = 'button';
+  shareButton.textContent = '↗';
+  shareButton.setAttribute('aria-label', `Compartilhar ${bookName} ${chapter}:${verse.number}`);
+  shareButton.addEventListener('click', () => {
+    shareVerse({ bookName, chapter, number: verse.number, text: verse.text });
+  });
+
+  actions.append(favoriteButton, noteButton, shareButton);
   row.append(number, text, actions);
   return row;
 }
@@ -696,8 +709,11 @@ function renderFavorites() {
     const actions = document.createElement('div');
     actions.className = 'saved-actions';
     const noteButton = createTextButton(state.notes[favorite.key] ? 'Editar anotação' : 'Anotar', () => openNoteDialog(favorite, favorite.bookName));
+    const shareButton = createTextButton('Compartilhar', () => {
+      shareVerse(favorite);
+    });
     const removeButton = createTextButton('Remover', () => removeFavorite(favorite.key));
-    actions.append(noteButton, removeButton);
+    actions.append(noteButton, shareButton, removeButton);
     top.append(reference, actions);
 
     const verse = document.createElement('p');
@@ -742,6 +758,58 @@ function createTextButton(label, action) {
   button.textContent = label;
   button.addEventListener('click', action);
   return button;
+}
+
+/**
+ * Mostra o texto do versículo para cópia manual quando a plataforma não pode compartilhá-lo.
+ * @param {string} text Texto completo do versículo e da referência.
+ * @returns {void}
+ */
+function showManualShareDialog(text) {
+  elements.shareText.value = text;
+  elements.shareDialog.showModal();
+  elements.shareText.focus();
+  elements.shareText.select();
+}
+
+/**
+ * Compartilha o versículo pelo menu nativo ou copia o texto, com alternativa manual em caso de falha.
+ * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados completos do versículo.
+ * @returns {Promise<void>}
+ */
+async function shareVerse(verse) {
+  let text = '';
+  try {
+    text = formatVerseForSharing(verse);
+    const result = await shareVerseText(text, {
+      share: typeof navigator.share === 'function'
+        ? (value) => navigator.share({ title: 'Versículo bíblico', text: value })
+        : undefined,
+      copy: typeof navigator.clipboard?.writeText === 'function'
+        ? (value) => navigator.clipboard.writeText(value)
+        : undefined,
+    });
+
+    if (result === 'shared') {
+      showStatus('Menu de compartilhamento aberto.');
+    } else if (result === 'copied') {
+      showStatus('Versículo copiado para compartilhar.');
+    } else {
+      showManualShareDialog(text);
+      showStatus('Selecione o texto do versículo e copie para compartilhar.');
+    }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+    console.error('[share] Não foi possível compartilhar o versículo.', error);
+    if (text) {
+      showManualShareDialog(text);
+      showStatus('Não foi possível copiar automaticamente. Selecione o texto para copiá-lo.', true);
+    } else {
+      showStatus(error.message || 'Não foi possível preparar este versículo para compartilhar.', true);
+    }
+  }
 }
 
 /**
@@ -1151,9 +1219,28 @@ function bindEvents() {
     event.preventDefault();
     saveNote(elements.noteText.value);
   });
+  document.querySelector('#copy-share-text').addEventListener('click', async () => {
+    if (typeof navigator.clipboard?.writeText !== 'function') {
+      elements.shareText.focus();
+      elements.shareText.select();
+      showStatus('Cópia automática indisponível. Selecione o texto e copie manualmente.', true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(elements.shareText.value);
+      elements.shareDialog.close();
+      showStatus('Versículo copiado para compartilhar.');
+    } catch (error) {
+      console.error('[share] Não foi possível copiar o versículo.', error);
+      elements.shareText.focus();
+      elements.shareText.select();
+      showStatus('Cópia automática indisponível. Selecione o texto e copie manualmente.', true);
+    }
+  });
   elements.deleteNote.addEventListener('click', () => saveNote(''));
   document.querySelector('#close-note').addEventListener('click', () => elements.noteDialog.close());
   document.querySelector('#cancel-note').addEventListener('click', () => elements.noteDialog.close());
+  document.querySelector('#close-share').addEventListener('click', () => elements.shareDialog.close());
 }
 
 /**

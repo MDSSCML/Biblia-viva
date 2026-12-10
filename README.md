@@ -17,6 +17,7 @@ Depois, acesse `http://localhost:4173`. O navegador precisa de internet para car
 - Navegação pelos livros e capítulos da Bíblia.
 - Busca por referência (por exemplo, `João 3:16`) e busca textual em toda a Bíblia, sem diferenciar acentos ou caixa.
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
+- Compartilha o texto de cada versículo pela opção nativa do dispositivo; quando indisponível, copia para a área de transferência ou oferece uma alternativa manual.
 - Favoritos e anotações salvos no navegador.
 - Plano de leitura inicial de sete dias, com progresso local.
 - Retoma o último livro e capítulo lidos após recarregar a página.
@@ -29,6 +30,8 @@ O texto padrão é a **Bíblia Portuguesa Mundial (BPM)**. A busca textual lê o
 O leitor continua usando [bible-api.com](https://bible-api.com/) para obter a lista de livros, carregar capítulos e resolver referências. Esse serviço é externo, requer internet, pode ficar indisponível e limita requisições; consulte sua documentação antes de disponibilizar o app publicamente. Segundo a política publicada pelo serviço, logs técnicos podem incluir IP, horário e referência solicitada, com retenção de até 30 dias. A busca textual não baixa o conteúdo bíblico pela API nem integra outra tradução ou serviço.
 
 Favoritos, anotações, progresso e posição de leitura não são enviados à API: ficam no `localStorage` do navegador em uso. Use **Exportar backup** para baixar uma cópia local; **Importar backup** substitui os dados atuais somente após validação e confirmação. A gravação é feita como uma única substituição local, então uma falha de armazenamento não aplica parcialmente o backup. Guarde o arquivo exportado em local seguro: qualquer pessoa com acesso a ele poderá ler favoritos e anotações. Não há conta nem sincronização.
+
+O compartilhamento só envia o versículo selecionado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo. Se esse recurso não estiver disponível, o texto é copiado localmente ou pode ser selecionado e copiado manualmente.
 
 ## Testes
 
