@@ -885,7 +885,7 @@ function canShareImage(file) {
 }
 
 /**
- * Envia o cartão PNG com a referência e o texto pelo menu nativo do dispositivo.
+ * Envia somente o cartão PNG, que já contém o versículo, pelo menu nativo do dispositivo.
  * @returns {Promise<void>}
  */
 async function sharePreparedImage() {
@@ -896,11 +896,7 @@ async function sharePreparedImage() {
     const image = state.shareFile;
     const result = await shareVerseContent(elements.shareText.value, image, {
       shareImage: canShareImage(image)
-        ? (text, file) => navigator.share({
-          title: 'Versículo bíblico',
-          text,
-          files: [file],
-        })
+        ? (file) => navigator.share({ files: [file] })
         : undefined,
     });
     if (result === 'image-shared') {
@@ -928,7 +924,7 @@ async function sharePreparedText() {
   try {
     const result = await shareVerseText(elements.shareText.value, {
       share: typeof navigator.share === 'function'
-        ? (text) => navigator.share({ title: 'Versículo bíblico', text })
+        ? (text) => navigator.share({ text })
         : undefined,
     });
     if (result === 'shared') {

@@ -103,7 +103,7 @@ export async function shareVerseText(text, { share, copy } = {}) {
  * Prioriza enviar o cartão PNG e usa texto como alternativa em plataformas sem anexos.
  * @param {string} text Texto formatado do versículo.
  * @param {Blob|File|null} image Imagem pronta para compartilhamento, se houver.
- * @param {{shareImage?: (text: string, image: Blob|File) => Promise<void>, share?: (text: string) => Promise<void>, copy?: (text: string) => Promise<void>}} actions Ações disponíveis na plataforma.
+ * @param {{shareImage?: (image: Blob|File) => Promise<void>, share?: (text: string) => Promise<void>, copy?: (text: string) => Promise<void>}} actions Ações disponíveis na plataforma.
  * @returns {Promise<'image-shared'|'shared'|'copied'|'manual'>} Caminho usado para compartilhar.
  */
 export async function shareVerseContent(text, image, { shareImage, share, copy } = {}) {
@@ -124,7 +124,7 @@ export async function shareVerseContent(text, image, { shareImage, share, copy }
   }
 
   if (image && shareImage) {
-    await shareImage(text, image);
+    await shareImage(image);
     return 'image-shared';
   }
   if (share) {

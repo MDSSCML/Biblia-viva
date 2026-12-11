@@ -292,21 +292,21 @@ test('propaga falhas da ação de compartilhamento sem simular sucesso', async (
   );
 });
 
-test('prioriza compartilhar a imagem e mantém o texto como conteúdo do envio', async () => {
+test('compartilha somente a imagem quando a ação de imagem está disponível', async () => {
   // Prepara um arquivo e ações simuladas para imagem, texto e cópia.
   const image = { name: 'versiculo.png' };
   const calls = [];
 
-  // Executa o compartilhamento com imagem e alternativas disponíveis.
+  // Executa o envio com todas as alternativas, verificando os argumentos da ação escolhida.
   const result = await shareVerseContent('João 3:16\nTexto.', image, {
-    shareImage: async (text, file) => calls.push(['image', text, file]),
+    shareImage: async (file, ...extra) => calls.push(['image', file, ...extra]),
     share: async (text) => calls.push(['text', text]),
     copy: async (text) => calls.push(['copy', text]),
   });
 
-  // Confere que somente a opção de imagem foi acionada e recebeu o conteúdo completo.
+  // Confere que a imagem é a única carga útil e que texto/cópia não são enviados junto.
   assert.equal(result, 'image-shared');
-  assert.deepEqual(calls, [['image', 'João 3:16\nTexto.', image]]);
+  assert.deepEqual(calls, [['image', image]]);
 });
 
 test('usa o compartilhamento de texto quando a plataforma não aceita anexar a imagem', async () => {

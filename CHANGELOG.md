@@ -11,3 +11,4 @@
 ### Alterado
 - Aumenta o tamanho das letras e adapta a navegação e os controles para telas pequenas.
 - Remove os círculos decorativos do cabeçalho dos cartões sem foto.
+- Separa o envio do cartão PNG do compartilhamento de texto, sem enviar os dois juntos.
