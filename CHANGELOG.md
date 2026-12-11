@@ -3,7 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
-- Compartilhamento de versículos pelo menu do dispositivo, com cópia ou seleção manual como alternativa.
+- Cartão PNG de versículo com foto opcional escolhida no dispositivo, prévia, envio de imagem quando compatível, download e alternativas de compartilhamento de texto.
 - Leitura bíblica em português com busca por referência e busca textual em toda a Bíblia.
 - Favoritos, anotações, plano de leitura, retomada da posição e backup dos dados locais.
 - Corpus BPM local para busca textual e testes automatizados.

@@ -96,8 +96,25 @@ export function formatVerseForSharing(verse) {
  * @returns {Promise<'shared'|'copied'|'manual'>} Caminho usado para compartilhar.
  */
 export async function shareVerseText(text, { share, copy } = {}) {
+  return shareVerseContent(text, null, { share, copy });
+}
+
+/**
+ * Prioriza enviar o cartão PNG e usa texto como alternativa em plataformas sem anexos.
+ * @param {string} text Texto formatado do versículo.
+ * @param {Blob|File|null} image Imagem pronta para compartilhamento, se houver.
+ * @param {{shareImage?: (text: string, image: Blob|File) => Promise<void>, share?: (text: string) => Promise<void>, copy?: (text: string) => Promise<void>}} actions Ações disponíveis na plataforma.
+ * @returns {Promise<'image-shared'|'shared'|'copied'|'manual'>} Caminho usado para compartilhar.
+ */
+export async function shareVerseContent(text, image, { shareImage, share, copy } = {}) {
   if (typeof text !== 'string' || !text.trim()) {
     throw new TypeError('O texto do versículo está vazio.');
+  }
+  if (image !== null && image !== undefined && typeof image !== 'object') {
+    throw new TypeError('A imagem do versículo não é válida.');
+  }
+  if (shareImage !== undefined && typeof shareImage !== 'function') {
+    throw new TypeError('A ação de compartilhamento de imagem não é válida.');
   }
   if (share !== undefined && typeof share !== 'function') {
     throw new TypeError('A ação de compartilhamento não é válida.');
@@ -106,6 +123,10 @@ export async function shareVerseText(text, { share, copy } = {}) {
     throw new TypeError('A ação de cópia não é válida.');
   }
 
+  if (image && shareImage) {
+    await shareImage(text, image);
+    return 'image-shared';
+  }
   if (share) {
     await share(text);
     return 'shared';

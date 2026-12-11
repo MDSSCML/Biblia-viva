@@ -1154,6 +1154,66 @@ h1 {
   line-height: 1.6;
 }
 
+.share-photo-picker {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 16px;
+  padding: 14px;
+  border: 1px solid #e4e0d5;
+  border-radius: 8px;
+  background: #fffefa;
+}
+
+.share-photo-picker label {
+  color: #35493b;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.share-photo-picker input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  color: #536354;
+  font-size: 14px;
+}
+
+.share-photo-name,
+.share-photo-note {
+  margin: 0;
+  color: #777d73;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.share-photo-picker .text-button {
+  justify-self: start;
+  color: var(--rose);
+}
+
+#share-dialog {
+  width: min(680px, calc(100% - 32px));
+}
+
+.share-preview {
+  display: block;
+  width: min(100%, 360px);
+  max-height: 42vh;
+  margin: 0 auto 16px;
+  border: 1px solid #e4e0d5;
+  border-radius: 8px;
+  background: #f0eee7;
+  object-fit: contain;
+}
+
+.share-preview[hidden] {
+  display: none;
+}
+
+#share-dialog .dialog-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
 .note-dialog textarea[readonly] {
   min-height: 120px;
   resize: vertical;

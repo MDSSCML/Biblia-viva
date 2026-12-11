@@ -163,11 +163,21 @@
         </div>
         <button id="close-share" class="icon-button" type="button" aria-label="Fechar">×</button>
       </div>
-      <p class="share-instructions">O compartilhamento automático não está disponível. Copie o texto abaixo para enviar.</p>
+      <p id="share-instructions" class="share-instructions">Preparando cartão de versículo...</p>
+      <div class="share-photo-picker">
+        <label for="share-photo">Adicionar uma foto (opcional)</label>
+        <input id="share-photo" type="file" accept="image/jpeg,image/png,image/webp">
+        <p id="share-photo-name" class="share-photo-name">Nenhuma foto selecionada.</p>
+        <button id="remove-share-photo" class="text-button" type="button" hidden>Remover foto</button>
+        <p class="share-photo-note">JPEG, PNG ou WebP, até 10 MB. A foto é processada neste dispositivo.</p>
+      </div>
+      <img id="share-preview" class="share-preview" alt="Prévia do cartão com o versículo" hidden>
       <label class="sr-only" for="share-text">Texto do versículo para compartilhar</label>
       <textarea id="share-text" rows="5" readonly></textarea>
       <div class="dialog-actions">
-        <span class="action-spacer"></span>
+        <button id="share-image" class="primary-button" type="button" hidden>Enviar imagem</button>
+        <button id="download-share-image" class="secondary-button" type="button" hidden>Baixar PNG</button>
+        <button id="share-text-native" class="secondary-button" type="button" hidden>Compartilhar texto</button>
         <button id="copy-share-text" class="primary-button" type="button">Copiar texto</button>
       </div>
     </dialog>

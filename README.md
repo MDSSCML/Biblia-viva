@@ -17,7 +17,7 @@ Depois, acesse `http://localhost:4173`. O navegador precisa de internet para car
 - Navegação pelos livros e capítulos da Bíblia.
 - Busca por referência (por exemplo, `João 3:16`) e busca textual em toda a Bíblia, sem diferenciar acentos ou caixa.
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
-- Compartilha o texto de cada versículo pela opção nativa do dispositivo; quando indisponível, copia para a área de transferência ou oferece uma alternativa manual.
+- Gera um cartão PNG com identidade visual, referência e texto integral do versículo, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. Envia a imagem pelo menu nativo quando o dispositivo aceita anexos; também permite baixar o PNG, compartilhar somente o texto ou copiá-lo.
 - Favoritos e anotações salvos no navegador.
 - Plano de leitura inicial de sete dias, com progresso local.
 - Retoma o último livro e capítulo lidos após recarregar a página.
@@ -31,7 +31,7 @@ O leitor continua usando [bible-api.com](https://bible-api.com/) para obter a li
 
 Favoritos, anotações, progresso e posição de leitura não são enviados à API: ficam no `localStorage` do navegador em uso. Use **Exportar backup** para baixar uma cópia local; **Importar backup** substitui os dados atuais somente após validação e confirmação. A gravação é feita como uma única substituição local, então uma falha de armazenamento não aplica parcialmente o backup. Guarde o arquivo exportado em local seguro: qualquer pessoa com acesso a ele poderá ler favoritos e anotações. Não há conta nem sincronização.
 
-O compartilhamento só envia o versículo selecionado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo. Se esse recurso não estiver disponível, o texto é copiado localmente ou pode ser selecionado e copiado manualmente.
+O cartão de versículo e o recorte opcional da foto são processados localmente no navegador, sem imagens externas. A foto escolhida só entra no PNG e a imagem ou o texto só é enviado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo; também é possível baixar o PNG para anexá-lo manualmente. Favoritos, anotações e demais dados locais não são incluídos.
 
 ## Testes
 
@@ -39,4 +39,5 @@ O compartilhamento só envia o versículo selecionado quando a pessoa usuária c
 node --test test\bible-core.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
+node --check src\share-card.mjs
 ```

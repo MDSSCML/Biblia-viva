@@ -7,9 +7,55 @@ import {
   persistSnapshot,
   searchBible,
   searchChapter,
+  shareVerseContent,
   shareVerseText,
   validateBackup,
 } from '../src/bible-core.mjs';
+import { createVerseShareCard, validateVersePhoto } from '../src/share-card.mjs';
+
+/**
+ * Cria APIs mínimas de Canvas e File para testar a arte sem abrir um navegador.
+ * @param {{blob?: Blob|null, contextAvailable?: boolean}} options Respostas simuladas das APIs.
+ * @returns {{documentObject: Document, fileConstructor: typeof File, drawnTexts: string[], drawnImages: unknown[][], canvas: HTMLCanvasElement}} Dependências falsas e desenhos registrados.
+ */
+function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/png' }), contextAvailable = true } = {}) {
+  const drawnTexts = [];
+  const drawnImages = [];
+  const context = contextAvailable
+    ? {
+      font: '',
+      fillStyle: '',
+      textAlign: '',
+      measureText: (text) => ({ width: text.length * 10 }),
+      fillRect: () => {},
+      beginPath: () => {},
+      arc: () => {},
+      fill: () => {},
+      fillText: (text) => drawnTexts.push(text),
+      drawImage: (...args) => drawnImages.push(args),
+    }
+    : null;
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => context,
+    toBlob: (callback) => callback(blob),
+  };
+  class TestFile {
+    constructor(parts, name, options) {
+      this.parts = parts;
+      this.name = name;
+      this.type = options.type;
+    }
+  }
+  return {
+    documentObject: { createElement: () => canvas },
+    fileConstructor: TestFile,
+    drawnTexts,
+    drawnImages,
+    canvas,
+  };
+}
 
 test('normaliza acentos e diferenças entre maiúsculas e minúsculas', () => {
   // Prepara um texto com acentos e caixa mista.
@@ -242,6 +288,133 @@ test('propaga falhas da ação de compartilhamento sem simular sucesso', async (
     shareVerseText('João 3:16\nTexto.', { copy: async () => { throw failure; } }),
     failure,
   );
+});
+
+test('prioriza compartilhar a imagem e mantém o texto como conteúdo do envio', async () => {
+  // Prepara um arquivo e ações simuladas para imagem, texto e cópia.
+  const image = { name: 'versiculo.png' };
+  const calls = [];
+
+  // Executa o compartilhamento com imagem e alternativas disponíveis.
+  const result = await shareVerseContent('João 3:16\nTexto.', image, {
+    shareImage: async (text, file) => calls.push(['image', text, file]),
+    share: async (text) => calls.push(['text', text]),
+    copy: async (text) => calls.push(['copy', text]),
+  });
+
+  // Confere que somente a opção de imagem foi acionada e recebeu o conteúdo completo.
+  assert.equal(result, 'image-shared');
+  assert.deepEqual(calls, [['image', 'João 3:16\nTexto.', image]]);
+});
+
+test('usa o compartilhamento de texto quando a plataforma não aceita anexar a imagem', async () => {
+  // Prepara ações simuladas sem suporte para compartilhar arquivos.
+  const calls = [];
+
+  // Executa com imagem disponível, mas sem ação de envio de imagem.
+  const result = await shareVerseContent('João 3:16\nTexto.', { name: 'versiculo.png' }, {
+    share: async (text) => calls.push(text),
+  });
+
+  // Confere que o fallback envia o texto sem alegar que a imagem foi anexada.
+  assert.equal(result, 'shared');
+  assert.deepEqual(calls, ['João 3:16\nTexto.']);
+});
+
+test('gera um PNG com o texto integral e uma altura adequada a versículos longos', async () => {
+  // Prepara um verso longo e APIs falsas que registram o texto desenhado.
+  const words = Array.from({ length: 400 }, () => 'esperança');
+  const verse = { bookName: 'Salmos', chapter: 119, number: 105, text: words.join(' ') };
+  const environment = createCanvasTestEnvironment();
+
+  // Gera o cartão sem rede ou dependência de navegador.
+  const { blob, file } = await createVerseShareCard(verse, environment);
+  const drawnVerse = environment.drawnTexts.filter((line) => line.startsWith('esperança')).join(' ').split(/\s+/);
+
+  // Confere formato, referência no nome e preservação de cada palavra do texto.
+  assert.equal(blob.type, 'image/png');
+  assert.equal(file.name, 'biblia-viva-salmos-119-105.png');
+  assert.ok(environment.canvas.height > 1350);
+  assert.deepEqual(drawnVerse, words);
+});
+
+test('informa falha quando Canvas não está disponível ou não produz um PNG', async () => {
+  // Prepara ambientes simulados sem contexto de desenho ou sem imagem resultante.
+  const unavailableCanvas = createCanvasTestEnvironment({ contextAvailable: false });
+  const emptyPng = createCanvasTestEnvironment({ blob: null });
+  const verse = { bookName: 'João', chapter: 3, number: 16, text: 'Porque Deus amou o mundo.' };
+
+  // Executa a geração em cada estado de falha.
+  const missingContext = createVerseShareCard(verse, unavailableCanvas);
+  const missingPng = createVerseShareCard(verse, emptyPng);
+
+  // Confere que nenhuma falha é convertida em imagem de sucesso.
+  await assert.rejects(missingContext, /não foi possível preparar a imagem/i);
+  await assert.rejects(missingPng, /não foi possível gerar a imagem/i);
+});
+
+test('informa falha quando o navegador não consegue abrir a foto selecionada', async () => {
+  // Prepara um arquivo válido e uma plataforma simulada sem decodificador de imagem.
+  const photoFile = { type: 'image/png', size: 1024 };
+  const verse = { bookName: 'João', chapter: 3, number: 16, text: 'Porque Deus amou o mundo.' };
+  const environment = createCanvasTestEnvironment();
+
+  // Tenta gerar o cartão sem uma API capaz de decodificar a foto.
+  const result = createVerseShareCard(verse, {
+    ...environment,
+    photoFile,
+    imageBitmapConstructor: null,
+  });
+
+  // Confere que a falha é explícita em vez de gerar um cartão sem a foto selecionada.
+  await assert.rejects(result, /não permite abrir a foto selecionada/i);
+});
+
+test('inclui a foto escolhida no cartão sem deformar e sinaliza no nome do PNG', async () => {
+  // Prepara uma foto JPEG e um bitmap falso com proporção diferente da faixa do cartão.
+  const photoFile = { type: 'image/jpeg', size: 2048, name: 'minha-foto.jpg' };
+  const verse = { bookName: 'Salmos', chapter: 23, number: 1, text: 'O Senhor é o meu pastor.' };
+  const environment = createCanvasTestEnvironment();
+  let photoWasClosed = false;
+  const bitmap = {
+    width: 1600,
+    height: 900,
+    close: () => { photoWasClosed = true; },
+  };
+
+  // Gera o cartão com APIs de imagem simuladas e sem ler ou enviar arquivos reais.
+  const { file } = await createVerseShareCard(verse, {
+    ...environment,
+    photoFile,
+    imageBitmapConstructor: async (selectedPhoto) => {
+      assert.equal(selectedPhoto, photoFile);
+      return bitmap;
+    },
+  });
+
+  // Confere o recorte central, o uso da foto e a liberação do bitmap.
+  assert.equal(file.name, 'biblia-viva-salmos-23-1-com-foto.png');
+  assert.equal(environment.drawnImages.length, 1);
+  assert.equal(environment.drawnImages[0][0], bitmap);
+  assert.equal(environment.drawnImages[0][5], 52);
+  assert.equal(environment.drawnImages[0][6], 52);
+  assert.equal(environment.drawnImages[0][7], 976);
+  assert.equal(environment.drawnImages[0][8], 360);
+  assert.ok(environment.drawnImages[0][3] > environment.drawnImages[0][4]);
+  assert.ok(Math.abs(
+    (environment.drawnImages[0][3] / environment.drawnImages[0][4]) - (976 / 360),
+  ) < 0.0001);
+  assert.equal(photoWasClosed, true);
+});
+
+test('rejeita foto fora dos formatos aceitos ou acima de 10 MB', () => {
+  // Prepara arquivos simulados incompatíveis com o limite do cartão.
+  const unsupportedPhoto = { type: 'image/svg+xml', size: 1024 };
+  const oversizedPhoto = { type: 'image/png', size: 10 * 1024 * 1024 + 1 };
+
+  // Confere que a validação para antes de decodificar uma imagem inválida.
+  assert.throws(() => validateVersePhoto(unsupportedPhoto), /JPEG, PNG ou WebP/);
+  assert.throws(() => validateVersePhoto(oversizedPhoto), /no máximo 10 MB/);
 });
 
 test('cria e valida um backup completo com posição de leitura', () => {

@@ -4,9 +4,11 @@ import {
   normalizeText,
   persistSnapshot,
   searchBible,
+  shareVerseContent,
   shareVerseText,
   validateBackup,
 } from './bible-core.mjs';
+import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -67,6 +69,14 @@ const elements = {
   deleteNote: document.querySelector('#delete-note'),
   shareDialog: document.querySelector('#share-dialog'),
   shareText: document.querySelector('#share-text'),
+  sharePreview: document.querySelector('#share-preview'),
+  shareInstructions: document.querySelector('#share-instructions'),
+  shareImageButton: document.querySelector('#share-image'),
+  shareTextButton: document.querySelector('#share-text-native'),
+  downloadShareImage: document.querySelector('#download-share-image'),
+  sharePhoto: document.querySelector('#share-photo'),
+  sharePhotoName: document.querySelector('#share-photo-name'),
+  removeSharePhoto: document.querySelector('#remove-share-photo'),
 };
 
 const state = {
@@ -82,6 +92,10 @@ const state = {
   activeView: 'reader',
   focusedVerse: null,
   noteTarget: null,
+  shareVerse: null,
+  shareRequestVersion: 0,
+  shareFile: null,
+  shareImageUrl: null,
   favorites: readStoredArray(STORAGE_KEYS.favorites),
   notes: readStoredObject(STORAGE_KEYS.notes),
   completedDays: readStoredArray(STORAGE_KEYS.progress),
@@ -761,55 +775,195 @@ function createTextButton(label, action) {
 }
 
 /**
- * Mostra o texto do versículo para cópia manual quando a plataforma não pode compartilhá-lo.
- * @param {string} text Texto completo do versículo e da referência.
- * @returns {void}
- */
-function showManualShareDialog(text) {
-  elements.shareText.value = text;
-  elements.shareDialog.showModal();
-  elements.shareText.focus();
-  elements.shareText.select();
-}
-
-/**
- * Compartilha o versículo pelo menu nativo ou copia o texto, com alternativa manual em caso de falha.
+ * Prepara um cartão visual e abre as opções para compartilhar a imagem ou o texto do versículo.
  * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados completos do versículo.
  * @returns {Promise<void>}
  */
 async function shareVerse(verse) {
-  let text = '';
+  state.shareVerse = verse;
+  elements.sharePhoto.value = '';
+  elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
+  elements.removeSharePhoto.hidden = true;
+  await prepareShareCard(verse, null);
+}
+
+/**
+ * Gera uma versão atual do cartão e evita que tarefas antigas substituam a prévia recente.
+ * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados completos do versículo.
+ * @param {File|null} photoFile Foto opcional para a faixa superior do cartão.
+ * @returns {Promise<void>}
+ */
+async function prepareShareCard(verse, photoFile) {
+  const requestVersion = ++state.shareRequestVersion;
   try {
-    text = formatVerseForSharing(verse);
-    const result = await shareVerseText(text, {
-      share: typeof navigator.share === 'function'
-        ? (value) => navigator.share({ title: 'Versículo bíblico', text: value })
-        : undefined,
-      copy: typeof navigator.clipboard?.writeText === 'function'
-        ? (value) => navigator.clipboard.writeText(value)
+    const text = formatVerseForSharing(verse);
+    state.shareFile = null;
+    if (state.shareImageUrl) {
+      URL.revokeObjectURL(state.shareImageUrl);
+      state.shareImageUrl = null;
+    }
+    elements.sharePreview.removeAttribute('src');
+    elements.sharePreview.hidden = true;
+    elements.shareText.value = text;
+    elements.shareImageButton.hidden = true;
+    elements.downloadShareImage.hidden = true;
+    elements.shareImageButton.disabled = true;
+    elements.downloadShareImage.disabled = true;
+    elements.shareTextButton.hidden = typeof navigator.share !== 'function';
+    elements.shareInstructions.textContent = photoFile
+      ? 'Preparando o cartão com a foto selecionada...'
+      : 'Preparando o cartão de versículo...';
+
+    const { blob, file } = await createVerseShareCard(verse, { photoFile });
+    if (requestVersion !== state.shareRequestVersion) {
+      return;
+    }
+    if (state.shareImageUrl) {
+      URL.revokeObjectURL(state.shareImageUrl);
+    }
+    state.shareFile = file;
+    state.shareImageUrl = URL.createObjectURL(blob);
+    elements.sharePreview.src = state.shareImageUrl;
+    elements.sharePreview.hidden = false;
+    elements.shareImageButton.hidden = !canShareImage(file);
+    elements.shareTextButton.hidden = typeof navigator.share !== 'function';
+    elements.downloadShareImage.hidden = false;
+    elements.shareImageButton.disabled = false;
+    elements.downloadShareImage.disabled = false;
+    if (photoFile) {
+      elements.shareInstructions.textContent = 'Sua foto foi incluída no cartão. Você pode enviar a imagem, baixá-la ou compartilhar o texto.';
+    } else if (elements.shareImageButton.hidden) {
+      elements.shareInstructions.textContent = 'Baixe o cartão PNG para anexá-lo à sua mensagem; você também pode compartilhar ou copiar o texto.';
+    } else {
+      elements.shareInstructions.textContent = 'O cartão PNG está pronto para enviar. Você também pode baixar a imagem ou compartilhar o texto.';
+    }
+    if (!elements.shareDialog.open) {
+      elements.shareDialog.showModal();
+    }
+  } catch (error) {
+    if (requestVersion !== state.shareRequestVersion) {
+      return;
+    }
+    console.error('[share] Não foi possível preparar o cartão do versículo.', error);
+    if (state.shareImageUrl) {
+      URL.revokeObjectURL(state.shareImageUrl);
+      state.shareImageUrl = null;
+    }
+    state.shareFile = null;
+    elements.sharePreview.hidden = true;
+    elements.sharePreview.removeAttribute('src');
+    elements.shareImageButton.hidden = true;
+    elements.shareImageButton.disabled = true;
+    elements.shareTextButton.hidden = typeof navigator.share !== 'function';
+    elements.downloadShareImage.hidden = true;
+    elements.downloadShareImage.disabled = true;
+    elements.shareInstructions.textContent = photoFile
+      ? `Não foi possível incluir a foto: ${error.message} Remova-a para gerar o cartão sem foto; o texto continua disponível.`
+      : 'Não foi possível gerar a imagem. Você ainda pode compartilhar ou copiar o texto.';
+    if (!elements.shareDialog.open) {
+      elements.shareDialog.showModal();
+    }
+    showStatus('Não foi possível preparar o cartão de imagem.', true);
+  }
+}
+
+/**
+ * Verifica se o navegador pode anexar o PNG no compartilhamento nativo.
+ * @param {File} file Imagem pronta para envio.
+ * @returns {boolean} Indica se o compartilhamento de arquivos está disponível.
+ */
+function canShareImage(file) {
+  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+    return false;
+  }
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch (error) {
+    console.warn('[share] O navegador não aceitou a imagem como anexo.', error);
+    return false;
+  }
+}
+
+/**
+ * Envia o cartão PNG com a referência e o texto pelo menu nativo do dispositivo.
+ * @returns {Promise<void>}
+ */
+async function sharePreparedImage() {
+  if (!state.shareFile) {
+    return;
+  }
+  try {
+    const image = state.shareFile;
+    const result = await shareVerseContent(elements.shareText.value, image, {
+      shareImage: canShareImage(image)
+        ? (text, file) => navigator.share({
+          title: 'Versículo bíblico',
+          text,
+          files: [file],
+        })
         : undefined,
     });
+    if (result === 'image-shared') {
+      elements.shareDialog.close();
+      showStatus('Cartão do versículo enviado ao menu de compartilhamento.');
+      return;
+    }
+    downloadPreparedImage();
+    elements.shareInstructions.textContent = 'O navegador não aceita anexar imagens ao compartilhamento; o PNG foi baixado para você anexá-lo.';
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+    console.error('[share] Não foi possível enviar o cartão do versículo.', error);
+    elements.shareInstructions.textContent = 'Não foi possível abrir o compartilhamento. Baixe o PNG e anexe-o à sua mensagem.';
+    showStatus('Não foi possível enviar o cartão pelo menu de compartilhamento.', true);
+  }
+}
 
+/**
+ * Compartilha somente o texto como alternativa para aplicativos que não aceitam anexos.
+ * @returns {Promise<void>}
+ */
+async function sharePreparedText() {
+  try {
+    const result = await shareVerseText(elements.shareText.value, {
+      share: typeof navigator.share === 'function'
+        ? (text) => navigator.share({ title: 'Versículo bíblico', text })
+        : undefined,
+    });
     if (result === 'shared') {
-      showStatus('Menu de compartilhamento aberto.');
-    } else if (result === 'copied') {
-      showStatus('Versículo copiado para compartilhar.');
-    } else {
-      showManualShareDialog(text);
-      showStatus('Selecione o texto do versículo e copie para compartilhar.');
+      elements.shareDialog.close();
+      showStatus('Versículo enviado ao menu de compartilhamento.');
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return;
     }
-    console.error('[share] Não foi possível compartilhar o versículo.', error);
-    if (text) {
-      showManualShareDialog(text);
-      showStatus('Não foi possível copiar automaticamente. Selecione o texto para copiá-lo.', true);
-    } else {
-      showStatus(error.message || 'Não foi possível preparar este versículo para compartilhar.', true);
-    }
+    console.error('[share] Não foi possível compartilhar o texto.', error);
+    showStatus(error.message || 'Não foi possível compartilhar o versículo.', true);
   }
+}
+
+/**
+ * Baixa o cartão PNG para anexá-lo manualmente em aplicativos sem suporte a imagens compartilhadas.
+ * @returns {void}
+ */
+function downloadPreparedImage() {
+  if (!state.shareFile) {
+    return;
+  }
+  const url = URL.createObjectURL(state.shareFile);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = state.shareFile.name;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  window.setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 1000);
+  elements.shareInstructions.textContent = 'Cartão PNG baixado. Anexe a imagem à sua mensagem.';
 }
 
 /**
@@ -1219,6 +1373,36 @@ function bindEvents() {
     event.preventDefault();
     saveNote(elements.noteText.value);
   });
+  elements.shareImageButton.addEventListener('click', sharePreparedImage);
+  elements.shareTextButton.addEventListener('click', sharePreparedText);
+  elements.downloadShareImage.addEventListener('click', downloadPreparedImage);
+  elements.sharePhoto.addEventListener('change', async () => {
+    const photoFile = elements.sharePhoto.files?.[0];
+    if (!photoFile || !state.shareVerse) {
+      return;
+    }
+    try {
+      validateVersePhoto(photoFile);
+    } catch (error) {
+      elements.sharePhoto.value = '';
+      elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
+      elements.removeSharePhoto.hidden = true;
+      await prepareShareCard(state.shareVerse, null);
+      showStatus(error.message, true);
+      return;
+    }
+    elements.sharePhotoName.textContent = `Foto selecionada: ${photoFile.name}`;
+    elements.removeSharePhoto.hidden = false;
+    await prepareShareCard(state.shareVerse, photoFile);
+  });
+  elements.removeSharePhoto.addEventListener('click', async () => {
+    elements.sharePhoto.value = '';
+    elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
+    elements.removeSharePhoto.hidden = true;
+    if (state.shareVerse) {
+      await prepareShareCard(state.shareVerse, null);
+    }
+  });
   document.querySelector('#copy-share-text').addEventListener('click', async () => {
     if (typeof navigator.clipboard?.writeText !== 'function') {
       elements.shareText.focus();
@@ -1241,6 +1425,19 @@ function bindEvents() {
   document.querySelector('#close-note').addEventListener('click', () => elements.noteDialog.close());
   document.querySelector('#cancel-note').addEventListener('click', () => elements.noteDialog.close());
   document.querySelector('#close-share').addEventListener('click', () => elements.shareDialog.close());
+  elements.shareDialog.addEventListener('close', () => {
+    state.shareRequestVersion += 1;
+    state.shareVerse = null;
+    elements.sharePhoto.value = '';
+    elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
+    elements.removeSharePhoto.hidden = true;
+    if (state.shareImageUrl) {
+      URL.revokeObjectURL(state.shareImageUrl);
+      state.shareImageUrl = null;
+    }
+    state.shareFile = null;
+    elements.sharePreview.removeAttribute('src');
+  });
 }
 
 /**
