@@ -18,7 +18,7 @@ export const bibleTopics = [
   { id: 'cura', label: 'Cura', terms: ['cura', 'curar', 'curou', 'curado', 'sarar', 'sarou', 'saúde'] },
   { id: 'ansiedade', label: 'Ansiedade', terms: ['ansiedade', 'ansioso', 'ansiosa', 'ansiosos', 'ansiosas', 'preocupação', 'preocupações', 'preocupado', 'preocupados', 'preocupada', 'preocupadas', 'inquietação', 'inquieto'] },
   { id: 'tempos-dificeis', label: 'Tempos difíceis', terms: ['tribulação', 'aflição', 'angústia', 'sofrimento', 'provação', 'adversidade', 'dificuldade'] },
-  { id: 'raiva', label: 'Raiva', terms: ['raiva', 'ira', 'furor', 'cólera', 'indignação'] },
+  { id: 'raiva', label: 'Raiva', terms: ['raiva', 'raivoso', 'raivosa', 'raivosos', 'raivosas', 'ira', 'irar', 'irado', 'irada', 'irados', 'iradas', 'irem se', 'irai vos', 'furor', 'fúria', 'furioso', 'furiosa', 'furiosos', 'furiosas', 'cólera', 'irritação', 'irritado', 'irritada', 'irritados', 'irritadas', 'zangado', 'zangada', 'zangados', 'zangadas', 'indignação', 'indignado', 'indignada', 'indignados', 'indignadas'], distinguishAccents: true },
   { id: 'vida', label: 'Vida', terms: ['vida', 'viver', 'vive', 'vivo', 'viva', 'vivem', 'vivendo'] },
   { id: 'fe', label: 'Fé', terms: ['fé', 'crer', 'creu', 'crê', 'creia', 'confiança', 'confiar', 'confia'] },
   { id: 'jesus', label: 'Jesus', terms: ['Jesus', 'Cristo', 'Messias', 'Salvador'] },
@@ -75,21 +75,26 @@ export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
  * Busca versos que contenham qualquer termo, sem repetir correspondências do mesmo verso.
  * @param {Array<{id: string, name: string, chapters: Array<{chapter: number, verses: Array<{number: number, text: string}>}>}>} books Livros disponíveis na tradução.
  * @param {string[]} terms Palavras ou expressões relacionadas.
- * @param {{offset?: number, limit?: number}} options Janela de resultados.
+ * @param {{offset?: number, limit?: number, distinguishAccents?: boolean}} options Janela e distinção de acentos.
  * @returns {{total: number, results: Array<object>}} Contagem sem duplicatas e página de resultados.
  */
-export function searchBibleByTerms(books, terms, { offset = 0, limit = 50 } = {}) {
+export function searchBibleByTerms(books, terms, { offset = 0, limit = 50, distinguishAccents = false } = {}) {
   if (!Array.isArray(terms) || terms.some((term) => typeof term !== 'string')) {
     throw new TypeError('Os termos da busca precisam ser uma lista de textos.');
   }
-  const normalizedTerms = [...new Set(terms.map(normalizeText).filter(Boolean))];
+  const normalizeTerm = distinguishAccents
+    ? (text) => text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()
+    : normalizeText;
+  const normalizedTerms = [...new Set(terms.map(normalizeTerm).filter(Boolean))];
   if (normalizedTerms.length === 0 || !Array.isArray(books)) {
     return { total: 0, results: [] };
   }
-  const matches = collectBibleMatches(books, normalizedTerms, (text, terms) => {
-    const words = ` ${text.replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const nonWordCharacters = distinguishAccents ? /[^\p{L}\p{N}]+/gu : /[^a-z0-9]+/g;
+  const matches = collectBibleMatches(books, normalizedTerms, (text, terms, originalText) => {
+    const searchText = distinguishAccents ? normalizeTerm(originalText) : text;
+    const words = ` ${searchText.replace(nonWordCharacters, ' ').trim()} `;
     return terms.some((term) => {
-      const phrase = term.replace(/[^a-z0-9]+/g, ' ').trim();
+      const phrase = term.replace(nonWordCharacters, ' ').trim();
       return phrase && words.includes(` ${phrase} `);
     });
   });
@@ -100,7 +105,7 @@ export function searchBibleByTerms(books, terms, { offset = 0, limit = 50 } = {}
  * Coleta cada verso uma vez, mesmo quando ele corresponde a mais de um termo.
  * @param {Array<object>} books Corpus em ordem canônica.
  * @param {string[]} terms Termos normalizados.
- * @param {(text: string, terms: string[]) => boolean} matchTerms Regra de correspondência escolhida pela busca.
+ * @param {(text: string, terms: string[], originalText: string) => boolean} matchTerms Regra de correspondência escolhida pela busca.
  * @returns {Array<object>} Versos que correspondem à busca.
  */
 function collectBibleMatches(books, terms, matchTerms) {
@@ -115,7 +120,7 @@ function collectBibleMatches(books, terms, matchTerms) {
       }
       for (const verse of chapter.verses) {
         const normalizedVerse = verse ? normalizeText(verse.text) : '';
-        if (normalizedVerse && matchTerms(normalizedVerse, terms)) {
+        if (normalizedVerse && matchTerms(normalizedVerse, terms, verse.text)) {
           matches.push({
             bookId: book.id,
             bookName: book.name,

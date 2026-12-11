@@ -1217,7 +1217,7 @@ function renderTopicChoices() {
 
 /**
  * Busca no corpus completo os versos relacionados ao tema selecionado.
- * @param {{id: string, label: string, terms: string[]}} topic Tema e termos associados.
+ * @param {{id: string, label: string, terms: string[], distinguishAccents?: boolean}} topic Tema e termos associados.
  * @returns {void}
  */
 function selectBibleTopic(topic) {
@@ -1225,7 +1225,11 @@ function selectBibleTopic(topic) {
     showStatus('A busca por temas não está disponível. Confira se o corpus local foi carregado.', true);
     return;
   }
-  const page = searchBibleByTerms(state.searchBooks, topic.terms, { offset: 0, limit: 50 });
+  const page = searchBibleByTerms(state.searchBooks, topic.terms, {
+    offset: 0,
+    limit: 50,
+    distinguishAccents: topic.distinguishAccents,
+  });
   state.selectedTopicId = topic.id;
   state.topicSearch = { topic, total: page.total, results: page.results };
   for (const button of elements.topicGrid.querySelectorAll('.topic-chip')) {
@@ -1294,6 +1298,7 @@ function loadMoreTopicResults() {
   const page = searchBibleByTerms(state.searchBooks, topic.terms, {
     offset: results.length,
     limit: 50,
+    distinguishAccents: topic.distinguishAccents,
   });
   results.push(...page.results);
   renderTopicResults();

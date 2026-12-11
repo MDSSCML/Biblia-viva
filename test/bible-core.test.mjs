@@ -282,6 +282,49 @@ test('busca por vários termos sem duplicar versos e mantém a paginação compl
   assert.throws(() => searchBibleByTerms(books, 'amor'), /lista de textos/);
 });
 
+test('distingue ira de irá ao buscar o tema Raiva no corpus e em todas as páginas', () => {
+  // Prepara o tema, um verbo de movimento e palavras relacionadas à raiva.
+  const topic = bibleTopics.find(({ id }) => id === 'raiva');
+  assert.ok(topic);
+  const books = [{
+    id: 'TEST',
+    name: 'Teste',
+    chapters: [{
+      chapter: 1,
+      verses: [
+        { number: 1, text: 'Ele irá em paz.' },
+        { number: 2, text: 'A sua IRA se acendeu.' },
+        { number: 3, text: 'A raiva aumenta.' },
+        { number: 4, text: 'Evite a co\u0301lera e o furor.' },
+        { number: 5, text: 'O viajante irá embora cheio de ira.' },
+      ],
+    }],
+  }];
+
+  // Executa duas páginas e uma busca em todo o corpus com a regra do tema.
+  const options = { distinguishAccents: topic.distinguishAccents };
+  const first = searchBibleByTerms(books, topic.terms, { ...options, offset: 0, limit: 2 });
+  const second = searchBibleByTerms(books, topic.terms, { ...options, offset: 2, limit: 2 });
+  const corpus = searchBibleByTerms(corpusBooks, topic.terms, { ...options, limit: 100000 });
+  const references = new Set(corpus.results.map(({ bookId, chapter, number }) => (
+    `${bookId} ${chapter}:${number}`
+  )));
+
+  // Confere que o verbo isolado é excluído sem perder ira, raiva, cólera e furor.
+  assert.equal(first.total, 4);
+  assert.deepEqual(first.results.map(({ number }) => number), [2, 3]);
+  assert.deepEqual(second.results.map(({ number }) => number), [4, 5]);
+  assert.deepEqual(searchBibleByTerms(books, ['colera']).results.map(({ number }) => number), [4]);
+  assert.equal(references.has('GEN 15:15'), false);
+  assert.equal(references.has('GEN 27:45'), true);
+  assert.equal(references.has('PRO 15:1'), true);
+  assert.equal(references.has('GEN 4:5'), true);
+  assert.equal(references.has('GEN 27:44'), true);
+  assert.equal(references.has('1SA 18:8'), true);
+  assert.equal(references.has('EPH 4:26'), true);
+  assert.equal(references.has('JAS 1:19'), true);
+});
+
 test('encontra todos os mandamentos de Êxodo 20 no texto BPM', () => {
   // Prepara o tema e consulta o corpus BPM completo.
   const topic = bibleTopics.find(({ id }) => id === 'dez-mandamentos');

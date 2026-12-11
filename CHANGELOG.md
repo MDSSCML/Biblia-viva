@@ -16,3 +16,4 @@
 
 ### Corrigido
 - Alinha os temas “Os Dez Mandamentos”, “Amando a Deus” e “Ansiedade” às passagens e formas presentes na BPM, evitando correspondências genéricas.
+- Amplia os termos ligados à raiva e evita confundir “ira” com o verbo “irá”.
