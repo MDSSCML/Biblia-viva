@@ -12,6 +12,26 @@ export function normalizeText(text) {
     .trim();
 }
 
+export const bibleTopics = [
+  { id: 'amor', label: 'Amor', terms: ['amor', 'amar', 'ama', 'amou', 'amado', 'amados'] },
+  { id: 'forca', label: 'Força', terms: ['força', 'forte', 'fortaleza', 'fortalecer', 'fortalece', 'poder'] },
+  { id: 'cura', label: 'Cura', terms: ['cura', 'curar', 'curou', 'curado', 'sarar', 'sarou', 'saúde'] },
+  { id: 'ansiedade', label: 'Ansiedade', terms: ['ansiedade', 'ansioso', 'ansiosa', 'ansiosos', 'ansiosas', 'preocupação', 'preocupações', 'preocupado', 'preocupados', 'preocupada', 'preocupadas', 'inquietação', 'inquieto'] },
+  { id: 'tempos-dificeis', label: 'Tempos difíceis', terms: ['tribulação', 'aflição', 'angústia', 'sofrimento', 'provação', 'adversidade', 'dificuldade'] },
+  { id: 'raiva', label: 'Raiva', terms: ['raiva', 'ira', 'furor', 'cólera', 'indignação'] },
+  { id: 'vida', label: 'Vida', terms: ['vida', 'viver', 'vive', 'vivo', 'viva', 'vivem', 'vivendo'] },
+  { id: 'fe', label: 'Fé', terms: ['fé', 'crer', 'creu', 'crê', 'creia', 'confiança', 'confiar', 'confia'] },
+  { id: 'jesus', label: 'Jesus', terms: ['Jesus', 'Cristo', 'Messias', 'Salvador'] },
+  { id: 'deus', label: 'Deus', terms: ['Deus', 'Senhor', 'Altíssimo', 'Criador'] },
+  { id: 'a-biblia', label: 'A Bíblia', terms: ['Escritura', 'Escrituras', 'Palavra de Deus', 'Palavra do Senhor', 'Lei do Senhor'] },
+  { id: 'dez-mandamentos', label: 'Os Dez Mandamentos', terms: ['outros deuses', 'imagem alguma', 'ídolo', 'prostrará diante deles', 'mau uso do nome', 'sábado', 'trabalhará seis dias', 'não matarás', 'você não matará', 'não adulterarás', 'não cometerá adultério', 'não furtarás', 'não furtará', 'dará falso testemunho', 'não cobiçarás', 'não cobiçará a casa', 'honre o seu pai'] },
+  { id: 'amando-a-deus', label: 'Amando a Deus', terms: ['amarás o Senhor', 'amarás ao Senhor', 'amará o Senhor', 'ama o Senhor', 'ame o Senhor', 'ame ao Senhor', 'amar a Deus', 'amor a Deus', 'guardar os meus mandamentos'] },
+  { id: 'amizade', label: 'Amizade', terms: ['amigo', 'amiga', 'amizade', 'companheiro', 'companheira'] },
+  { id: 'morte', label: 'Morte', terms: ['morte', 'morrer', 'morreu', 'morto', 'mortos', 'sepultura'] },
+  { id: 'familia', label: 'Família', terms: ['família', 'pai', 'mãe', 'filho', 'filha', 'filhos', 'irmão', 'irmã'] },
+  { id: 'casamento', label: 'Casamento', terms: ['casamento', 'casar', 'casou', 'marido', 'esposa', 'esposo', 'uma só carne', 'noivo', 'noiva'] },
+];
+
 /**
  * Filtra os versos do capítulo atual por texto ou número do versículo.
  * @param {Array<{number: number, text: string}>} verses Versos carregados.
@@ -43,7 +63,47 @@ export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
   if (!normalizedQuery || !Array.isArray(books)) {
     return { total: 0, results: [] };
   }
+  const matches = collectBibleMatches(
+    books,
+    [normalizedQuery],
+    (text, terms) => terms.some((term) => text.includes(term)),
+  );
+  return paginateBibleMatches(matches, { offset, limit });
+}
 
+/**
+ * Busca versos que contenham qualquer termo, sem repetir correspondências do mesmo verso.
+ * @param {Array<{id: string, name: string, chapters: Array<{chapter: number, verses: Array<{number: number, text: string}>}>}>} books Livros disponíveis na tradução.
+ * @param {string[]} terms Palavras ou expressões relacionadas.
+ * @param {{offset?: number, limit?: number}} options Janela de resultados.
+ * @returns {{total: number, results: Array<object>}} Contagem sem duplicatas e página de resultados.
+ */
+export function searchBibleByTerms(books, terms, { offset = 0, limit = 50 } = {}) {
+  if (!Array.isArray(terms) || terms.some((term) => typeof term !== 'string')) {
+    throw new TypeError('Os termos da busca precisam ser uma lista de textos.');
+  }
+  const normalizedTerms = [...new Set(terms.map(normalizeText).filter(Boolean))];
+  if (normalizedTerms.length === 0 || !Array.isArray(books)) {
+    return { total: 0, results: [] };
+  }
+  const matches = collectBibleMatches(books, normalizedTerms, (text, terms) => {
+    const words = ` ${text.replace(/[^a-z0-9]+/g, ' ').trim()} `;
+    return terms.some((term) => {
+      const phrase = term.replace(/[^a-z0-9]+/g, ' ').trim();
+      return phrase && words.includes(` ${phrase} `);
+    });
+  });
+  return paginateBibleMatches(matches, { offset, limit });
+}
+
+/**
+ * Coleta cada verso uma vez, mesmo quando ele corresponde a mais de um termo.
+ * @param {Array<object>} books Corpus em ordem canônica.
+ * @param {string[]} terms Termos normalizados.
+ * @param {(text: string, terms: string[]) => boolean} matchTerms Regra de correspondência escolhida pela busca.
+ * @returns {Array<object>} Versos que correspondem à busca.
+ */
+function collectBibleMatches(books, terms, matchTerms) {
   const matches = [];
   for (const book of books) {
     if (!book || typeof book.id !== 'string' || typeof book.name !== 'string' || !Array.isArray(book.chapters)) {
@@ -54,7 +114,8 @@ export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
         continue;
       }
       for (const verse of chapter.verses) {
-        if (verse && normalizeText(verse.text).includes(normalizedQuery)) {
+        const normalizedVerse = verse ? normalizeText(verse.text) : '';
+        if (normalizedVerse && matchTerms(normalizedVerse, terms)) {
           matches.push({
             bookId: book.id,
             bookName: book.name,
@@ -66,7 +127,16 @@ export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
       }
     }
   }
+  return matches;
+}
 
+/**
+ * Aplica offset e limite sem alterar a contagem total das correspondências.
+ * @param {Array<object>} matches Versos na ordem canônica.
+ * @param {{offset?: number, limit?: number}} options Janela de resultados.
+ * @returns {{total: number, results: Array<object>}} Total e página selecionada.
+ */
+function paginateBibleMatches(matches, { offset = 0, limit = 50 } = {}) {
   // A interface pede páginas pequenas para não criar centenas de nós DOM de uma vez.
   const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
   const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 50;

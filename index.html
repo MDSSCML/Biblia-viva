@@ -22,6 +22,9 @@
           <button class="nav-item is-active" type="button" data-view="reader">
             <span aria-hidden="true">⌂</span> Ler a Bíblia
           </button>
+          <button class="nav-item" type="button" data-view="topics">
+            <span aria-hidden="true">✦</span> Temas bíblicos
+          </button>
           <button class="nav-item" type="button" data-view="favorites">
             <span aria-hidden="true">♡</span> Favoritos
             <span id="favorite-count" class="nav-count">0</span>
@@ -92,6 +95,39 @@
             <div id="verse-list" class="verse-list" aria-live="polite"></div>
           </section>
           <p class="source-caption">Leitura de capítulos: bible-api.com · Busca textual: corpus BPM local do eBible.org, domínio público.</p>
+        </section>
+
+        <section id="topics-view" class="view" aria-labelledby="topics-heading" hidden>
+          <div class="page-heading">
+            <p class="eyebrow">ENCONTRE UMA PALAVRA PARA SEU MOMENTO</p>
+            <h1 id="topics-heading">Versículos da Bíblia sobre...</h1>
+            <p class="intro-copy">Escolha um tema para explorar passagens relacionadas em toda a Bíblia.</p>
+          </div>
+
+          <section class="topic-explorer" aria-labelledby="topic-explorer-title">
+            <div class="topic-explorer-heading">
+              <div>
+                <p class="eyebrow">ESTUDO POR ASSUNTO</p>
+                <h2 id="topic-explorer-title">O que você procura hoje?</h2>
+              </div>
+              <span id="topic-count" class="topic-count"></span>
+            </div>
+            <div id="topic-grid" class="topic-grid" role="group" aria-label="Escolha um tema bíblico"></div>
+            <p class="topic-method">Busca local na Bíblia Portuguesa Mundial. Cada tema reúne ocorrências de palavras e expressões relacionadas; os resultados são exibidos sem duplicatas.</p>
+          </section>
+
+          <section id="topic-results" class="topic-results" aria-labelledby="topic-results-title" hidden>
+            <div class="topic-results-heading">
+              <div>
+                <p class="eyebrow">TEMA SELECIONADO</p>
+                <h2 id="topic-results-title"></h2>
+              </div>
+              <span id="topic-results-total" class="topic-results-total"></span>
+            </div>
+            <p id="topic-results-summary" class="topic-results-summary" role="status" aria-live="polite"></p>
+            <div id="topic-results-list" class="topic-results-list"></div>
+            <button id="topic-load-more" class="topic-load-more" type="button" hidden>Carregar mais versículos</button>
+          </section>
         </section>
 
         <section id="favorites-view" class="view" aria-labelledby="favorites-heading" hidden>

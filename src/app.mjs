@@ -1,9 +1,11 @@
 import {
   createBackup,
+  bibleTopics,
   formatVerseForSharing,
   normalizeText,
   persistSnapshot,
   searchBible,
+  searchBibleByTerms,
   shareVerseContent,
   shareVerseText,
   validateBackup,
@@ -51,6 +53,14 @@ const elements = {
   searchSummary: document.querySelector('#search-summary'),
   searchSummaryText: document.querySelector('#search-summary-text'),
   searchLoadMore: document.querySelector('#search-load-more'),
+  topicGrid: document.querySelector('#topic-grid'),
+  topicCount: document.querySelector('#topic-count'),
+  topicResults: document.querySelector('#topic-results'),
+  topicResultsTitle: document.querySelector('#topic-results-title'),
+  topicResultsTotal: document.querySelector('#topic-results-total'),
+  topicResultsSummary: document.querySelector('#topic-results-summary'),
+  topicResultsList: document.querySelector('#topic-results-list'),
+  topicLoadMore: document.querySelector('#topic-load-more'),
   favoriteCount: document.querySelector('#favorite-count'),
   favoritesList: document.querySelector('#favorites-list'),
   planList: document.querySelector('#plan-list'),
@@ -89,6 +99,8 @@ const state = {
   searchMatches: null,
   searchTerm: '',
   globalSearch: null,
+  topicSearch: null,
+  selectedTopicId: null,
   activeView: 'reader',
   focusedVerse: null,
   noteTarget: null,
@@ -1185,8 +1197,111 @@ function togglePlanDay(dayNumber) {
 }
 
 /**
+ * Cria os botões acessíveis dos temas e conecta cada tema à busca local.
+ * @returns {void}
+ */
+function renderTopicChoices() {
+  elements.topicCount.textContent = `${bibleTopics.length} temas`;
+  const buttons = bibleTopics.map((topic) => {
+    const button = document.createElement('button');
+    button.className = `topic-chip${topic.id === state.selectedTopicId ? ' is-selected' : ''}`;
+    button.type = 'button';
+    button.textContent = topic.label;
+    button.dataset.topicId = topic.id;
+    button.setAttribute('aria-pressed', String(topic.id === state.selectedTopicId));
+    button.addEventListener('click', () => selectBibleTopic(topic));
+    return button;
+  });
+  elements.topicGrid.replaceChildren(...buttons);
+}
+
+/**
+ * Busca no corpus completo os versos relacionados ao tema selecionado.
+ * @param {{id: string, label: string, terms: string[]}} topic Tema e termos associados.
+ * @returns {void}
+ */
+function selectBibleTopic(topic) {
+  if (state.searchBooks.length === 0) {
+    showStatus('A busca por temas não está disponível. Confira se o corpus local foi carregado.', true);
+    return;
+  }
+  const page = searchBibleByTerms(state.searchBooks, topic.terms, { offset: 0, limit: 50 });
+  state.selectedTopicId = topic.id;
+  state.topicSearch = { topic, total: page.total, results: page.results };
+  for (const button of elements.topicGrid.querySelectorAll('.topic-chip')) {
+    const isSelected = button.dataset.topicId === topic.id;
+    button.classList.toggle('is-selected', isSelected);
+    button.setAttribute('aria-pressed', String(isSelected));
+  }
+  renderTopicResults();
+  showStatus('');
+  elements.topicResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/**
+ * Renderiza a página atual do tema com referências navegáveis e ações por versículo.
+ * @returns {void}
+ */
+function renderTopicResults() {
+  if (!state.topicSearch) {
+    elements.topicResults.hidden = true;
+    return;
+  }
+  const { topic, total, results } = state.topicSearch;
+  elements.topicResults.hidden = false;
+  elements.topicResultsTitle.textContent = topic.label;
+  elements.topicResultsTotal.textContent = `${total} ${total === 1 ? 'versículo' : 'versículos'}`;
+  elements.topicResultsSummary.textContent = total === 0
+    ? 'Não encontramos correspondências para este tema no texto da tradução BPM.'
+    : `Mostrando ${results.length} de ${total} versículos encontrados. Use “Carregar mais” para percorrer todos os resultados.`;
+  elements.topicResultsList.replaceChildren();
+
+  if (results.length === 0) {
+    const emptyState = document.createElement('p');
+    emptyState.className = 'empty-state';
+    emptyState.textContent = 'Tente outro tema para explorar mais passagens.';
+    elements.topicResultsList.append(emptyState);
+  }
+
+  for (const result of results) {
+    const entry = document.createElement('article');
+    entry.className = 'topic-result';
+    const reference = document.createElement('button');
+    reference.className = 'reference-link topic-reference';
+    reference.type = 'button';
+    reference.textContent = `${result.bookName} ${result.chapter}:${result.number}`;
+    reference.addEventListener('click', () => openVerse(result.bookId, result.chapter, result.number));
+    const verseRow = createVerseRow(result, result.bookName, result.bookId, result.chapter);
+    verseRow.id = `topic-verse-${result.bookId}-${result.chapter}-${result.number}`;
+    entry.append(reference, verseRow);
+    elements.topicResultsList.append(entry);
+  }
+
+  const remaining = total - results.length;
+  elements.topicLoadMore.hidden = remaining <= 0;
+  elements.topicLoadMore.textContent = `Carregar mais ${Math.min(50, remaining)} versículos`;
+}
+
+/**
+ * Carrega a próxima página do tema sem repetir os versos já exibidos.
+ * @returns {void}
+ */
+function loadMoreTopicResults() {
+  if (!state.topicSearch || state.topicSearch.results.length >= state.topicSearch.total) {
+    return;
+  }
+  const { topic, results } = state.topicSearch;
+  const page = searchBibleByTerms(state.searchBooks, topic.terms, {
+    offset: results.length,
+    limit: 50,
+  });
+  results.push(...page.results);
+  renderTopicResults();
+}
+
+/**
  * Alterna a seção visível e atualiza a navegação lateral.
- * @param {'reader' | 'favorites' | 'plan'} view Seção a mostrar.
+ * @param {'reader' | 'topics' | 'favorites' | 'plan'} view Seção a mostrar.
  * @returns {void}
  */
 function activateView(view) {
@@ -1204,6 +1319,9 @@ function activateView(view) {
   }
   if (view === 'plan') {
     renderPlan();
+  }
+  if (view === 'topics') {
+    renderTopicResults();
   }
 }
 
@@ -1311,9 +1429,11 @@ function loadMoreSearchResults() {
  * @returns {void}
  */
 function bindEvents() {
+  renderTopicChoices();
   for (const button of document.querySelectorAll('.nav-item')) {
     button.addEventListener('click', () => activateView(button.dataset.view));
   }
+  elements.topicLoadMore.addEventListener('click', loadMoreTopicResults);
 
   elements.bookSelect.addEventListener('change', async () => {
     await loadChapter(elements.bookSelect.value, null);

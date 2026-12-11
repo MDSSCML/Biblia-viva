@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Página de temas bíblicos com busca de passagens na BPM local e paginação completa.
 - Cartão PNG de versículo com foto opcional escolhida no dispositivo, prévia, envio de imagem quando compatível, download e alternativas de compartilhamento de texto.
 - Leitura bíblica em português com busca por referência e busca textual em toda a Bíblia.
 - Favoritos, anotações, plano de leitura, retomada da posição e backup dos dados locais.
@@ -12,3 +13,6 @@
 - Aumenta o tamanho das letras e adapta a navegação e os controles para telas pequenas.
 - Remove os círculos decorativos do cabeçalho dos cartões sem foto.
 - Separa o envio do cartão PNG do compartilhamento de texto, sem enviar os dois juntos.
+
+### Corrigido
+- Alinha os temas “Os Dez Mandamentos”, “Amando a Deus” e “Ansiedade” às passagens e formas presentes na BPM, evitando correspondências genéricas.

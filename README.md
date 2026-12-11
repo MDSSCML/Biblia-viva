@@ -17,6 +17,7 @@ Depois, acesse `http://localhost:4173`. O navegador precisa de internet para car
 - Navegação pelos livros e capítulos da Bíblia.
 - Busca por referência (por exemplo, `João 3:16`) e busca textual em toda a Bíblia, sem diferenciar acentos ou caixa.
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
+- Explora 17 temas bíblicos e reúne, sem duplicatas, todos os versos que correspondem às palavras e expressões relacionadas no corpus BPM local; resultados grandes podem ser percorridos em páginas.
 - Gera um cartão PNG com identidade visual, referência e texto integral do versículo, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. O envio da imagem e o compartilhamento de texto são opções separadas: o menu nativo recebe somente o PNG ou somente o texto, nunca os dois juntos.
 - Favoritos e anotações salvos no navegador.
 - Plano de leitura inicial de sete dias, com progresso local.

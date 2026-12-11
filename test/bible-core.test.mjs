@@ -1,17 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
+  bibleTopics,
   createBackup,
   formatVerseForSharing,
   normalizeText,
   persistSnapshot,
   searchBible,
+  searchBibleByTerms,
   searchChapter,
   shareVerseContent,
   shareVerseText,
   validateBackup,
 } from '../src/bible-core.mjs';
 import { createVerseShareCard, validateVersePhoto } from '../src/share-card.mjs';
+
+const corpusSource = readFileSync(new URL('../corpus/por-bpm.usfx.xml', import.meta.url), 'utf8');
+const corpusBooks = readCorpusBooks();
+
+/**
+ * Lê os versículos do corpus BPM para testar os termos contra os dados reais usados pelo app.
+ * @returns {Array<object>} Corpus organizado por livro, capítulo e versículo.
+ */
+function readCorpusBooks() {
+  const booksById = new Map();
+  const versePattern = /<v\b[^>]*\bbcv="([A-Z0-9]+)\.(\d+)\.(\d+)"[^>]*\/>([\s\S]*?)(?=<v\b|<ve\b|$)/g;
+  for (const match of corpusSource.matchAll(versePattern)) {
+    const [, bookId, chapterValue, numberValue, rawText] = match;
+    const text = rawText
+      .replace(/<(f|x|fig|id|ide|h|toc|rem|s|r|mt)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) {
+      continue;
+    }
+
+    if (!booksById.has(bookId)) {
+      booksById.set(bookId, { id: bookId, name: bookId, chapters: new Map() });
+    }
+    const book = booksById.get(bookId);
+    const chapterNumber = Number(chapterValue);
+    if (!book.chapters.has(chapterNumber)) {
+      book.chapters.set(chapterNumber, { chapter: chapterNumber, verses: [] });
+    }
+    book.chapters.get(chapterNumber).verses.push({
+      number: Number(numberValue),
+      text,
+    });
+  }
+
+  return [...booksById.values()].map((book) => ({
+    ...book,
+    chapters: [...book.chapters.values()],
+  }));
+}
 
 /**
  * Cria APIs mínimas de Canvas e File para testar a arte sem abrir um navegador.
@@ -202,6 +251,102 @@ test('pagina resultados globais sem alterar a contagem total', () => {
   assert.equal(secondPage.total, 5);
   assert.deepEqual(firstPage.results.map((verse) => verse.number), [1, 2]);
   assert.deepEqual(secondPage.results.map((verse) => verse.number), [3, 4]);
+});
+
+test('busca por vários termos sem duplicar versos e mantém a paginação completa', () => {
+  // Prepara um corpus com versos que correspondem a um ou mais termos.
+  const books = [{
+    id: 'GEN',
+    name: 'Gênesis',
+    chapters: [{
+      chapter: 1,
+      verses: [
+        { number: 1, text: 'O amor e a fé permanecem.' },
+        { number: 2, text: 'O amor traz esperança.' },
+        { number: 3, text: 'A fé nos fortalece.' },
+        { number: 4, text: 'A felicidade permanece.' },
+      ],
+    }],
+  }];
+
+  // Busca termos repetidos e com variação de caixa em duas páginas.
+  const firstPage = searchBibleByTerms(books, ['AMOR', 'fé', 'amor'], { offset: 0, limit: 2 });
+  const secondPage = searchBibleByTerms(books, ['amor', 'FÉ'], { offset: 2, limit: 2 });
+
+  // Confere total sem duplicatas, ordem estável e continuidade entre páginas.
+  assert.equal(firstPage.total, 3);
+  assert.equal(secondPage.total, 3);
+  assert.deepEqual(firstPage.results.map((verse) => verse.number), [1, 2]);
+  assert.deepEqual(secondPage.results.map((verse) => verse.number), [3]);
+  assert.deepEqual(searchBibleByTerms(books, []), { total: 0, results: [] });
+  assert.throws(() => searchBibleByTerms(books, 'amor'), /lista de textos/);
+});
+
+test('encontra todos os mandamentos de Êxodo 20 no texto BPM', () => {
+  // Prepara o tema e consulta o corpus BPM completo.
+  const topic = bibleTopics.find(({ id }) => id === 'dez-mandamentos');
+
+  // Executa a busca com os termos associados ao tema em todos os livros.
+  assert.ok(topic);
+  const result = searchBibleByTerms(corpusBooks, topic.terms, { limit: 100000 });
+  const exodusNumbers = result.results
+    .filter(({ bookId, chapter }) => bookId === 'EXO' && chapter === 20)
+    .map(({ number }) => number)
+    .sort((left, right) => left - right);
+
+  // Confere os mandamentos e não inclui a explicação do versículo 6.
+  assert.deepEqual(exodusNumbers, [3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+});
+
+test('encontra exemplos centrais de outros temas no texto BPM', () => {
+  // Prepara referências esperadas a partir de passagens centrais da tradução.
+  const examples = [
+    { topicId: 'amor', reference: '1JN 4:8' },
+    { topicId: 'forca', reference: 'PSA 28:7' },
+    { topicId: 'cura', reference: 'EXO 15:26' },
+    { topicId: 'ansiedade', reference: 'PHP 4:6' },
+    { topicId: 'ansiedade', reference: '1PE 5:7' },
+    { topicId: 'tempos-dificeis', reference: 'EXO 3:7' },
+    { topicId: 'raiva', reference: 'PRO 15:1' },
+    { topicId: 'fe', reference: 'ROM 1:17' },
+    { topicId: 'a-biblia', reference: '2TI 3:16' },
+    { topicId: 'amizade', reference: 'PRO 17:17' },
+    { topicId: 'casamento', reference: 'GEN 2:24' },
+    { topicId: 'amando-a-deus', reference: 'DEU 6:5' },
+    { topicId: 'amando-a-deus', reference: 'MAT 22:37' },
+  ];
+
+  // Busca cada tema no corpus completo apenas uma vez.
+  const resultsByTopic = new Map();
+  for (const example of examples) {
+    const topic = bibleTopics.find(({ id }) => id === example.topicId);
+    assert.ok(topic, `Tema ausente: ${example.topicId}`);
+    if (!resultsByTopic.has(example.topicId)) {
+      const result = searchBibleByTerms(corpusBooks, topic.terms, { limit: 100000 });
+      resultsByTopic.set(example.topicId, new Set(result.results.map(({ bookId, chapter, number }) => (
+        `${bookId} ${chapter}:${number}`
+      ))));
+    }
+
+    // Confere que cada passagem central está presente no resultado completo do tema.
+    assert.ok(resultsByTopic.get(example.topicId).has(example.reference),
+      `${example.topicId} não encontrou ${example.reference}`);
+  }
+});
+
+test('não associa Gênesis 4:26 aos Dez Mandamentos', () => {
+  // Prepara os resultados do tema usando todos os versículos do corpus BPM.
+  const topic = bibleTopics.find(({ id }) => id === 'dez-mandamentos');
+
+  // Executa a busca integral e verifica as referências que antes eram falsos positivos.
+  assert.ok(topic);
+  const result = searchBibleByTerms(corpusBooks, topic.terms, { limit: 100000 });
+  const references = new Set(result.results.map(({ bookId, chapter, number }) => (
+    `${bookId} ${chapter}:${number}`
+  )));
+  assert.equal(references.has('GEN 4:26'), false);
+  assert.equal(references.has('GEN 26:5'), false);
+  assert.equal(references.has('1KI 1:51'), false);
 });
 
 test('busca global retorna resultados vazios para consulta vazia ou corpus ausente', () => {
