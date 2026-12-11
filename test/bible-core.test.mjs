@@ -21,6 +21,7 @@ import { createVerseShareCard, validateVersePhoto } from '../src/share-card.mjs'
 function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/png' }), contextAvailable = true } = {}) {
   const drawnTexts = [];
   const drawnImages = [];
+  const drawnArcs = [];
   const context = contextAvailable
     ? {
       font: '',
@@ -29,7 +30,7 @@ function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/p
       measureText: (text) => ({ width: text.length * 10 }),
       fillRect: () => {},
       beginPath: () => {},
-      arc: () => {},
+      arc: (...args) => drawnArcs.push(args),
       fill: () => {},
       fillText: (text) => drawnTexts.push(text),
       drawImage: (...args) => drawnImages.push(args),
@@ -53,6 +54,7 @@ function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/p
     fileConstructor: TestFile,
     drawnTexts,
     drawnImages,
+    drawnArcs,
     canvas,
   };
 }
@@ -336,6 +338,18 @@ test('gera um PNG com o texto integral e uma altura adequada a versículos longo
   assert.equal(file.name, 'biblia-viva-salmos-119-105.png');
   assert.ok(environment.canvas.height > 1350);
   assert.deepEqual(drawnVerse, words);
+});
+
+test('gera o cartão padrão sem os círculos decorativos no cabeçalho', async () => {
+  // Prepara um versículo e um Canvas falso que registra círculos desenhados.
+  const verse = { bookName: 'João', chapter: 3, number: 16, text: 'Porque Deus amou o mundo.' };
+  const environment = createCanvasTestEnvironment();
+
+  // Gera o cartão padrão, sem foto.
+  await createVerseShareCard(verse, environment);
+
+  // Confere que o cabeçalho não contém círculos ou pontos decorativos.
+  assert.deepEqual(environment.drawnArcs, []);
 });
 
 test('informa falha quando Canvas não está disponível ou não produz um PNG', async () => {

@@ -150,14 +150,6 @@ export async function createVerseShareCard(
   } else {
     context.fillStyle = '#355d4b';
     context.fillRect(52, 52, CARD_WIDTH - 104, 18);
-    context.fillStyle = '#e9f0e9';
-    context.beginPath();
-    context.arc(CARD_WIDTH - 125, 185, 92, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = '#c28b45';
-    context.beginPath();
-    context.arc(CARD_WIDTH - 125, 185, 10, 0, Math.PI * 2);
-    context.fill();
   }
 
   context.textAlign = 'left';
