@@ -64,6 +64,29 @@
             <div class="daily-mark" aria-hidden="true"><span>✦</span></div>
           </div>
 
+          <section class="daily-verse" aria-labelledby="daily-verse-title">
+            <svg class="daily-verse-landscape" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="800" height="360" fill="#81967e"></rect>
+              <circle cx="655" cy="77" r="42" fill="#d5c795"></circle>
+              <path d="M0 220 L170 90 L320 207 L480 72 L670 210 L800 120 L800 360 L0 360 Z" fill="#4e725d"></path>
+              <path d="M0 278 Q160 155 350 275 Q525 158 800 265 L800 360 L0 360 Z" fill="#294d3d"></path>
+              <rect width="800" height="360" fill="#102a20" opacity=".65"></rect>
+            </svg>
+            <div class="daily-verse-content">
+              <div class="daily-verse-heading">
+                <h2 id="daily-verse-title">✦ Versículo do dia</h2>
+                <time id="daily-verse-date"></time>
+              </div>
+              <p id="daily-verse-text" class="daily-verse-text" role="status" aria-live="polite">Preparando o versículo do dia...</p>
+              <p id="daily-verse-reference" class="daily-verse-reference"></p>
+              <div id="daily-verse-actions" class="daily-verse-actions" hidden>
+                <button id="daily-read" class="daily-verse-button daily-verse-button-primary" type="button">Ler capítulo →</button>
+                <button id="daily-favorite" class="daily-verse-button" type="button" aria-pressed="false">♡ Favoritar</button>
+                <button id="daily-share" class="daily-verse-button" type="button">↗ Compartilhar</button>
+              </div>
+            </div>
+          </section>
+
           <section class="reader-card" aria-label="Leitor bíblico">
             <div class="reader-toolbar">
               <div class="select-group">

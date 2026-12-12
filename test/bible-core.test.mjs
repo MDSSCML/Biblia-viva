@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   bibleTopics,
+  advanceDailyVerse,
+  advanceDailyVerseWithLock,
   createBackup,
+  dailyVerseReferences,
   formatVerseForSharing,
   normalizeText,
   persistSnapshot,
+  prepareDailyCorpus,
+  selectDailyVerse,
   searchBible,
   searchBibleByTerms,
   searchChapter,
@@ -16,8 +21,185 @@ import {
 } from '../src/bible-core.mjs';
 import { createVerseShareCard, validateVersePhoto } from '../src/share-card.mjs';
 
+test('seleciona por dia local e muda em dias consecutivos inclusive na virada do ano', () => {
+  // Prepara passagens distintas e horários do mesmo dia local.
+  const verses = [{ number: 1, text: 'Primeiro' }, { number: 2, text: 'Segundo' }, { number: 3, text: 'Terceiro' }];
+  const morning = new Date(2026, 11, 31, 8);
+  const evening = new Date(2026, 11, 31, 23, 59);
+  const tomorrow = new Date(2027, 0, 1, 0, 1);
+
+  // Executa a seleção antes e depois da virada.
+  const first = selectDailyVerse(verses, morning);
+  const sameDay = selectDailyVerse(verses, evening);
+  const next = selectDailyVerse(verses, tomorrow);
+
+  // Confere estabilidade durante o dia, troca diária e erro explícito.
+  assert.deepEqual(first, sameDay);
+  assert.notDeepEqual(first, next);
+  assert.notDeepEqual(selectDailyVerse(verses, new Date(2024, 1, 29)), selectDailyVerse(verses, new Date(2024, 2, 1)));
+  assert.notDeepEqual(selectDailyVerse(verses, new Date(2026, 2, 8, 1)), selectDailyVerse(verses, new Date(2026, 2, 9, 1)));
+  assert.throws(() => selectDailyVerse([], morning), /versículos/);
+  assert.throws(() => selectDailyVerse(verses, new Date(NaN)), /data/i);
+});
+
 const corpusSource = readFileSync(new URL('../corpus/por-bpm.usfx.xml', import.meta.url), 'utf8');
 const corpusBooks = readCorpusBooks();
+
+function dailyStorage() {
+  let value = null;
+  return {
+    getItem: () => value,
+    setItem: (_, next) => { value = next; },
+  };
+}
+
+function smallDailyCorpus() {
+  // Mantém as referências antigas e três opções novas para alcançar o fim rapidamente.
+  return prepareDailyCorpus([
+    ...dailyVerseReferences.map((verse) => ({ ...verse, text: 'Texto antigo.' })),
+    ...[1, 2, 3].map((number) => ({ bookId: 'GEN', bookName: 'Gênesis', chapter: 1, number, text: `Texto ${number}.` })),
+  ]);
+}
+
+test('migra a passagem exibida e esgota as novas referências sem repetir as antigas', () => {
+  // Prepara um corpus pequeno, armazenamento isolado e datas consecutivas.
+  const corpus = smallDailyCorpus();
+  const storage = dailyStorage();
+  const start = new Date(2026, 11, 31, 12);
+  const legacyKeys = new Set(dailyVerseReferences.map((item) => `${item.bookId}.${item.chapter}.${item.number}`));
+  const keyOf = (item) => `${item.bookId}.${item.chapter}.${item.number}`;
+
+  // Executa a migração, uma releitura no mesmo dia e os dias seguintes.
+  const first = advanceDailyVerse(storage, 'daily', corpus, start, () => 0);
+  const same = advanceDailyVerse(storage, 'daily', corpus, new Date(2026, 11, 31, 23), () => 0.9);
+  const next = [1, 2, 3].map((day) => advanceDailyVerse(storage, 'daily', corpus, new Date(2027, 0, day), () => 0));
+  const exhausted = advanceDailyVerse(storage, 'daily', corpus, new Date(2027, 0, 4));
+
+  // Confere migração, estabilidade, exclusão das 12 antigas e esgotamento persistente.
+  assert.equal(keyOf(first.verse), keyOf(selectDailyVerse(dailyVerseReferences, start)));
+  assert.deepEqual(same, first);
+  assert.equal(new Set(next.map(({ verse }) => keyOf(verse))).size, 3);
+  assert.ok(next.every(({ verse }) => !legacyKeys.has(keyOf(verse))));
+  assert.deepEqual(exhausted, { verse: null, exhausted: true });
+  assert.deepEqual(advanceDailyVerse(storage, 'daily', corpus, new Date(2027, 0, 4)), exhausted);
+  assert.throws(() => advanceDailyVerse(storage, 'daily', corpus, new Date(2027, 0, 3)), /retrocedeu/);
+});
+
+test('mantém a ordem aleatória entre sessões e usa somente uma passagem ao voltar após dias ausentes', () => {
+  // Prepara dois dispositivos com sorteios diferentes.
+  const corpus = smallDailyCorpus();
+  const a = dailyStorage();
+  const b = dailyStorage();
+  const date = new Date(2024, 1, 28);
+  advanceDailyVerse(a, 'daily', corpus, date, () => 0);
+  advanceDailyVerse(b, 'daily', corpus, date, () => 0.999);
+
+  // Executa avanços no dia bissexto e depois de um intervalo sem acesso.
+  const firstA = advanceDailyVerse(a, 'daily', corpus, new Date(2024, 1, 29));
+  const firstB = advanceDailyVerse(b, 'daily', corpus, new Date(2024, 1, 29));
+  const resumed = advanceDailyVerse(a, 'daily', corpus, new Date(2024, 2, 10));
+
+  // Confere ordens diferentes, permanência no dia e apenas um avanço por acesso.
+  assert.notDeepEqual(firstA, firstB);
+  assert.deepEqual(advanceDailyVerse(a, 'daily', corpus, new Date(2024, 2, 10, 23)), resumed);
+  assert.notDeepEqual(firstA, resumed);
+  assert.equal(JSON.parse(a.getItem('daily')).index, 2);
+});
+
+test('recusa estado corrompido, versão incompatível e corpus alterado sem substituí-los', () => {
+  // Prepara um estado válido e variações inválidas.
+  const corpus = smallDailyCorpus();
+  const storage = dailyStorage();
+  const date = new Date(2026, 0, 1);
+  advanceDailyVerse(storage, 'daily', corpus, date, () => 0);
+  const valid = storage.getItem('daily');
+  const altered = JSON.parse(valid);
+  altered.index = 2;
+  const future = JSON.parse(valid);
+  future.version = 2;
+  const changedCorpus = prepareDailyCorpus([
+    ...dailyVerseReferences.map((verse) => ({ ...verse, text: 'Texto antigo.' })),
+    { bookId: 'EXO', bookName: 'Êxodo', chapter: 1, number: 1, text: 'Outro.' },
+  ]);
+
+  // Executa e confere que nenhuma falha recria ou sobrescreve o histórico.
+  for (const invalid of ['{', JSON.stringify(altered), JSON.stringify(future)]) {
+    storage.setItem('daily', invalid);
+    assert.throws(() => advanceDailyVerse(storage, 'daily', corpus, date), /corrompido/);
+    assert.equal(storage.getItem('daily'), invalid);
+  }
+  storage.setItem('daily', valid);
+  assert.throws(() => advanceDailyVerse(storage, 'daily', changedCorpus, date), /incompatível/);
+  assert.equal(storage.getItem('daily'), valid);
+});
+
+test('não exibe passagem quando leitura, gravação ou confirmação do armazenamento falha', () => {
+  // Prepara armazenamento indisponível e que descarta a gravação.
+  const corpus = smallDailyCorpus();
+  const date = new Date(2026, 0, 1);
+  const readFailure = { getItem() { throw new Error('leitura bloqueada'); } };
+  const writeFailure = { getItem: () => null, setItem() { throw new Error('gravação bloqueada'); } };
+  const noPersist = { getItem: () => null, setItem() {} };
+
+  // Executa e confere a propagação explícita das falhas.
+  assert.throws(() => advanceDailyVerse(readFailure, 'daily', corpus, date), /leitura bloqueada/);
+  assert.throws(() => advanceDailyVerse(writeFailure, 'daily', corpus, date), /gravação bloqueada/);
+  assert.throws(() => advanceDailyVerse(noPersist, 'daily', corpus, date), /confirmar/);
+  assert.throws(() => advanceDailyVerse(dailyStorage(), 'daily', corpus, new Date(NaN)), /Data local/);
+});
+
+test('serializa solicitações de abas simuladas e rejeita ausência de Web Locks', async () => {
+  // Prepara um bloqueio falso FIFO e armazenamento compartilhado.
+  const corpus = smallDailyCorpus();
+  const storage = dailyStorage();
+  let queue = Promise.resolve();
+  const locks = { request: (_, action) => {
+    const request = queue.then(action);
+    queue = request.catch(() => {});
+    return request;
+  } };
+  const date = () => new Date(2026, 0, 1);
+
+  // Executa solicitações simultâneas e uma tentativa sem bloqueio.
+  const [a, b] = await Promise.all([
+    advanceDailyVerseWithLock(locks, () => storage, 'daily', corpus, date),
+    advanceDailyVerseWithLock(locks, () => storage, 'daily', corpus, date),
+  ]);
+
+  // Confere que as duas abas recebem o mesmo resultado persistido.
+  assert.deepEqual(a.result, b.result);
+  assert.equal(JSON.parse(storage.getItem('daily')).index, 0);
+  await assert.rejects(advanceDailyVerseWithLock(null, () => storage, 'daily', corpus, date), /Web Locks/);
+});
+
+test('prepara o corpus inteiro e impede referências duplicadas ou ausentes', () => {
+  // Prepara todas as referências reais lidas do arquivo local.
+  const verses = corpusBooks.flatMap((book) => book.chapters.flatMap((chapter) => chapter.verses.map((verse) => ({
+    bookId: book.id, bookName: book.name, chapter: chapter.chapter, ...verse,
+  }))));
+
+  // Executa a indexação integral e confere os casos inválidos.
+  const corpus = prepareDailyCorpus(verses);
+  assert.equal(corpus.keys.length, verses.length);
+  assert.ok(corpus.keys.length > 30000);
+  assert.throws(() => prepareDailyCorpus([...verses, verses[0]]), /duplicada/);
+  assert.throws(() => prepareDailyCorpus(verses.filter((verse) => verse.bookId !== 'JHN')), /anteriores/);
+});
+
+test('encontra no corpus BPM todas as passagens escolhidas para o versículo diário', () => {
+  // Prepara as referências usadas pelo cartão e sua lista de identificadores únicos.
+  const keys = dailyVerseReferences.map(({ bookId, chapter, number }) => `${bookId}.${chapter}.${number}`);
+
+  // Confere cada passagem diretamente no corpus local.
+  assert.ok(keys.length > 1);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const reference of dailyVerseReferences) {
+    const book = corpusBooks.find(({ id }) => id === reference.bookId);
+    const chapter = book?.chapters.find((item) => item.chapter === reference.chapter);
+    const verse = chapter?.verses.find((item) => item.number === reference.number);
+    assert.ok(verse?.text, `${reference.bookName} ${reference.chapter}:${reference.number}`);
+  }
+});
 
 /**
  * Lê os versículos do corpus BPM para testar os termos contra os dados reais usados pelo app.
@@ -418,6 +600,19 @@ test('formata o texto compartilhado com referência e tradução', () => {
   assert.equal(result, 'João 3:16\nPorque Deus amou o mundo.\n\nBíblia Portuguesa Mundial (BPM)');
 });
 
+test('inclui data e hora locais no texto do versículo diário', () => {
+  // Usa um instante local com minutos que precisam de zero à esquerda.
+  const verse = {
+    bookName: 'João', chapter: 3, number: 16, text: 'Texto.',
+    dailySharedAt: new Date(2026, 11, 11, 9, 5),
+  };
+
+  const result = formatVerseForSharing(verse);
+
+  assert.equal(result, 'Versículo do dia\n11/12/2026 às 09:05\n\nJoão 3:16\nTexto.\n\nBíblia Portuguesa Mundial (BPM)');
+  assert.throws(() => formatVerseForSharing({ ...verse, dailySharedAt: new Date(NaN) }), /data/i);
+});
+
 test('rejeita dados incompletos ao formatar um versículo para compartilhar', () => {
   // Prepara dados de referência e texto inválidos.
   const invalidVerses = [
@@ -538,6 +733,30 @@ test('gera o cartão padrão sem os círculos decorativos no cabeçalho', async 
 
   // Confere que o cabeçalho não contém círculos ou pontos decorativos.
   assert.deepEqual(environment.drawnArcs, []);
+  assert.ok(!environment.drawnTexts.includes('Versículo do dia'));
+});
+
+test('inclui data e hora do versículo diário no PNG com e sem foto', async () => {
+  // Usa a mesma data local nas duas variações do cartão.
+  const verse = {
+    bookName: 'João', chapter: 3, number: 16, text: 'Texto.',
+    dailySharedAt: new Date(2026, 11, 11, 9, 5),
+  };
+  for (const withPhoto of [false, true]) {
+    const environment = createCanvasTestEnvironment();
+    const options = withPhoto
+      ? {
+          ...environment,
+          photoFile: { type: 'image/png', size: 1024 },
+          imageBitmapConstructor: async () => ({ width: 100, height: 100, close() {} }),
+        }
+      : environment;
+
+    await createVerseShareCard(verse, options);
+
+    assert.ok(environment.drawnTexts.includes('Versículo do dia'));
+    assert.ok(environment.drawnTexts.includes('11/12/2026 às 09:05'));
+  }
 });
 
 test('informa falha quando Canvas não está disponível ou não produz um PNG', async () => {

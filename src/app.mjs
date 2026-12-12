@@ -1,9 +1,11 @@
 import {
   createBackup,
   bibleTopics,
+  advanceDailyVerseWithLock,
   formatVerseForSharing,
   normalizeText,
   persistSnapshot,
+  prepareDailyCorpus,
   searchBible,
   searchBibleByTerms,
   shareVerseContent,
@@ -15,6 +17,7 @@ import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
 const DATA_STORAGE_KEY = 'biblia-viva:data';
+const DAILY_STORAGE_KEY = 'biblia-viva:daily-v1';
 const STORAGE_KEYS = {
   favorites: 'biblia-viva:favorites',
   notes: 'biblia-viva:notes',
@@ -61,6 +64,13 @@ const elements = {
   topicResultsSummary: document.querySelector('#topic-results-summary'),
   topicResultsList: document.querySelector('#topic-results-list'),
   topicLoadMore: document.querySelector('#topic-load-more'),
+  dailyDate: document.querySelector('#daily-verse-date'),
+  dailyText: document.querySelector('#daily-verse-text'),
+  dailyReference: document.querySelector('#daily-verse-reference'),
+  dailyActions: document.querySelector('#daily-verse-actions'),
+  dailyRead: document.querySelector('#daily-read'),
+  dailyFavorite: document.querySelector('#daily-favorite'),
+  dailyShare: document.querySelector('#daily-share'),
   favoriteCount: document.querySelector('#favorite-count'),
   favoritesList: document.querySelector('#favorites-list'),
   planList: document.querySelector('#plan-list'),
@@ -101,6 +111,11 @@ const state = {
   globalSearch: null,
   topicSearch: null,
   selectedTopicId: null,
+  dailyCorpus: null,
+  dailyVerse: null,
+  dailyTimer: null,
+  dailyUpdateVersion: 0,
+  dailyStorageRemoved: false,
   activeView: 'reader',
   focusedVerse: null,
   noteTarget: null,
@@ -115,6 +130,92 @@ const state = {
   requestVersion: 0,
   searchRequestVersion: 0,
 };
+
+/**
+ * Carrega as passagens diárias do corpus local, independentemente da API do leitor.
+ * @returns {Promise<void>}
+ */
+async function initializeDailyVerse() {
+  try {
+    const books = await loadSearchCorpus();
+    const verses = books.flatMap((book) => book.chapters.flatMap((chapter) => chapter.verses.map((verse) => ({
+      bookId: book.id, bookName: book.name, chapter: chapter.chapter, ...verse,
+    }))));
+    state.dailyCorpus = prepareDailyCorpus(verses);
+    updateDailyVerse();
+  } catch (error) {
+    console.error('[bible] Não foi possível carregar o versículo do dia.', error);
+    elements.dailyText.textContent = 'Não foi possível carregar o versículo do dia. Verifique o corpus local e atualize a página.';
+    elements.dailyActions.hidden = true;
+  }
+}
+
+/**
+ * Atualiza a passagem na mudança de data local e agenda uma nova verificação.
+ * @returns {Promise<void>}
+ */
+async function updateDailyVerse() {
+  if (!state.dailyCorpus) {
+    return;
+  }
+  const version = ++state.dailyUpdateVersion;
+  try {
+    const { result, now } = await advanceDailyVerseWithLock(navigator.locks, () => {
+      if (state.dailyStorageRemoved) {
+        throw new Error('O histórico diário foi removido em outra aba.');
+      }
+      return localStorage;
+    }, DAILY_STORAGE_KEY, state.dailyCorpus);
+    if (version !== state.dailyUpdateVersion) {
+      return;
+    }
+    state.dailyVerse = result.verse;
+    elements.dailyDate.textContent = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+    elements.dailyDate.dateTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (result.exhausted) {
+      elements.dailyText.textContent = 'O acervo diário foi esgotado. Nenhuma referência será repetida automaticamente.';
+      elements.dailyReference.textContent = '';
+      elements.dailyActions.hidden = true;
+    } else {
+      elements.dailyText.textContent = `“${state.dailyVerse.text}”`;
+      elements.dailyReference.textContent = `${state.dailyVerse.bookName} ${state.dailyVerse.chapter}:${state.dailyVerse.number} · BPM`;
+      elements.dailyActions.hidden = false;
+      renderDailyFavorite();
+    }
+  } catch (error) {
+    if (version !== state.dailyUpdateVersion) {
+      return;
+    }
+    console.error('[daily] Não foi possível manter o histórico diário.', error);
+    state.dailyVerse = null;
+    elements.dailyText.textContent = `Não foi possível garantir a seleção sem repetição: ${error.message || 'falha no armazenamento local.'}`;
+    elements.dailyReference.textContent = '';
+    elements.dailyActions.hidden = true;
+  } finally {
+    if (version === state.dailyUpdateVersion) {
+      window.clearTimeout(state.dailyTimer);
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      // Verificações periódicas detectam mudanças de fuso ou relógio com a página aberta.
+      state.dailyTimer = window.setTimeout(updateDailyVerse, Math.min(nextMidnight.getTime() - now.getTime() + 50, 60000));
+    }
+  }
+}
+
+/**
+ * Sincroniza o botão diário com os favoritos persistidos.
+ * @returns {void}
+ */
+function renderDailyFavorite() {
+  if (!state.dailyVerse) {
+    return;
+  }
+  const { bookId, chapter, number } = state.dailyVerse;
+  const saved = state.favorites.some((item) => item.key === makeVerseKey(bookId, chapter, number));
+  elements.dailyFavorite.textContent = saved ? '♥ Favoritado' : '♡ Favoritar';
+  elements.dailyFavorite.setAttribute('aria-pressed', String(saved));
+  elements.dailyFavorite.setAttribute('aria-label', saved ? 'Remover versículo do dia dos favoritos' : 'Adicionar versículo do dia aos favoritos');
+}
 
 /**
  * Lê um valor local e sinaliza dados inválidos sem ocultar a falha ao usuário.
@@ -295,10 +396,10 @@ async function initializeApp() {
 
 /**
  * Lê o USFX incluído no app e mantém apenas livros conhecidos na lista BPM da API.
- * @param {Array<{id: string, name: string}>} availableBooks Livros BPM disponíveis no leitor.
+ * @param {Array<{id: string, name: string}>|null} availableBooks Livros do leitor ou null para todo o corpus.
  * @returns {Promise<Array<object>>} Corpus local estruturado para busca.
  */
-async function loadSearchCorpus(availableBooks) {
+async function loadSearchCorpus(availableBooks = null) {
   const response = await fetch('./corpus/por-bpm.usfx.xml');
   if (!response.ok) {
     throw new Error(`O corpus local respondeu com erro (${response.status}).`);
@@ -308,12 +409,14 @@ async function loadSearchCorpus(availableBooks) {
     throw new Error('O corpus local BPM não contém XML válido.');
   }
 
-  const availableById = new Map(availableBooks.map((book) => [book.id, book]));
+  const availableById = availableBooks && new Map(availableBooks.map((book) => [book.id, book]));
   const parsedById = new Map();
   for (const xmlBook of documentXml.querySelectorAll('book')) {
     const idElement = Array.from(xmlBook.children).find((element) => element.tagName === 'id');
     const bookId = idElement?.getAttribute('id');
-    const apiBook = availableById.get(bookId);
+    const localName = xmlBook.querySelector('toc[level="2"]')?.textContent.trim()
+      || xmlBook.querySelector('h')?.textContent.trim();
+    const apiBook = availableById ? availableById.get(bookId) : { name: localName || bookId };
     if (!apiBook) {
       continue;
     }
@@ -377,7 +480,9 @@ async function loadSearchCorpus(availableBooks) {
   }
 
   // Mantém a ordem e a disponibilidade dos livros definidas pelo leitor BPM existente.
-  return availableBooks.flatMap((book) => (parsedById.has(book.id) ? [parsedById.get(book.id)] : []));
+  return availableBooks
+    ? availableBooks.flatMap((book) => (parsedById.has(book.id) ? [parsedById.get(book.id)] : []))
+    : [...parsedById.values()];
 }
 
 /**
@@ -702,7 +807,9 @@ function toggleFavorite(verse, bookName, bookId = state.currentBookId, chapter =
   }
   if (persistValue(STORAGE_KEYS.favorites, nextFavorites)) {
     state.favorites = nextFavorites;
-    renderChapter();
+    if (state.currentVerses.length > 0 || state.globalSearch) {
+      renderChapter();
+    }
     renderFavorites();
     showStatus(existingIndex >= 0 ? 'Versículo removido dos favoritos.' : 'Versículo salvo nos favoritos.');
   }
@@ -713,6 +820,7 @@ function toggleFavorite(verse, bookName, bookId = state.currentBookId, chapter =
  * @returns {void}
  */
 function renderFavorites() {
+  renderDailyFavorite();
   elements.favoriteCount.textContent = String(state.favorites.length);
   elements.favoritesList.replaceChildren();
   if (state.favorites.length === 0) {
@@ -788,7 +896,7 @@ function createTextButton(label, action) {
 
 /**
  * Prepara um cartão visual e abre as opções para compartilhar a imagem ou o texto do versículo.
- * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados completos do versículo.
+ * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados completos do versículo.
  * @returns {Promise<void>}
  */
 async function shareVerse(verse) {
@@ -801,7 +909,7 @@ async function shareVerse(verse) {
 
 /**
  * Gera uma versão atual do cartão e evita que tarefas antigas substituam a prévia recente.
- * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados completos do versículo.
+ * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados completos do versículo.
  * @param {File|null} photoFile Foto opcional para a faixa superior do cartão.
  * @returns {Promise<void>}
  */
@@ -1435,6 +1543,42 @@ function loadMoreSearchResults() {
  */
 function bindEvents() {
   renderTopicChoices();
+  elements.dailyRead.addEventListener('click', () => {
+    if (!state.dailyVerse) {
+      return;
+    }
+    if (!state.books.some(({ id }) => id === state.dailyVerse.bookId)) {
+      showStatus('Não foi possível abrir o capítulo. Verifique sua conexão e atualize a página.', true);
+      return;
+    }
+    openVerse(state.dailyVerse.bookId, state.dailyVerse.chapter, state.dailyVerse.number);
+  });
+  elements.dailyFavorite.addEventListener('click', () => {
+    if (state.dailyVerse) {
+      toggleFavorite(state.dailyVerse, state.dailyVerse.bookName, state.dailyVerse.bookId, state.dailyVerse.chapter);
+    }
+  });
+  elements.dailyShare.addEventListener('click', () => {
+    if (state.dailyVerse) {
+      const dailySharedAt = new Date();
+      shareVerse({ ...state.dailyVerse, dailySharedAt });
+    }
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === DAILY_STORAGE_KEY || event.key === null) {
+      if (event.newValue === null) {
+        state.dailyStorageRemoved = true;
+      }
+      updateDailyVerse();
+    }
+  });
+  window.addEventListener('focus', updateDailyVerse);
+  window.addEventListener('pageshow', updateDailyVerse);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      updateDailyVerse();
+    }
+  });
   for (const button of document.querySelectorAll('.nav-item')) {
     button.addEventListener('click', () => activateView(button.dataset.view));
   }
@@ -1581,4 +1725,5 @@ async function moveChapter(direction) {
 }
 
 bindEvents();
+initializeDailyVerse();
 initializeApp();

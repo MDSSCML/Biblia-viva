@@ -12,6 +12,203 @@ export function normalizeText(text) {
     .trim();
 }
 
+export const dailyVerseReferences = [
+  { bookId: 'PSA', bookName: 'Salmos', chapter: 23, number: 1 },
+  { bookId: 'JHN', bookName: 'João', chapter: 3, number: 16 },
+  { bookId: 'PRO', bookName: 'Provérbios', chapter: 3, number: 5 },
+  { bookId: 'PHP', bookName: 'Filipenses', chapter: 4, number: 13 },
+  { bookId: 'JOS', bookName: 'Josué', chapter: 1, number: 9 },
+  { bookId: 'PSA', bookName: 'Salmos', chapter: 46, number: 1 },
+  { bookId: 'ISA', bookName: 'Isaías', chapter: 41, number: 10 },
+  { bookId: 'MAT', bookName: 'Mateus', chapter: 11, number: 28 },
+  { bookId: 'ROM', bookName: 'Romanos', chapter: 8, number: 28 },
+  { bookId: 'PSA', bookName: 'Salmos', chapter: 121, number: 1 },
+  { bookId: '1CO', bookName: '1 Coríntios', chapter: 13, number: 4 },
+  { bookId: 'ROM', bookName: 'Romanos', chapter: 15, number: 13 },
+];
+
+/**
+ * Seleciona uma passagem estável para cada data civil local.
+ * @param {Array<object>} verses Passagens disponíveis para a seleção.
+ * @param {Date} date Instante usado para obter a data local.
+ * @returns {object} Passagem correspondente ao dia.
+ */
+export function selectDailyVerse(verses, date) {
+  if (!Array.isArray(verses) || verses.length === 0) {
+    throw new TypeError('Não há versículos disponíveis para a seleção diária.');
+  }
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new TypeError('A data do versículo diário é inválida.');
+  }
+  const civilDate = new Date(0);
+  civilDate.setUTCHours(0, 0, 0, 0);
+  civilDate.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  const ordinal = Math.floor(civilDate.getTime() / 86400000);
+  return verses[((ordinal % verses.length) + verses.length) % verses.length];
+}
+
+const DAILY_VERSION = 1;
+
+function dailyKey(verse) {
+  return `${verse.bookId}.${verse.chapter}.${verse.number}`;
+}
+
+// Detecta alterações acidentais sem guardar o texto completo do corpus.
+function dailyChecksum(value) {
+  let hash = 2166136261;
+  for (const character of value) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+function dailyDate(date) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new Error('Data local inválida para o versículo diário.');
+  }
+  const year = date.getFullYear();
+  if (year < 1 || year > 9999) {
+    throw new Error('Data local inválida para o versículo diário.');
+  }
+  return `${String(year).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Prepara índices compactos e estáveis para as referências do corpus completo.
+ * @param {Array<object>} verses Versículos disponíveis localmente.
+ * @returns {object} Índice para seleção e validação.
+ */
+export function prepareDailyCorpus(verses) {
+  if (!Array.isArray(verses) || verses.length === 0) {
+    throw new Error('Corpus diário vazio.');
+  }
+  const byKey = new Map();
+  for (const verse of verses) {
+    if (!verse || !/^[A-Z0-9]+$/.test(verse.bookId)
+        || !Number.isInteger(verse.chapter) || verse.chapter < 1
+        || !Number.isInteger(verse.number) || verse.number < 1
+        || typeof verse.text !== 'string' || !verse.text.trim()
+        || typeof verse.bookName !== 'string' || !verse.bookName.trim()) {
+      throw new Error('Referência inválida no corpus diário.');
+    }
+    const key = dailyKey(verse);
+    if (byKey.has(key)) {
+      throw new Error(`Referência duplicada no corpus diário: ${key}.`);
+    }
+    byKey.set(key, verse);
+  }
+  const keys = [...byKey.keys()].sort();
+  const indexes = new Map(keys.map((key, index) => [key, index]));
+  const legacy = dailyVerseReferences.map((verse) => indexes.get(dailyKey(verse)));
+  if (legacy.some((index) => index === undefined) || new Set(legacy).size !== legacy.length) {
+    throw new Error('O corpus não contém todas as referências diárias anteriores.');
+  }
+  return { keys, indexes, legacy, byKey, fingerprint: dailyChecksum(JSON.stringify(keys)) };
+}
+
+function sealDailyState(state) {
+  const { version, fingerprint, day, index, order, exhausted } = state;
+  const payload = { version, fingerprint, day, index, order, exhausted };
+  return { ...payload, checksum: dailyChecksum(JSON.stringify(payload)) };
+}
+
+function validateDailyState(state, corpus) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)
+      || Object.keys(state).sort().join(',') !== 'checksum,day,exhausted,fingerprint,index,order,version'
+      || state.version !== DAILY_VERSION || state.fingerprint !== corpus.fingerprint
+      || typeof state.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(state.day)
+      || !Number.isInteger(state.index) || !Array.isArray(state.order) || typeof state.exhausted !== 'boolean'
+      || state.order.length !== corpus.keys.length - corpus.legacy.length + 1
+      || state.index < 0 || state.index >= state.order.length
+      || (state.exhausted && state.index !== state.order.length - 1)
+      || state.checksum !== sealDailyState(state).checksum) {
+    throw new Error('Estado diário incompatível ou corrompido.');
+  }
+  const [year, month, day] = state.day.split('-').map(Number);
+  const parsedDate = new Date(0);
+  parsedDate.setUTCFullYear(year, month - 1, day);
+  if (year < 1 || parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
+    throw new Error('Data inválida no estado diário.');
+  }
+  const legacy = new Set(corpus.legacy);
+  const seen = new Set();
+  for (let i = 0; i < state.order.length; i += 1) {
+    const value = state.order[i];
+    if (!Number.isInteger(value) || value < 0 || value >= corpus.keys.length
+        || seen.has(value) || (i === 0 ? !legacy.has(value) : legacy.has(value))) {
+      throw new Error('Ordem diária incompatível ou corrompida.');
+    }
+    seen.add(value);
+  }
+}
+
+/**
+ * Lê e atualiza o ciclo diário em uma seção exclusiva entre abas.
+ * @param {Storage} storage Armazenamento local acessível.
+ * @param {string} key Chave exclusiva deste recurso.
+ * @param {object} corpus Índice preparado do corpus.
+ * @param {Date} date Data civil local.
+ * @param {Function} random Fonte de números em [0, 1).
+ * @returns {{verse: object|null, exhausted: boolean}} Resultado persistido.
+ */
+export function advanceDailyVerse(storage, key, corpus, date, random = Math.random) {
+  const today = dailyDate(date);
+  const raw = storage.getItem(key);
+  let saved;
+  if (raw === null) {
+    const oldVerse = selectDailyVerse(dailyVerseReferences, date);
+    const first = corpus.indexes.get(dailyKey(oldVerse));
+    const legacy = new Set(corpus.legacy);
+    const order = corpus.keys.map((_, index) => index).filter((index) => !legacy.has(index));
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const sample = random();
+      if (!Number.isFinite(sample) || sample < 0 || sample >= 1) {
+        throw new Error('Fonte aleatória inválida.');
+      }
+      const j = Math.floor(sample * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    saved = sealDailyState({ version: DAILY_VERSION, fingerprint: corpus.fingerprint, day: today, index: 0, order: [first, ...order], exhausted: false });
+  } else {
+    try {
+      saved = JSON.parse(raw);
+      validateDailyState(saved, corpus);
+    } catch (error) {
+      throw new Error('Estado diário incompatível ou corrompido.', { cause: error });
+    }
+    if (today < saved.day) {
+      throw new Error('A data local retrocedeu. Corrija o relógio para continuar sem repetição.');
+    }
+    if (today > saved.day) {
+      const exhausted = saved.exhausted || saved.index === saved.order.length - 1;
+      saved = sealDailyState({ ...saved, day: today, index: exhausted ? saved.index : saved.index + 1, exhausted });
+    } else {
+      return { verse: saved.exhausted ? null : corpus.byKey.get(corpus.keys[saved.order[saved.index]]), exhausted: saved.exhausted };
+    }
+  }
+  // Só exibe a passagem após confirmar que o armazenamento aceitou a gravação.
+  const serialized = JSON.stringify(saved);
+  storage.setItem(key, serialized);
+  if (storage.getItem(key) !== serialized) {
+    throw new Error('Não foi possível confirmar o armazenamento diário.');
+  }
+  return { verse: saved.exhausted ? null : corpus.byKey.get(corpus.keys[saved.order[saved.index]]), exhausted: saved.exhausted };
+}
+
+/**
+ * Serializa leitura e gravação do ciclo entre abas da mesma origem.
+ * @returns {Promise<{result: object, now: Date}>} Resultado e instante obtido dentro do bloqueio.
+ */
+export async function advanceDailyVerseWithLock(locks, getStorage, key, corpus, clock = () => new Date()) {
+  if (!locks || typeof locks.request !== 'function') {
+    throw new Error('O navegador não oferece proteção entre abas (Web Locks).');
+  }
+  return locks.request(key, () => {
+    const now = clock();
+    return { result: advanceDailyVerse(getStorage(), key, corpus, now), now };
+  });
+}
+
 export const bibleTopics = [
   { id: 'amor', label: 'Amor', terms: ['amor', 'amar', 'ama', 'amou', 'amado', 'amados'] },
   { id: 'forca', label: 'Força', terms: ['força', 'forte', 'fortaleza', 'fortalecer', 'fortalece', 'poder'] },
@@ -149,8 +346,24 @@ function paginateBibleMatches(matches, { offset = 0, limit = 50 } = {}) {
 }
 
 /**
+ * Formata o instante local associado ao compartilhamento diário.
+ * @param {Date|undefined} date Instante de abertura do compartilhamento.
+ * @returns {string|null} Data e hora locais, ou null para versículos comuns.
+ */
+export function formatDailyShareTime(date) {
+  if (date === undefined) {
+    return null;
+  }
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new TypeError('A data do compartilhamento é inválida.');
+  }
+  const twoDigits = (value) => String(value).padStart(2, '0');
+  return `${twoDigits(date.getDate())}/${twoDigits(date.getMonth() + 1)}/${date.getFullYear()} às ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
+}
+
+/**
  * Formata um versículo completo para compartilhar fora do aplicativo.
- * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados do versículo.
+ * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados do versículo.
  * @returns {string} Referência, texto e nome da tradução.
  */
 export function formatVerseForSharing(verse) {
@@ -161,7 +374,9 @@ export function formatVerseForSharing(verse) {
     throw new TypeError('Os dados do versículo não são válidos para compartilhamento.');
   }
 
-  return `${verse.bookName.trim()} ${verse.chapter}:${verse.number}\n${verse.text.trim()}\n\nBíblia Portuguesa Mundial (BPM)`;
+  const dailyTime = formatDailyShareTime(verse.dailySharedAt);
+  const heading = dailyTime ? `Versículo do dia\n${dailyTime}\n\n` : '';
+  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${verse.number}\n${verse.text.trim()}\n\nBíblia Portuguesa Mundial (BPM)`;
 }
 
 /**

@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Cartão de versículo do dia com sorteio sem repetição e data e hora no compartilhamento.
 - Página de temas bíblicos com busca de passagens na BPM local e paginação completa.
 - Cartão PNG de versículo com foto opcional escolhida no dispositivo, prévia, envio de imagem quando compatível, download e alternativas de compartilhamento de texto.
 - Leitura bíblica em português com busca por referência e busca textual em toda a Bíblia.

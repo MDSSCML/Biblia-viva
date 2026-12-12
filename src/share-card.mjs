@@ -1,4 +1,4 @@
-import { formatVerseForSharing } from './bible-core.mjs';
+import { formatDailyShareTime, formatVerseForSharing } from './bible-core.mjs';
 
 const CARD_WIDTH = 1080;
 const MIN_CARD_HEIGHT = 1350;
@@ -78,7 +78,7 @@ function drawPhotoCover(context, photo, x, y, width, height) {
 
 /**
  * Desenha um cartão de versículo e devolve um PNG pronto para visualizar, baixar ou compartilhar.
- * @param {{bookName: string, chapter: number, number: number, text: string}} verse Dados do versículo.
+ * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados do versículo.
  * @param {{documentObject?: Document, fileConstructor?: typeof File, photoFile?: File|null, imageBitmapConstructor?: typeof createImageBitmap}} options Dependências do navegador, substituíveis em testes.
  * @returns {Promise<{blob: Blob, file: File}>} Imagem PNG e arquivo nomeado.
  */
@@ -189,6 +189,14 @@ export async function createVerseShareCard(
   context.fillStyle = '#9b815b';
   context.font = '20px system-ui, sans-serif';
   context.fillText('Compartilhe uma palavra de esperança', CARD_PADDING, footerTop + 91);
+  const dailyTime = formatDailyShareTime(verse.dailySharedAt);
+  if (dailyTime) {
+    context.fillStyle = '#294b3b';
+    context.font = '700 22px system-ui, sans-serif';
+    context.fillText('Versículo do dia', CARD_PADDING, footerTop + 135);
+    context.font = '20px system-ui, sans-serif';
+    context.fillText(dailyTime, CARD_PADDING, footerTop + 170);
+  }
 
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob((image) => {
