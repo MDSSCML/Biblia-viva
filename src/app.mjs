@@ -65,6 +65,7 @@ const elements = {
   topicResultsList: document.querySelector('#topic-results-list'),
   topicLoadMore: document.querySelector('#topic-load-more'),
   dailyDate: document.querySelector('#daily-verse-date'),
+  dailyClock: document.querySelector('#daily-verse-clock'),
   dailyText: document.querySelector('#daily-verse-text'),
   dailyReference: document.querySelector('#daily-verse-reference'),
   dailyActions: document.querySelector('#daily-verse-actions'),
@@ -136,6 +137,7 @@ const state = {
  * @returns {Promise<void>}
  */
 async function initializeDailyVerse() {
+  updateDailyVerse();
   try {
     const books = await loadSearchCorpus();
     const verses = books.flatMap((book) => book.chapters.flatMap((chapter) => chapter.verses.map((verse) => ({
@@ -151,15 +153,30 @@ async function initializeDailyVerse() {
 }
 
 /**
+ * Apresenta a data e a hora locais, inclusive quando a passagem está indisponível.
+ * @param {Date} now Instante atual do dispositivo.
+ * @returns {void}
+ */
+function renderDailyDateTime(now) {
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+  elements.dailyDate.textContent = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  elements.dailyDate.dateTime = date;
+  elements.dailyClock.textContent = time;
+  elements.dailyClock.dateTime = time;
+}
+
+/**
  * Atualiza a passagem na mudança de data local e agenda uma nova verificação.
  * @returns {Promise<void>}
  */
 async function updateDailyVerse() {
-  if (!state.dailyCorpus) {
-    return;
-  }
   const version = ++state.dailyUpdateVersion;
   try {
+    renderDailyDateTime(new Date());
+    if (!state.dailyCorpus) {
+      return;
+    }
     const { result, now } = await advanceDailyVerseWithLock(navigator.locks, () => {
       if (state.dailyStorageRemoved) {
         throw new Error('O histórico diário foi removido em outra aba.');
@@ -170,8 +187,7 @@ async function updateDailyVerse() {
       return;
     }
     state.dailyVerse = result.verse;
-    elements.dailyDate.textContent = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-    elements.dailyDate.dateTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    renderDailyDateTime(now);
     if (result.exhausted) {
       elements.dailyText.textContent = 'O acervo diário foi esgotado. Nenhuma referência será repetida automaticamente.';
       elements.dailyReference.textContent = '';
@@ -196,8 +212,9 @@ async function updateDailyVerse() {
       window.clearTimeout(state.dailyTimer);
       const now = new Date();
       const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      // Verificações periódicas detectam mudanças de fuso ou relógio com a página aberta.
-      state.dailyTimer = window.setTimeout(updateDailyVerse, Math.min(nextMidnight.getTime() - now.getTime() + 50, 60000));
+      const nextMinute = 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 50;
+      // Alinha o relógio ao minuto e mantém a troca de versículo na virada do dia.
+      state.dailyTimer = window.setTimeout(updateDailyVerse, Math.min(nextMidnight.getTime() - now.getTime() + 50, nextMinute));
     }
   }
 }

@@ -92,6 +92,7 @@ export async function createVerseShareCard(
   } = {},
 ) {
   formatVerseForSharing(verse);
+  const dailyTime = formatDailyShareTime(verse.dailySharedAt);
   if (!documentObject || typeof documentObject.createElement !== 'function') {
     throw new Error('Este navegador não permite criar a imagem do versículo.');
   }
@@ -126,7 +127,8 @@ export async function createVerseShareCard(
 
   const lineHeight = Math.round(fontSize * 1.45);
   const bodyTop = 525;
-  const footerTop = bodyTop + lines.length * lineHeight + 110;
+  const bodyEnd = bodyTop + lines.length * lineHeight;
+  const footerTop = bodyEnd + (dailyTime ? 190 : 110);
   const cardHeight = Math.max(MIN_CARD_HEIGHT, footerTop + 215);
   canvas.height = cardHeight;
   context = canvas.getContext('2d');
@@ -181,6 +183,13 @@ export async function createVerseShareCard(
     context.fillText(line, CARD_PADDING, bodyTop + index * lineHeight);
   });
 
+  if (dailyTime) {
+    context.fillStyle = '#294b3b';
+    context.font = '700 44px system-ui, sans-serif';
+    context.fillText('Versículo do dia', CARD_PADDING, bodyEnd + 62);
+    context.fillText(dailyTime, CARD_PADDING, bodyEnd + 122);
+  }
+
   context.fillStyle = '#dfd7c6';
   context.fillRect(CARD_PADDING, footerTop, BODY_WIDTH, 2);
   context.fillStyle = '#788078';
@@ -189,15 +198,6 @@ export async function createVerseShareCard(
   context.fillStyle = '#9b815b';
   context.font = '20px system-ui, sans-serif';
   context.fillText('Compartilhe uma palavra de esperança', CARD_PADDING, footerTop + 91);
-  const dailyTime = formatDailyShareTime(verse.dailySharedAt);
-  if (dailyTime) {
-    context.fillStyle = '#294b3b';
-    context.font = '700 22px system-ui, sans-serif';
-    context.fillText('Versículo do dia', CARD_PADDING, footerTop + 135);
-    context.font = '20px system-ui, sans-serif';
-    context.fillText(dailyTime, CARD_PADDING, footerTop + 170);
-  }
-
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob((image) => {
       if (image) {

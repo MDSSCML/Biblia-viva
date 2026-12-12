@@ -567,17 +567,11 @@ h1 {
   margin: 0 0 24px;
   padding: clamp(24px, 4vw, 36px);
   border-radius: 22px;
-  background: #294536;
+  background-color: #294536;
+  background-image: linear-gradient(105deg, rgba(10, 26, 18, .86), rgba(10, 26, 18, .68)), url("assets/paisagem-diaria.jpg");
+  background-position: center;
+  background-size: cover;
   color: #fffefa;
-}
-
-.daily-verse-landscape {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: .46;
-  pointer-events: none;
 }
 
 .daily-verse-content {
@@ -595,13 +589,27 @@ h1 {
 .daily-verse-heading h2 {
   margin: 0;
   color: #edf5e9;
-  font-size: 13px;
+  font-size: clamp(20px, 2.4vw, 27px);
   font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  letter-spacing: .02em;
 }
 
-.daily-verse-heading time {
+.daily-verse-datetime {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+#daily-verse-clock {
+  color: #fffefa;
+  font-size: clamp(25px, 3vw, 32px);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+#daily-verse-date {
   color: #f1f5ee;
   font-size: 14px;
 }

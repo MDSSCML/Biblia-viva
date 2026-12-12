@@ -247,10 +247,11 @@ function readCorpusBooks() {
 /**
  * Cria APIs mínimas de Canvas e File para testar a arte sem abrir um navegador.
  * @param {{blob?: Blob|null, contextAvailable?: boolean}} options Respostas simuladas das APIs.
- * @returns {{documentObject: Document, fileConstructor: typeof File, drawnTexts: string[], drawnImages: unknown[][], canvas: HTMLCanvasElement}} Dependências falsas e desenhos registrados.
+ * @returns {{documentObject: Document, fileConstructor: typeof File, drawnTexts: string[], drawnTextDetails: object[], drawnImages: unknown[][], canvas: HTMLCanvasElement}} Dependências falsas e desenhos registrados.
  */
 function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/png' }), contextAvailable = true } = {}) {
   const drawnTexts = [];
+  const drawnTextDetails = [];
   const drawnImages = [];
   const drawnArcs = [];
   const context = contextAvailable
@@ -263,7 +264,10 @@ function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/p
       beginPath: () => {},
       arc: (...args) => drawnArcs.push(args),
       fill: () => {},
-      fillText: (text) => drawnTexts.push(text),
+      fillText(text, x, y) {
+        drawnTexts.push(text);
+        drawnTextDetails.push({ text, x, y, font: this.font });
+      },
       drawImage: (...args) => drawnImages.push(args),
     }
     : null;
@@ -284,6 +288,7 @@ function createCanvasTestEnvironment({ blob = new Blob(['png'], { type: 'image/p
     documentObject: { createElement: () => canvas },
     fileConstructor: TestFile,
     drawnTexts,
+    drawnTextDetails,
     drawnImages,
     drawnArcs,
     canvas,
@@ -756,6 +761,43 @@ test('inclui data e hora do versículo diário no PNG com e sem foto', async () 
 
     assert.ok(environment.drawnTexts.includes('Versículo do dia'));
     assert.ok(environment.drawnTexts.includes('11/12/2026 às 09:05'));
+  }
+});
+
+test('destaca título e horário do versículo diário sem cortar conteúdo', async () => {
+  // Prepara passagens curtas e longas, com e sem foto.
+  for (const text of ['Texto.', Array.from({ length: 400 }, () => 'esperança').join(' ')]) {
+    for (const withPhoto of [false, true]) {
+      const verse = {
+        bookName: 'João', chapter: 3, number: 16, text,
+        dailySharedAt: new Date(2026, 11, 11, 9, 5),
+      };
+      const environment = createCanvasTestEnvironment();
+      const options = withPhoto
+        ? {
+            ...environment,
+            photoFile: { type: 'image/png', size: 1024 },
+            imageBitmapConstructor: async () => ({ width: 100, height: 100, close() {} }),
+          }
+        : environment;
+
+      // Gera o cartão com as APIs de desenho simuladas.
+      await createVerseShareCard(verse, options);
+
+      // Confere destaque, ordem de leitura e espaço até o fim do cartão.
+      const title = environment.drawnTextDetails.find((item) => item.text === 'Versículo do dia');
+      const time = environment.drawnTextDetails.find((item) => item.text === '11/12/2026 às 09:05');
+      const footer = environment.drawnTextDetails.find((item) => item.text === 'BÍBLIA PORTUGUESA MUNDIAL · BPM');
+      const verseLines = environment.drawnTextDetails.filter((item) => item.text === 'Texto.' || item.text.startsWith('esperança'));
+      assert.ok(title && time && footer && verseLines.length);
+      assert.deepEqual(verseLines.map((item) => item.text).join(' ').split(/\s+/), text.split(/\s+/));
+      assert.ok(Number.parseInt(title.font.match(/(\d+)px/)[1], 10) >= 40);
+      assert.ok(Number.parseInt(time.font.match(/(\d+)px/)[1], 10) >= 40);
+      assert.ok(title.y - 40 > verseLines.at(-1).y);
+      assert.ok(time.y - 40 > title.y);
+      assert.ok(footer.y - 20 > time.y);
+      assert.ok(footer.y < environment.canvas.height - 52);
+    }
   }
 });
 
