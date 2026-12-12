@@ -9,8 +9,8 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 
 ## Comandos
 - Rodar localmente: `python -m http.server 4173`
-- Testar: `node --test test\bible-core.test.mjs`
-- Checar sintaxe: `node --check src\app.mjs` e `node --check src\share-card.mjs`
+- Testar: `node --test test\*.test.mjs`
+- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs` e `node --check test\responsive-layout.test.mjs`
 - Lint: não configurado.
 
 ## Estrutura

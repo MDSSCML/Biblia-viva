@@ -1159,7 +1159,8 @@ async function openVerse(bookId, chapter, verse) {
  * @returns {void}
  */
 function scrollToFocusedVerse() {
-  document.querySelector(`#verse-${state.currentBookId}-${state.currentChapter}-${state.focusedVerse}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Deixa o CSS aplicar animação apenas quando a preferência do sistema permitir.
+  document.querySelector(`#verse-${state.currentBookId}-${state.currentChapter}-${state.focusedVerse}`)?.scrollIntoView({ behavior: 'auto', block: 'center' });
 }
 
 /**
@@ -1364,7 +1365,8 @@ function selectBibleTopic(topic) {
   }
   renderTopicResults();
   showStatus('');
-  elements.topicResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // A rolagem automática respeita o movimento reduzido e a posição reservada no layout móvel.
+  elements.topicResults.scrollIntoView({ behavior: 'auto', block: 'start' });
 }
 
 /**

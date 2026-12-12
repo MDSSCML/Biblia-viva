@@ -25,6 +25,7 @@ Depois, acesse `http://localhost:4173`. O navegador precisa de internet para car
 - Plano de leitura inicial de sete dias, com progresso local.
 - Retoma o último livro e capítulo lidos após recarregar a página.
 - Exporta e importa um arquivo JSON com favoritos, anotações, progresso do plano e posição de leitura. A importação valida o arquivo e pede confirmação antes de substituir os dados atuais.
+- Interface responsiva para celulares, tablets e desktops, com navegação móvel rolável, foco visível, controles acessíveis ao toque e diálogos adaptados a telas baixas.
 
 ## Texto e privacidade
 
@@ -45,9 +46,9 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs
-node --test test\daily-clock.test.mjs
+node --test test\*.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
+node --check test\responsive-layout.test.mjs
 ```

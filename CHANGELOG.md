@@ -11,7 +11,7 @@
 - Corpus BPM local para busca textual e testes automatizados.
 
 ### Alterado
-- Aumenta o tamanho das letras e adapta a navegação e os controles para telas pequenas.
+- Adapta navegação, leitores, busca, temas, favoritos, plano e diálogos a celulares, tablets e desktops; preserva foco visível, movimento reduzido e acesso aos controles em telas baixas.
 - Remove os círculos decorativos do cabeçalho dos cartões sem foto.
 - Separa o envio do cartão PNG do compartilhamento de texto, sem enviar os dois juntos.
 

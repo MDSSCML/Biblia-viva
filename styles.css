@@ -59,6 +59,8 @@ a:focus-visible {
   display: flex;
   width: 252px;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 31px 20px 24px;
   background: var(--green-dark);
   color: #f6f5ee;
@@ -196,6 +198,12 @@ a:focus-visible {
   border: 1px solid #e6e3d9;
   border-radius: 8px;
   background: rgba(255, 254, 250, 0.76);
+}
+
+.search-form:focus-within {
+  outline: 3px solid rgba(194, 139, 69, 0.48);
+  outline-offset: 3px;
+  border-color: #c28b45;
 }
 
 .search-icon {
@@ -344,6 +352,7 @@ h1 {
 
 .reader-toolbar {
   display: flex;
+  flex-wrap: wrap;
   min-height: 77px;
   align-items: center;
   gap: 24px;
@@ -353,6 +362,7 @@ h1 {
 
 .select-group {
   display: grid;
+  min-width: 0;
   gap: 5px;
 }
 
@@ -413,6 +423,10 @@ h1 {
   justify-content: space-between;
   gap: 16px;
   padding: 29px 34px 18px;
+}
+
+.chapter-heading > div {
+  min-width: 0;
 }
 
 .chapter-heading .eyebrow {
@@ -745,6 +759,21 @@ h1 {
   line-height: 1.6;
 }
 
+.topic-reference,
+.global-result-reference,
+.reference-link,
+.saved-verse,
+.saved-note,
+.plan-title,
+.plan-reference,
+.source-caption {
+  overflow-wrap: anywhere;
+}
+
+.topic-results {
+  scroll-margin-top: 1rem;
+}
+
 .topic-results-heading {
   padding-bottom: 15px;
   border-bottom: 1px solid var(--line);
@@ -1005,6 +1034,10 @@ h1 {
 
 .note-dialog {
   width: min(520px, calc(100% - 32px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-block: auto;
   padding: 26px;
   border: 1px solid #e4e0d5;
   border-radius: 12px;
@@ -1065,6 +1098,7 @@ h1 {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 17px;
@@ -1087,6 +1121,13 @@ h1 {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   clip-path: inset(50%);
+}
+
+/* Mantém a rolagem suave sem impor animação a quem prefere movimento reduzido. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @media (max-width: 1000px) {
@@ -1127,6 +1168,9 @@ h1 {
   .sidebar {
     position: sticky;
     inset: 0 0 auto;
+    z-index: 5;
+    /* A rolagem própria fica só no desktop; no celular ela pertence à página. */
+    overflow: visible;
     flex-wrap: wrap;
     width: 100%;
     height: auto;
@@ -1154,18 +1198,23 @@ h1 {
   }
 
   .primary-nav {
-    display: grid;
+    display: flex;
     width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3px;
+    flex: 1 0 100%;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 2px 1px 5px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
   }
 
   .nav-item {
-    min-width: 0;
+    flex: 0 0 auto;
     min-height: 44px;
     gap: 6px;
-    padding: 0 8px;
+    padding: 0 10px;
     font-size: 13px;
+    white-space: nowrap;
   }
 
   .nav-item > span:first-child {
@@ -1174,7 +1223,7 @@ h1 {
   }
 
   .nav-count {
-    margin-left: 0;
+    margin-left: 2px;
     font-size: 12px;
   }
 
@@ -1190,7 +1239,7 @@ h1 {
 
   .search-form {
     width: 100%;
-    height: 41px;
+    height: 44px;
     gap: 7px;
     padding-left: 10px;
   }
@@ -1200,6 +1249,7 @@ h1 {
   }
 
   .search-form button {
+    min-height: 44px;
     padding: 0 10px;
     font-size: 14px;
   }
@@ -1222,6 +1272,10 @@ h1 {
   .topic-results-heading {
     align-items: flex-start;
     gap: 10px;
+  }
+
+  .topic-results {
+    scroll-margin-top: 6rem;
   }
 
   .topic-explorer-heading h2,
@@ -1259,8 +1313,13 @@ h1 {
     padding: 12px 14px;
   }
 
+  .select-group {
+    flex: 1 1 125px;
+  }
+
   .select-group select {
-    max-width: 148px;
+    width: 100%;
+    max-width: 100%;
     font-size: 16px;
   }
 
@@ -1299,6 +1358,7 @@ h1 {
     grid-template-columns: 24px minmax(0, 1fr) auto;
     gap: 8px;
     padding: 13px 0;
+    scroll-margin-top: 7rem;
   }
 
   .verse-text {
@@ -1312,8 +1372,29 @@ h1 {
   }
 
   .verse-action {
-    width: 36px;
-    min-height: 40px;
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .icon-button,
+  .text-button,
+  .secondary-button,
+  .primary-button {
+    min-height: 44px;
+  }
+
+  .icon-button {
+    width: 44px;
+  }
+
+  .saved-card-top,
+  .plan-card-top {
+    flex-wrap: wrap;
+  }
+
+  .saved-card-top > *,
+  .plan-card-top > * {
+    min-width: 0;
   }
 
   .main-footer {
@@ -1336,6 +1417,35 @@ h1 {
   .plan-actions {
     grid-column: 2;
     justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .dialog-actions > button,
+  .daily-verse-button,
+  .topic-load-more {
+    min-height: 44px;
+  }
+
+  .note-dialog {
+    max-height: calc(100vh - 20px);
+    padding: 22px 18px;
+  }
+
+  @supports (height: 100dvh) {
+    .note-dialog {
+      max-height: calc(100dvh - 24px);
+    }
+  }
+}
+
+@media (min-width: 421px) and (max-width: 520px) {
+  .verse-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .verse-actions {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 
@@ -1360,17 +1470,8 @@ h1 {
   }
 
   .nav-item {
-    flex: 1 1 0;
-    justify-content: center;
-    gap: 4px;
-    padding: 4px 5px;
-    font-size: 12px;
-    line-height: 1.2;
-  }
-
-  .primary-nav {
-    flex: 1 0 100%;
-    justify-content: space-between;
+    padding-right: 9px;
+    padding-left: 9px;
   }
 
   .main-content {
@@ -1378,22 +1479,38 @@ h1 {
   }
 
   .chapter-arrows {
-    gap: 4px;
+    grid-column: 1 / -1;
+    justify-self: end;
+    gap: 6px;
   }
 
   .icon-button {
-    width: 31px;
-    height: 31px;
+    width: 44px;
+    height: 44px;
   }
 
   .reader-toolbar {
-    gap: 8px;
-    padding-right: 10px;
-    padding-left: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(68px, 0.55fr);
+    gap: 10px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .select-group {
+    min-width: 0;
   }
 
   .select-group select {
-    max-width: 123px;
+    max-width: 100%;
+  }
+
+  .chapter-select-group {
+    flex: initial;
+  }
+
+  .chapter-arrows {
+    display: flex;
   }
 
   .verse-row {
@@ -1408,7 +1525,18 @@ h1 {
 
   .saved-actions {
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
+  }
+
+  .saved-card-top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .text-button,
+  .secondary-button,
+  .primary-button {
+    min-height: 44px;
   }
 
   .note-dialog {
