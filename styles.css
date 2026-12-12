@@ -897,7 +897,10 @@ h1 {
 
 .saved-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 5px;
+  margin-top: 10px;
 }
 
 .text-button {
@@ -1055,6 +1058,27 @@ h1 {
 .note-dialog::backdrop {
   background: rgba(26, 38, 30, 0.42);
   backdrop-filter: blur(2px);
+}
+
+.study-chapter {
+  margin: 0 1.5rem 1rem;
+}
+
+.study-passage {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.study-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+}
+
+.study-result {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .dialog-heading {
@@ -1528,11 +1552,6 @@ h1 {
     flex-direction: row;
     grid-column: 2;
     justify-self: start;
-  }
-
-  .saved-actions {
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
 
   .saved-card-top {

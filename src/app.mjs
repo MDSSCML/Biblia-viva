@@ -13,6 +13,8 @@ import {
   validateBackup,
 } from './bible-core.mjs';
 import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
+import { requestStudy } from './study-client.mjs';
+import { runStudy } from './study-ui.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -72,6 +74,15 @@ const elements = {
   dailyRead: document.querySelector('#daily-read'),
   dailyFavorite: document.querySelector('#daily-favorite'),
   dailyShare: document.querySelector('#daily-share'),
+  dailyStudy: document.querySelector('#daily-study'),
+  studyChapter: document.querySelector('#study-chapter'),
+  studyDialog: document.querySelector('#study-dialog'),
+  studyReference: document.querySelector('#study-reference'),
+  studyPassage: document.querySelector('#study-passage'),
+  studyConsent: document.querySelector('#study-consent'),
+  studyStatus: document.querySelector('#study-status'),
+  studyResult: document.querySelector('#study-result'),
+  generateStudy: document.querySelector('#generate-study'),
   favoriteCount: document.querySelector('#favorite-count'),
   favoritesList: document.querySelector('#favorites-list'),
   planList: document.querySelector('#plan-list'),
@@ -130,6 +141,9 @@ const state = {
   position: readStoredPosition(),
   requestVersion: 0,
   searchRequestVersion: 0,
+  studyTarget: null,
+  studyController: null,
+  studyVersion: 0,
 };
 
 /**
@@ -566,6 +580,7 @@ async function getChapters(bookId) {
  * @returns {Promise<boolean>} Indica se o capítulo foi carregado.
  */
 async function loadChapter(bookId, chapter, options = {}) {
+  if (elements.studyDialog.open) closeStudy();
   const requestVersion = ++state.requestVersion;
   setReaderLoading(true);
   state.searchMatches = null;
@@ -661,6 +676,7 @@ function populateChapterSelect(chapters) {
  * @returns {void}
  */
 function renderChapter() {
+  elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   if (state.globalSearch) {
     renderGlobalSearchResults();
     return;
@@ -772,7 +788,14 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
     shareVerse({ bookName, chapter, number: verse.number, text: verse.text });
   });
 
-  actions.append(favoriteButton, noteButton, shareButton);
+  const studyButton = document.createElement('button');
+  studyButton.className = 'verse-action';
+  studyButton.type = 'button';
+  studyButton.textContent = '✦';
+  studyButton.setAttribute('aria-label', `Estudar ${bookName} ${chapter}:${verse.number} com IA`);
+  studyButton.addEventListener('click', () => openStudy({ bookName, chapter, verse: { number: verse.number, text: verse.text } }));
+
+  actions.append(favoriteButton, noteButton, shareButton, studyButton);
   row.append(number, text, actions);
   return row;
 }
@@ -790,11 +813,67 @@ function renderEmptyVerses(message) {
 }
 
 /**
+ * Guarda somente o texto exibido, sem incluir anotações ou outros dados locais.
+ */
+function openStudy(target) {
+  state.studyTarget = target;
+  elements.studyReference.textContent = target.verse
+    ? `${target.bookName} ${target.chapter}:${target.verse.number}`
+    : `${target.bookName} ${target.chapter}`;
+  elements.studyPassage.textContent = target.verse
+    ? target.verse.text
+    : target.currentVerses.map((verse) => `${verse.number} ${verse.text}`).join('\n');
+  elements.studyConsent.checked = false;
+  elements.studyConsent.disabled = false;
+  elements.generateStudy.disabled = true;
+  elements.studyStatus.textContent = '';
+  elements.studyResult.textContent = '';
+  elements.studyDialog.showModal();
+}
+
+function closeStudy() {
+  // Invalida respostas antigas antes de fechar ou trocar de capítulo.
+  state.studyVersion += 1;
+  state.studyController?.abort();
+  state.studyController = null;
+  state.studyTarget = null;
+  if (elements.studyDialog.open) elements.studyDialog.close();
+}
+
+async function generateStudy() {
+  if (!state.studyTarget || elements.studyConsent.checked !== true || state.studyController) return;
+  const version = ++state.studyVersion;
+  const controller = new AbortController();
+  state.studyController = controller;
+  elements.generateStudy.disabled = true;
+  elements.studyConsent.disabled = true;
+  elements.studyStatus.textContent = 'Gerando estudo...';
+  elements.studyResult.textContent = '';
+  try {
+    const result = await runStudy({ ...state.studyTarget, consent: true },
+      (data) => requestStudy(data, fetch, controller.signal));
+    if (version !== state.studyVersion) return;
+    elements.studyResult.textContent = result.study;
+    elements.studyStatus.textContent = 'Estudo gerado. Confira as informações.';
+  } catch (error) {
+    if (version !== state.studyVersion) return;
+    elements.studyStatus.textContent = error.name === 'AbortError' ? 'Estudo cancelado.' : error.message;
+  } finally {
+    if (version === state.studyVersion) {
+      state.studyController = null;
+      elements.studyConsent.disabled = false;
+      elements.generateStudy.disabled = !elements.studyConsent.checked;
+    }
+  }
+}
+
+/**
  * Exibe ou oculta o estado de carregamento dos controles do leitor.
  * @param {boolean} isLoading Estado atual da requisição.
  * @returns {void}
  */
 function setReaderLoading(isLoading) {
+  elements.studyChapter.disabled = isLoading || Boolean(state.globalSearch) || !state.currentVerses.length;
   elements.bookSelect.disabled = isLoading || state.books.length === 0;
   elements.chapterSelect.disabled = isLoading || !state.currentBookId;
   const chapters = state.chaptersByBook.get(state.currentBookId) || [];
@@ -886,13 +965,17 @@ function renderFavorites() {
       shareVerse(favorite);
     });
     const removeButton = createTextButton('Remover', () => removeFavorite(favorite.key));
-    actions.append(noteButton, shareButton, removeButton);
-    top.append(reference, actions);
+    const studyButton = createTextButton('Estudar com IA', () => openStudy({
+      bookName: favorite.bookName, chapter: favorite.chapter,
+      verse: { number: favorite.number, text: favorite.text },
+    }));
+    actions.append(noteButton, shareButton, studyButton, removeButton);
+    top.append(reference);
 
     const verse = document.createElement('p');
     verse.className = 'saved-verse';
     verse.textContent = favorite.text;
-    card.append(top, verse);
+    card.append(top, verse, actions);
     if (state.notes[favorite.key]) {
       const note = document.createElement('p');
       note.className = 'saved-note';
@@ -1584,6 +1667,29 @@ function loadMoreSearchResults() {
  */
 function bindEvents() {
   renderTopicChoices();
+  elements.studyChapter.addEventListener('click', () => {
+    if (!state.currentVerses.length || state.globalSearch) return;
+    openStudy({
+      bookName: getBookName(state.currentBookId),
+      chapter: state.currentChapter,
+      currentVerses: state.currentVerses.map(({ number, text }) => ({ number, text })),
+    });
+  });
+  elements.dailyStudy.addEventListener('click', () => {
+    if (!state.dailyVerse) return;
+    const { bookName, chapter, number, text } = state.dailyVerse;
+    openStudy({ bookName, chapter, verse: { number, text } });
+  });
+  elements.studyConsent.addEventListener('change', () => {
+    elements.generateStudy.disabled = !elements.studyConsent.checked;
+  });
+  elements.generateStudy.addEventListener('click', generateStudy);
+  document.querySelector('#close-study').addEventListener('click', closeStudy);
+  document.querySelector('#cancel-study').addEventListener('click', closeStudy);
+  elements.studyDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeStudy();
+  });
   elements.dailyRead.addEventListener('click', () => {
     if (!state.dailyVerse) {
       return;

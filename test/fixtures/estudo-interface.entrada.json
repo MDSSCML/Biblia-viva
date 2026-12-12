@@ -1,0 +1,12 @@
+{
+  "bookName": "João",
+  "chapter": 3,
+  "currentVerses": [
+    { "number": 1, "text": "Primeiro texto sintético." },
+    { "number": 2, "text": "Segundo texto sintético." },
+    { "number": 3, "text": "Terceiro texto sintético." }
+  ],
+  "searchMatches": [
+    { "number": 2, "text": "Segundo texto sintético." }
+  ]
+}

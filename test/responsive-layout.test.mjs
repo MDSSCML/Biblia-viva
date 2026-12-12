@@ -64,6 +64,15 @@ test('coloca ações do versículo abaixo do texto entre 421 e 520 pixels', () =
   assert.match(regularVerseRow, /grid-template-columns:\s*24px\s+minmax\(0,\s*1fr\)\s+auto;/);
 });
 
+test('alinha as ações dos favoritos à direita inclusive em telas estreitas', () => {
+  // Mantém a quebra dos botões sem trocar o alinhamento no celular.
+  const actions = extractCssBlock(styles, '.saved-actions {');
+  const compact = extractCssBlock(styles, '@media (max-width: 420px)');
+  assert.match(actions, /justify-content:\s*flex-end;/);
+  assert.match(actions, /flex-wrap:\s*wrap;/);
+  assert.doesNotMatch(compact, /\.saved-actions\s*\{[^}]*justify-content:\s*flex-start;/s);
+});
+
 test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   // O modo automático consulta a rolagem CSS, que fica suave só sem redução de movimento.
   assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*html\s*\{\s*scroll-behavior:\s*smooth;/);

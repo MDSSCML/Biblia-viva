@@ -1,0 +1,17 @@
+{
+  "passage": {
+    "reference": "Livro fictício 1:1",
+    "text": "Uma passagem sintética para teste."
+  },
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            { "text": "Estudo gerado para a passagem sintética." }
+          ]
+        }
+      }
+    ]
+  }
+}

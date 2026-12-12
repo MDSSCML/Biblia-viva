@@ -79,6 +79,7 @@
                 <button id="daily-read" class="daily-verse-button daily-verse-button-primary" type="button">Ler capítulo →</button>
                 <button id="daily-favorite" class="daily-verse-button" type="button" aria-pressed="false">♡ Favoritar</button>
                 <button id="daily-share" class="daily-verse-button" type="button">↗ Compartilhar</button>
+                <button id="daily-study" class="daily-verse-button" type="button">✦ Estudar com IA</button>
               </div>
             </div>
           </section>
@@ -107,6 +108,7 @@
               <span id="chapter-position" class="chapter-position"></span>
             </div>
 
+            <button id="study-chapter" class="secondary-button study-chapter" type="button" disabled>✦ Estudar capítulo com IA</button>
             <div id="search-summary" class="search-summary" hidden>
               <span id="search-summary-text"></span>
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
@@ -187,6 +189,27 @@
         </footer>
       </main>
     </div>
+
+    <dialog id="study-dialog" class="note-dialog" aria-labelledby="study-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">ESTUDO COM IA</p>
+          <h2 id="study-title">Estudar passagem</h2>
+        </div>
+        <button id="close-study" class="icon-button" type="button" aria-label="Fechar estudo">×</button>
+      </div>
+      <p id="study-reference" class="note-reference"></p>
+      <p>Somente esta referência e o texto abaixo serão enviados ao Google Gemini. Anotações, favoritos e dados pessoais não são enviados.</p>
+      <blockquote id="study-passage" class="note-verse study-passage"></blockquote>
+      <p>No nível gratuito, o Google pode usar o conteúdo para melhorar seus produtos. A IA pode cometer erros; confira os resultados.</p>
+      <label class="study-consent"><input id="study-consent" type="checkbox"> Concordo em enviar esta passagem ao Google para gerar o estudo.</label>
+      <p id="study-status" role="status" aria-live="polite"></p>
+      <div id="study-result" class="study-result" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button id="cancel-study" class="secondary-button" type="button">Cancelar</button>
+        <button id="generate-study" class="primary-button" type="button" disabled>Gerar estudo</button>
+      </div>
+    </dialog>
 
     <dialog id="note-dialog" class="note-dialog" aria-labelledby="note-dialog-title">
       <form id="note-form" method="dialog">

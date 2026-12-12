@@ -1,0 +1,88 @@
+import { readFile } from 'node:fs/promises';
+import { createStudyHandler } from './study-handler.mjs';
+
+// Uma lista fechada impede que arquivos de configuração ou código do servidor sejam publicados.
+const PUBLIC_FILES = new Map([
+  ['/', ['../index.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['../index.html', 'text/html; charset=utf-8']],
+  ['/styles.css', ['../styles.css', 'text/css; charset=utf-8']],
+  ['/src/app.mjs', ['./app.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/bible-core.mjs', ['./bible-core.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/share-card.mjs', ['./share-card.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/study-client.mjs', ['./study-client.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/study-ui.mjs', ['./study-ui.mjs', 'text/javascript; charset=utf-8']],
+  ['/corpus/por-bpm.usfx.xml', ['../corpus/por-bpm.usfx.xml', 'application/xml; charset=utf-8']],
+  ['/assets/paisagem-diaria.jpg', ['../assets/paisagem-diaria.jpg', 'image/jpeg']],
+]);
+
+export function checkRequest({ method, url, headers }, port) {
+  const host = headers.host;
+  // Os dois nomes locais preservam suas próprias origens sem permitir DNS rebinding.
+  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return 403;
+  const path = url.split('?')[0];
+  if (path === '/api/study') {
+    if (method !== 'POST') return 405;
+    if (headers.origin !== `http://${host}`
+        || !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(headers['content-type'] || '')
+        || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) return 403;
+    return 200;
+  }
+  if (!PUBLIC_FILES.has(path)) return 404;
+  return method === 'GET' ? 200 : 405;
+}
+
+function sendJson(response, status, body) {
+  if (response.destroyed || response.writableEnded) return;
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(body));
+}
+
+/**
+ * Cria um manipulador injetável sem abrir porta; só o executável inicia o servidor.
+ */
+export function createRequestListener({ port, generateStudy }) {
+  const handleStudy = createStudyHandler({ generateStudy });
+  return async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    const status = checkRequest(request, port);
+    if (status !== 200) {
+      sendJson(response, status, { error: 'Requisição não permitida.' });
+      return;
+    }
+    const path = request.url.split('?')[0];
+    if (path !== '/api/study') {
+      try {
+        const [file, type] = PUBLIC_FILES.get(path);
+        const contents = await readFile(new URL(file, import.meta.url));
+        response.writeHead(200, { 'Content-Type': type });
+        response.end(contents);
+      } catch {
+        sendJson(response, 404, { error: 'Arquivo indisponível.' });
+      }
+      return;
+    }
+    const controller = new AbortController();
+    response.on('close', () => {
+      if (!response.writableEnded) controller.abort();
+    });
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of request) {
+        size += chunk.length;
+        if (size > 200000) {
+          sendJson(response, 413, { error: 'Passagem muito grande.' });
+          return;
+        }
+        chunks.push(chunk);
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const result = await handleStudy({ method: request.method, path, body, signal: controller.signal });
+      sendJson(response, result.status, result.body);
+    } catch {
+      sendJson(response, 400, { error: 'Requisição inválida.' });
+    }
+  };
+}
