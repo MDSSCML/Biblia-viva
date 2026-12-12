@@ -343,7 +343,7 @@ h1 {
 }
 
 .reader-card {
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid rgba(94, 103, 87, 0.1);
   border-radius: 12px;
   background: var(--paper);
@@ -418,11 +418,16 @@ h1 {
 }
 
 .chapter-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: end;
   justify-content: space-between;
   gap: 16px;
   padding: 29px 34px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
 }
 
 .chapter-heading > div {
@@ -491,7 +496,7 @@ h1 {
   align-items: start;
   padding: 15px 0 14px;
   border-bottom: 1px solid #f0eee7;
-  scroll-margin-top: 25vh;
+  scroll-margin-top: max(25vh, calc(var(--chapter-heading-height, 7rem) + 1rem));
 }
 
 .verse-row:last-child {
@@ -1329,6 +1334,7 @@ h1 {
   }
 
   .chapter-heading {
+    top: var(--sidebar-height, 7rem);
     padding: 24px 18px 15px;
   }
 
@@ -1359,7 +1365,7 @@ h1 {
     grid-template-columns: 24px minmax(0, 1fr) auto;
     gap: 8px;
     padding: 13px 0;
-    scroll-margin-top: 7rem;
+    scroll-margin-top: calc(var(--sidebar-height, 7rem) + var(--chapter-heading-height, 7rem) + 1rem);
   }
 
   .verse-text {

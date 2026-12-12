@@ -133,6 +133,28 @@ const state = {
 };
 
 /**
+ * Mantém os deslocamentos da leitura sincronizados com os elementos fixos.
+ * @returns {void}
+ */
+function initializeStickyReader() {
+  const sidebar = document.querySelector('.sidebar');
+  const heading = document.querySelector('.chapter-heading');
+  const updateHeights = () => {
+    document.documentElement.style.setProperty('--sidebar-height', `${sidebar.getBoundingClientRect().height}px`);
+    document.documentElement.style.setProperty('--chapter-heading-height', `${heading.getBoundingClientRect().height}px`);
+  };
+  updateHeights();
+  window.addEventListener('resize', updateHeights);
+  if (typeof window.ResizeObserver === 'function') {
+    const observer = new window.ResizeObserver(updateHeights);
+    observer.observe(sidebar);
+    observer.observe(heading);
+  } else {
+    console.warn('[bible] ResizeObserver indisponível; o posicionamento será atualizado ao redimensionar a janela.');
+  }
+}
+
+/**
  * Carrega as passagens diárias do corpus local, independentemente da API do leitor.
  * @returns {Promise<void>}
  */
@@ -1743,6 +1765,7 @@ async function moveChapter(direction) {
   }
 }
 
+initializeStickyReader();
 bindEvents();
 initializeDailyVerse();
 initializeApp();

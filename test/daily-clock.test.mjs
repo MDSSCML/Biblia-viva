@@ -97,14 +97,21 @@ function createCorpusDocument() {
  * @param {import('node:test').TestContext} t Contexto para restaurar globais.
  * @param {object} options Opções do cenário de carregamento.
  * @param {boolean} options.corpusIndisponivel Simula erro ao carregar o corpus.
+ * @param {boolean} options.testarCabecalho Carrega uma instância separada para testar o layout.
+ * @param {boolean} options.semObservador Simula navegador sem ResizeObserver.
  * @returns {Promise<object>} Controles do relógio e acesso ao cartão.
  */
-async function startApp(t, { corpusIndisponivel = false } = {}) {
+async function startApp(t, { corpusIndisponivel = false, testarCabecalho = false, semObservador = false } = {}) {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const { card, elements } = createDocumentParts(html);
   const storage = new Map();
   const timers = new Map();
   const events = new Map();
+  const cssProperties = new Map();
+  const sidebar = { height: 100, getBoundingClientRect() { return { height: this.height }; } };
+  const heading = { height: 80, getBoundingClientRect() { return { height: this.height }; } };
+  const observed = [];
+  let resizeCallback;
   const RealDate = globalThis.Date;
   let currentTime = new RealDate(2026, 11, 31, 23, 58, 59, 950).getTime();
   let nextTimer = 0;
@@ -120,15 +127,25 @@ async function startApp(t, { corpusIndisponivel = false } = {}) {
     },
     clearTimeout(id) { timers.delete(id); },
     addEventListener(name, callback) { events.set(name, callback); },
+    ResizeObserver: class {
+      constructor(callback) { resizeCallback = callback; }
+      observe(element) { observed.push(element); }
+    },
   };
+  if (semObservador) delete fakeWindow.ResizeObserver;
   const replacements = {
     Date: ClockDate,
     window: fakeWindow,
     document: {
-      querySelector: (selector) => elements.get(selector) ?? createElement(),
+      querySelector: (selector) => {
+        if (selector === '.sidebar') return sidebar;
+        if (selector === '.chapter-heading') return heading;
+        return elements.get(selector) ?? createElement();
+      },
       querySelectorAll: () => [],
       createElement,
       addEventListener() {},
+      documentElement: { style: { setProperty: (name, value) => cssProperties.set(name, value) } },
     },
     navigator: { locks: { request: async (_key, callback) => callback() } },
     localStorage: {
@@ -152,8 +169,12 @@ async function startApp(t, { corpusIndisponivel = false } = {}) {
       : delete globalThis[name]);
   }
   t.mock.method(console, 'error', () => {});
+  const warning = t.mock.method(console, 'warn', () => {});
 
-  await import(corpusIndisponivel ? '../src/app.mjs?corpus-indisponivel' : '../src/app.mjs');
+  const moduleUrl = corpusIndisponivel ? '../src/app.mjs?corpus-indisponivel'
+    : semObservador ? '../src/app.mjs?sem-observador'
+      : testarCabecalho ? '../src/app.mjs?cabecalho' : '../src/app.mjs';
+  await import(moduleUrl);
   await new Promise((resolve) => setImmediate(resolve));
   if (!corpusIndisponivel) {
     assert.ok(elements.get('#daily-verse-reference').textContent, 'passagem diária inicializada');
@@ -162,6 +183,13 @@ async function startApp(t, { corpusIndisponivel = false } = {}) {
   return {
     card,
     elements,
+    sidebar,
+    heading,
+    observed,
+    cssProperties,
+    warning,
+    resize() { resizeCallback(); },
+    resizeWindow() { events.get('resize')(); },
     setTime(date) { currentTime = date.getTime(); },
     async advanceTo(date) {
       const target = date.getTime();
@@ -184,6 +212,36 @@ async function startApp(t, { corpusIndisponivel = false } = {}) {
     date: (...args) => new RealDate(...args),
   };
 }
+
+test('ajusta a posição do cabeçalho quando a navegação ou o título mudam de altura', async (t) => {
+  // Prepara medidas simuladas dos dois elementos reais observados pelo aplicativo.
+  const app = await startApp(t, { testarCabecalho: true });
+
+  // Executa uma mudança de altura, como ao ampliar o texto ou mudar de tela.
+  assert.deepEqual(app.observed, [app.sidebar, app.heading]);
+  assert.equal(app.cssProperties.get('--sidebar-height'), '100px');
+  assert.equal(app.cssProperties.get('--chapter-heading-height'), '80px');
+  app.sidebar.height = 140.5;
+  app.heading.height = 105;
+  app.resize();
+
+  // Confere se as distâncias usam as novas medidas.
+  assert.equal(app.cssProperties.get('--sidebar-height'), '140.5px');
+  assert.equal(app.cssProperties.get('--chapter-heading-height'), '105px');
+});
+
+test('atualiza as alturas ao redimensionar mesmo sem ResizeObserver', async (t) => {
+  // Prepara um navegador que não oferece observação automática dos elementos.
+  const app = await startApp(t, { semObservador: true });
+
+  // Executa uma mudança de tamanho de janela.
+  app.sidebar.height = 120;
+  app.resizeWindow();
+
+  // Confere o aviso e a atualização alternativa.
+  assert.equal(app.warning.mock.callCount(), 1);
+  assert.equal(app.cssProperties.get('--sidebar-height'), '120px');
+});
 
 test('integra o relógio ao cartão diário sem acessar rede', async (t) => {
   // Prepara o app real com dependências falsas e o horário local controlado.

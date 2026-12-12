@@ -71,3 +71,19 @@ test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 2);
   assert.doesNotMatch(app, /scrollIntoView\(\{ behavior: 'smooth'/);
 });
+
+test('mantém o cabeçalho do capítulo fixo sem criar uma área de rolagem própria', () => {
+  // Confere o posicionamento e a compensação da navegação móvel.
+  const card = extractCssBlock(styles, '.reader-card {');
+  const heading = extractCssBlock(styles, '.chapter-heading {');
+  const mobile = extractCssBlock(styles, '@media (max-width: 720px)');
+  const mobileHeading = extractCssBlock(mobile, '.chapter-heading {');
+  const mobileVerse = extractCssBlock(mobile, '.verse-row {');
+  assert.match(card, /overflow:\s*clip;/);
+  assert.match(heading, /position:\s*sticky;/);
+  assert.match(heading, /top:\s*0;/);
+  assert.match(heading, /background:\s*var\(--paper\);/);
+  assert.match(mobileHeading, /top:\s*var\(--sidebar-height,\s*7rem\);/);
+  assert.match(mobileVerse, /--sidebar-height/);
+  assert.match(mobileVerse, /--chapter-heading-height/);
+});
