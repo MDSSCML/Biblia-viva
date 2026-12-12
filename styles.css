@@ -606,6 +606,7 @@ h1 {
   font-size: clamp(20px, 2.4vw, 27px);
   font-weight: 700;
   letter-spacing: .02em;
+  font-size: 15px;
 }
 
 .daily-verse-datetime {
