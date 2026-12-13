@@ -32,9 +32,12 @@ test('oferece compartilhamento do site com foto de prévia pública', () => {
   assert.match(html, new RegExp(`<meta property="og:image" content="${site}assets/paisagem-diaria.jpg">`));
   assert.match(html, /<meta property="og:title" content="Bíblia Viva[^"]*">/);
   assert.match(html, /<meta property="og:description" content="[^"]+">/);
-  const link = html.match(/<a\b[^>]*href="(https:\/\/wa\.me\/\?text=[^"]+)"[^>]*>[^<]*Compartilhar Bíblia no WhatsApp<\/a>/);
+  const aside = html.match(/<aside\b[\s\S]*?<\/aside>/);
+  assert.ok(aside);
+  const link = aside[0].match(/<a\b[^>]*href="(https:\/\/wa\.me\/\?text=[^"]+)"[^>]*>[\s\S]*?Compartilhar Bíblia[\s\S]*?<\/a>/);
   assert.ok(link);
   assert.ok(new URL(link[1]).searchParams.get('text').includes(site));
+  assert.equal((html.match(/https:\/\/wa\.me\/\?text=/g) ?? []).length, 1);
 });
 
 test('mantém a lateral rolável e a navegação móvel em uma faixa acessível', () => {
