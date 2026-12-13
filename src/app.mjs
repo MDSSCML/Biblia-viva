@@ -59,6 +59,10 @@ const elements = {
   chapterSelect: document.querySelector('#chapter-select'),
   previous: document.querySelector('#previous-chapter'),
   next: document.querySelector('#next-chapter'),
+  previousBottom: document.querySelector('#previous-chapter-bottom'),
+  nextBottom: document.querySelector('#next-chapter-bottom'),
+  backToTop: document.querySelector('#back-to-top'),
+  readerToolbar: document.querySelector('.reader-toolbar'),
   chapterTitle: document.querySelector('#chapter-title'),
   chapterPosition: document.querySelector('#chapter-position'),
   translationLabel: document.querySelector('#translation-label'),
@@ -679,6 +683,8 @@ function populateChapterSelect(chapters) {
   const position = chapters.findIndex((item) => Number(item.chapter) === state.currentChapter);
   elements.previous.disabled = position <= 0;
   elements.next.disabled = position < 0 || position >= chapters.length - 1;
+  elements.previousBottom.disabled = elements.previous.disabled;
+  elements.nextBottom.disabled = elements.next.disabled;
 }
 
 /**
@@ -780,7 +786,14 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   favoriteButton.textContent = isFavorite ? '♥' : '♡';
   favoriteButton.setAttribute('aria-label', isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
   favoriteButton.setAttribute('aria-pressed', String(isFavorite));
-  favoriteButton.addEventListener('click', () => toggleFavorite(verse, bookName, bookId, chapter));
+  favoriteButton.addEventListener('click', () => {
+    toggleFavorite(verse, bookName, bookId, chapter);
+    const saved = state.favorites.some((item) => item.key === key);
+    favoriteButton.classList.toggle('is-saved', saved);
+    favoriteButton.textContent = saved ? '♥' : '♡';
+    favoriteButton.setAttribute('aria-label', saved ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+    favoriteButton.setAttribute('aria-pressed', String(saved));
+  });
 
   const noteButton = document.createElement('button');
   noteButton.className = 'verse-action';
@@ -909,6 +922,8 @@ function setReaderLoading(isLoading) {
   const position = chapters.findIndex((item) => Number(item.chapter) === state.currentChapter);
   elements.previous.disabled = isLoading || position <= 0;
   elements.next.disabled = isLoading || position < 0 || position >= chapters.length - 1;
+  elements.previousBottom.disabled = elements.previous.disabled;
+  elements.nextBottom.disabled = elements.next.disabled;
   elements.chapterTitle.setAttribute('aria-busy', String(isLoading));
 }
 
@@ -1770,6 +1785,13 @@ function bindEvents() {
 
   elements.previous.addEventListener('click', () => moveChapter(-1));
   elements.next.addEventListener('click', () => moveChapter(1));
+  elements.previousBottom.addEventListener('click', async () => {
+    if (await moveChapter(-1)) elements.readerToolbar.scrollIntoView({ behavior: 'auto', block: 'start' });
+  });
+  elements.nextBottom.addEventListener('click', async () => {
+    if (await moveChapter(1)) elements.readerToolbar.scrollIntoView({ behavior: 'auto', block: 'start' });
+  });
+  elements.backToTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'auto' }));
   elements.exportBackup.addEventListener('click', exportLocalBackup);
   elements.importBackup.addEventListener('click', () => elements.importFile.click());
   elements.importFile.addEventListener('change', async () => {
@@ -1884,7 +1906,7 @@ function bindEvents() {
 /**
  * Move o leitor para o capítulo anterior ou seguinte do mesmo livro.
  * @param {-1 | 1} direction Direção da navegação.
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} Indica se o capítulo foi carregado.
  */
 async function moveChapter(direction) {
   try {
@@ -1892,12 +1914,13 @@ async function moveChapter(direction) {
     const currentIndex = chapters.findIndex((item) => Number(item.chapter) === state.currentChapter);
     const target = chapters[currentIndex + direction];
     if (target) {
-      await loadChapter(state.currentBookId, Number(target.chapter));
+      return await loadChapter(state.currentBookId, Number(target.chapter));
     }
   } catch (error) {
     console.error('[bible] Falha ao navegar entre capítulos.', error);
     showStatus(error.message || 'Não foi possível mudar de capítulo.', true);
   }
+  return false;
 }
 
 initializeStickyReader();

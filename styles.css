@@ -330,6 +330,15 @@ h1 {
   line-height: 1.55;
 }
 
+.share-site-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .daily-mark {
   display: grid;
   width: 61px;
@@ -391,6 +400,20 @@ h1 {
   display: flex;
   gap: 7px;
   margin-left: auto;
+}
+
+.reader-bottom-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 34px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.reader-bottom-nav .icon-button,
+.reader-bottom-nav .text-button {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .icon-button {
@@ -1341,6 +1364,7 @@ h1 {
     min-height: 70px;
     gap: 13px;
     padding: 12px 14px;
+    scroll-margin-top: var(--sidebar-height, 7rem);
   }
 
   .select-group {
@@ -1360,6 +1384,11 @@ h1 {
   .chapter-heading {
     top: var(--sidebar-height, 7rem);
     padding: 24px 18px 15px;
+  }
+
+  .reader-bottom-nav {
+    padding-right: 18px;
+    padding-left: 18px;
   }
 
   .search-summary {

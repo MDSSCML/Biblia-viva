@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/app.mjs', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 /**
  * Extrai uma regra CSS balanceando chaves para validar os contratos responsivos.
@@ -23,6 +24,18 @@ function extractCssBlock(source, marker) {
   }
   assert.fail(`regra CSS fechada: ${marker}`);
 }
+
+test('oferece compartilhamento do site com foto de prévia pública', () => {
+  // Confere o endereço compartilhado e a imagem lida pelos aplicativos de mensagens.
+  const site = 'https://mdsscml.github.io/Biblia-viva/';
+  assert.match(html, new RegExp(`<meta property="og:url" content="${site}">`));
+  assert.match(html, new RegExp(`<meta property="og:image" content="${site}assets/paisagem-diaria.jpg">`));
+  assert.match(html, /<meta property="og:title" content="Bíblia Viva[^"]*">/);
+  assert.match(html, /<meta property="og:description" content="[^"]+">/);
+  const link = html.match(/<a\b[^>]*href="(https:\/\/wa\.me\/\?text=[^"]+)"[^>]*>[^<]*Compartilhar Bíblia no WhatsApp<\/a>/);
+  assert.ok(link);
+  assert.ok(new URL(link[1]).searchParams.get('text').includes(site));
+});
 
 test('mantém a lateral rolável e a navegação móvel em uma faixa acessível', () => {
   // Confere os contratos que evitam conteúdo inacessível em janelas baixas e estreitas.
@@ -77,7 +90,7 @@ test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   // O modo automático consulta a rolagem CSS, que fica suave só sem redução de movimento.
   assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*html\s*\{\s*scroll-behavior:\s*smooth;/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*scroll-behavior:\s*auto\s*!important;/);
-  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 2);
+  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 4);
   assert.doesNotMatch(app, /scrollIntoView\(\{ behavior: 'smooth'/);
 });
 

@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f2e9">
     <meta name="description" content="Leia a Bíblia, guarde seus versículos favoritos e acompanhe seu plano de leitura.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:title" content="Bíblia Viva — leitura com calma">
+    <meta property="og:description" content="Leia a Bíblia e encontre um momento de paz para a Palavra.">
+    <meta property="og:url" content="https://mdsscml.github.io/Biblia-viva/">
+    <meta property="og:image" content="https://mdsscml.github.io/Biblia-viva/assets/paisagem-diaria.jpg">
+    <meta property="og:image:alt" content="Paisagem de montanhas sob o céu">
+    <meta name="twitter:card" content="summary_large_image">
     <title>Bíblia Viva — leitura com calma</title>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./src/app.mjs"></script>
@@ -60,6 +68,7 @@
               <p class="eyebrow">UM TEMPO PARA A PALAVRA</p>
               <h1 id="reader-heading">Leia com calma.</h1>
               <p class="intro-copy">Encontre um lugar tranquilo e siga no seu ritmo.</p>
+              <a class="share-site-link" href="https://wa.me/?text=Conhe%C3%A7a%20a%20B%C3%ADblia%20Viva%3A%20https%3A%2F%2Fmdsscml.github.io%2FBiblia-viva%2F" target="_blank" rel="noopener noreferrer">↗ Compartilhar Bíblia no WhatsApp</a>
             </div>
             <div class="daily-mark" aria-hidden="true"><span>✦</span></div>
           </div>
@@ -114,6 +123,13 @@
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
             </div>
             <div id="verse-list" class="verse-list" aria-live="polite"></div>
+            <div class="reader-bottom-nav" aria-label="Navegação da leitura">
+              <button id="back-to-top" class="text-button" type="button">↑ Voltar ao topo</button>
+              <div class="chapter-arrows" aria-label="Navegar capítulos">
+                <button id="previous-chapter-bottom" class="icon-button" type="button" aria-label="Capítulo anterior" disabled>←</button>
+                <button id="next-chapter-bottom" class="icon-button" type="button" aria-label="Próximo capítulo" disabled>→</button>
+              </div>
+            </div>
           </section>
           <p class="source-caption">Leitura de capítulos: bible-api.com · Busca textual: corpus BPM local do eBible.org, domínio público.</p>
         </section>

@@ -60,6 +60,7 @@ O modelo é `gemini-3.5-flash-lite` ([documentação oficial](https://aistudio.g
 ## Recursos do MVP
 
 - Navegação pelos livros e capítulos da Bíblia, com identificação do capítulo visível durante a leitura.
+- Link para compartilhar o site pelo WhatsApp, com foto de prévia em aplicativos que aceitam metadados Open Graph; a prévia pode demorar a atualizar após a publicação.
 - Cartão de versículo do dia com foto de paisagem, data e hora locais e seleção aleatória do corpus BPM local, sem repetição enquanto o histórico permanecer disponível; permite abrir o capítulo, favoritar e compartilhar. O compartilhamento diário inclui o título, a data e a hora locais de abertura no texto e em destaque no PNG.
 - Busca por referência (por exemplo, `João 3:16`) e busca textual em toda a Bíblia, sem diferenciar acentos ou caixa.
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
