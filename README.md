@@ -2,11 +2,32 @@
 
 Um leitor bíblico web, responsivo e sem dependências de build.
 
-## Iniciar com estudo por IA
+## Estudo por IA: dois caminhos
+
+- **No site publicado (GitHub Pages ou outra hospedagem estática):** pelo Firebase AI Logic, sem servidor próprio e sem chave no código. Veja "Estudo por IA no GitHub Pages".
+- **No computador local:** pelo servidor Node com o `.env`. Veja "Estudo por IA no computador local".
+
+O app escolhe sozinho. Em `localhost` e `127.0.0.1`, usa o servidor local (ou o Firebase, se `localhostUses` for `'firebase'`). Em qualquer outro endereço, usa o Firebase quando `src/firebase-config.mjs` estiver preenchido; se não estiver, o diálogo de estudo avisa que o recurso não está configurado.
+
+## Estudo por IA no GitHub Pages (Firebase AI Logic)
+
+A chave do Gemini fica guardada no Firebase, do lado do Google, e nunca vai para o código nem para o GitHub. O app conversa com o Firebase AI Logic, e o App Check (reCAPTCHA Enterprise) confirma que o pedido vem do seu site. O SDK do Firebase e o reCAPTCHA só são baixados quando alguém clica em **Gerar estudo**; quem apenas lê a Bíblia não os carrega.
+
+1. **Criar o projeto e ligar o AI Logic.** No [console do Firebase](https://console.firebase.google.com/), crie ou escolha um projeto, abra **AI Services > AI Logic > Get started**, escolha a **Gemini Developer API** e registre um **app da Web**. O Firebase cria sozinho a chave do Gemini (no Google Cloud ela aparece como "Gemini Developer API key (auto created by Firebase)"). Não copie essa chave para lugar nenhum.
+2. **Preencher `src/firebase-config.mjs`.** Copie o objeto `firebaseConfig` do app da Web (Configurações do projeto > Seus apps) para o campo `firebase`. Esses valores são públicos e podem ir para o GitHub.
+3. **Configurar o App Check.** Crie uma chave de site do **reCAPTCHA Enterprise** para web com o domínio do site (por exemplo, `seu-usuario.github.io`) e **sem** `localhost`. Registre o app da Web em **Security > App Check > Apps** com essa chave e copie a chave de site para `recaptchaSiteKey`. Na aba **APIs**, a linha **Firebase AI Logic** deve estar em **Enforced** (o Firebase já aplica isso automaticamente).
+4. **Restringir a chave pública (obrigatório).** No [Google Cloud console](https://console.cloud.google.com/apis/credentials) do mesmo projeto, abra a chave usada no `apiKey` (normalmente "Browser key (auto created by Firebase)"). Em **API restrictions**, mantenha **Restrict key**: a lista precisa ter a **Firebase AI Logic API** e a **Firebase App Check API**, e **não pode** ter a **Generative Language API**. Restrinja também qualquer outra chave do projeto que esteja sem restrição: quando o Gemini é ativado, toda chave sem restrição do projeto passa a poder chamá-lo. Se o console do navegador mostrar erro 403 citando outra API do Firebase, acrescente essa API à lista (nunca a Generative Language API).
+5. **Publicar.** Envie o projeto ao GitHub e ative o GitHub Pages. Abra o site, gere um estudo e, se algo falhar, veja o motivo técnico no console do navegador (F12).
+
+**Testar o Firebase no computador local (opcional).** Por padrão, `localhost` continua usando o servidor Node. Para testar o Firebase localmente, mude `localhostUses` para `'firebase'` em `src/firebase-config.mjs`, abra o app pelo servidor Node e gere um estudo. O console do navegador mostra um "App Check debug token"; cadastre-o em **Security > App Check > Apps > Manage debug tokens** e gere o estudo de novo. Não compartilhe esse token e volte `localhostUses` para `'server'` quando terminar.
+
+**Cota e custos.** No caminho do Firebase, todos os visitantes usam a cota do **seu** projeto. No nível gratuito não há cobrança; se um dia ativar o faturamento, crie um alerta de orçamento no Google Cloud. O SDK vem do CDN do Firebase na versão fixada em `src/study-firebase.mjs` (`FIREBASE_SDK_VERSION`).
+
+## Estudo por IA no computador local (servidor Node)
 
 **Antes de criar `.env`, pare o `python -m http.server` existente** no terminal em que ele estiver rodando. Ele pode servir o arquivo e expor a chave; também precisa liberar a porta 4173 para o servidor Node.
 
-Use Node.js 20.6 ou superior, sem instalar dependências. Crie uma chave da Gemini API no [Google AI Studio](https://aistudio.google.com/api-keys). Copie `.env.example` para `.env` e preencha `GEMINI_API_KEY` localmente; não compartilhe nem publique esse arquivo. No PowerShell:
+Use Node.js 20.6 ou superior, sem instalar dependências. Crie uma chave da Gemini API no [Google AI Studio](https://aistudio.google.com/api-keys). Copie `.env.example` para `.env` e preencha `GEMINI_API_KEY` localmente; não compartilhe nem publique esse arquivo. Não coloque a chave no `.env.example`: o servidor não lê esse arquivo e ele é versionado pelo Git. No PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -16,13 +37,25 @@ node --env-file=.env server.mjs
 
 Depois, acesse **http://localhost:4173** para manter a origem e os dados anteriormente salvos nesse endereço. `http://127.0.0.1:4173` também funciona, mas é outra origem: seus dados locais são separados e não são migrados automaticamente. Para ler sem configurar IA, rode `node server.mjs`; a geração ficará indisponível. O navegador precisa de internet para livros e capítulos e o servidor precisa de internet para o Gemini.
 
-O app estático continua utilizável com hospedagem estática, mas o estudo por IA exige o servidor Node local. **Não sirva esta pasta com `python -m http.server` nem outro servidor estático genérico enquanto `.env` existir**: ele pode publicar o arquivo e expor a chave na rede.
+Em hospedagem estática, o estudo por IA usa o Firebase (seção anterior). **Não sirva esta pasta com `python -m http.server` nem outro servidor estático genérico enquanto `.env` existir**: ele pode publicar o arquivo e expor a chave na rede.
 
 O servidor Node escuta apenas em `127.0.0.1`, aceita os hosts `localhost:4173` e `127.0.0.1:4173` e exige na API uma origem HTTP exatamente correspondente ao host solicitado. Publica somente arquivos explicitamente permitidos. Não tem autenticação nem limites próprios e não é adequado para uso público, proxy reverso ou acesso por outras máquinas. Outros programas locais podem chamá-lo; mantenha a máquina e a chave protegidas.
 
-O modelo é `gemini-2.5-flash-lite`, disponível no nível gratuito segundo a [documentação oficial](https://aistudio.google.com/docs/models/gemini-2.5-flash-lite). O Google limita o acesso aos modelos 2.5 a quem já os utilizou anteriormente; o modelo pode não estar disponível para novos projetos. Disponibilidade, regiões e cotas podem mudar. Verifique no AI Studio se seu projeto está efetivamente no nível gratuito e sem faturamento ativado: a aplicação não ativa faturamento, mas também não controla a configuração da conta Google. Consulte [preços e tratamento de dados](https://aistudio.google.com/docs/pricing).
+O modelo é `gemini-3.5-flash-lite` ([documentação oficial](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)), indicado pelo Google para projetos novos e gratuito no nível gratuito segundo a página de preços. O `gemini-2.5-flash-lite`, usado antes, só atende projetos que já o utilizavam e devolve erro 404 em projetos novos. No caminho do Firebase, o modelo fica em `src/firebase-config.mjs`; no servidor local, em `src/gemini-provider.mjs`. Disponibilidade, regiões e cotas podem mudar. Verifique no AI Studio se seu projeto está efetivamente no nível gratuito e sem faturamento ativado: a aplicação não ativa faturamento, mas também não controla a configuração da conta Google. Consulte [preços e tratamento de dados](https://aistudio.google.com/docs/pricing).
 
 **Restrições de uso:** os [termos da Gemini API](https://aistudio.google.com/docs/terms) destinam a API a desenvolvedores para fins profissionais ou comerciais, não para uso de consumidor. É necessário ter 18 anos ou mais para usar a API; aplicativos que a utilizam não podem ser direcionados a menores de 18 anos nem provavelmente acessados por eles. Verifique os termos antes de usar este recurso.
+
+### Problemas comuns
+
+- **`code 501, message Unsupported method ('POST')` no terminal:** quem respondeu foi o `python -m http.server`, não o servidor Node. Feche o Python (Ctrl+C) e use só `node --env-file=.env server.mjs`. Como o Python escuta em IPv6 (`::1`) e o Node em `127.0.0.1`, os dois podem subir juntos sem conflito de porta e o navegador acaba no Python.
+- **"Estudo por IA indisponível ou não configurado.":** o `.env` não existe, está sem `GEMINI_API_KEY` ou o servidor foi iniciado sem `--env-file=.env`.
+- **"Não foi possível gerar o estudo.":** o Google recusou a chamada (chave inválida ou revogada, modelo indisponível para o projeto ou cota esgotada). Teste a chave diretamente na API para ver a mensagem do Google.
+- **"Servidor local indisponível.":** o servidor Node não está rodando. Inicie-o e mantenha o terminal aberto.
+- **`.env` criado pelo PowerShell:** grave em ASCII (`Set-Content -Encoding ascii`). O `>` do PowerShell 5 grava em UTF-16 e o Node não encontra a chave.
+- **"O estudo por IA não está configurado neste site.":** o site publicado está com `src/firebase-config.mjs` vazio.
+- **"O pedido foi recusado pela verificação de segurança do site.":** o App Check recusou o pedido (domínio fora da chave do reCAPTCHA ou, em localhost, token de depuração não cadastrado) ou a chave pública não libera a Firebase AI Logic API ou a Firebase App Check API. O motivo técnico aparece no console do navegador (F12).
+- **"O estudo por IA ainda não foi ativado no projeto Firebase deste site.":** falta concluir **AI Services > AI Logic** no console do Firebase.
+- **"Não foi possível carregar o serviço de estudo.":** sem internet, ou um bloqueador impede o acesso ao CDN do Firebase (`www.gstatic.com`).
 
 ## Recursos do MVP
 
@@ -52,7 +85,7 @@ A proteção entre abas exige navegador com Web Locks e contexto seguro (por exe
 
 Favoritos, anotações, progresso e posição de leitura não são enviados à API: ficam no `localStorage` do navegador em uso. Use **Exportar backup** para baixar uma cópia local; **Importar backup** substitui os dados atuais somente após validação e confirmação. A gravação é feita como uma única substituição local, então uma falha de armazenamento não aplica parcialmente o backup. Guarde o arquivo exportado em local seguro: qualquer pessoa com acesso a ele poderá ler favoritos e anotações. Não há conta nem sincronização.
 
-Ao autorizar um estudo, somente a referência e o texto bíblico selecionados são enviados ao Google pelo servidor local, nunca favoritos ou anotações. O Google pode usar o conteúdo para melhorar seus produtos no nível gratuito. Resultados de IA podem conter erros e devem ser conferidos. Cancelar interrompe a solicitação quando possível, mas não garante a eliminação de dados já recebidos pelo Google.
+Ao autorizar um estudo, somente a referência e o texto bíblico selecionados são enviados ao Google, pelo servidor local ou, no site publicado, pelo Firebase AI Logic; favoritos e anotações nunca são enviados. No caminho do Firebase, o SDK do Firebase e o reCAPTCHA Enterprise só são carregados depois que a pessoa autoriza e clica em **Gerar estudo**; o reCAPTCHA coleta sinais do navegador para o Google confirmar que o pedido vem do app. O Google pode usar o conteúdo para melhorar seus produtos no nível gratuito. Resultados de IA podem conter erros e devem ser conferidos. Cancelar interrompe a solicitação quando possível, mas não garante a eliminação de dados já recebidos pelo Google.
 
 O cartão diário usa uma fotografia local de Denali, de Tim Rains / National Park Service, disponibilizada em [domínio público](https://npgallery.nps.gov/AssetDetail/2C5A97C9-1DD8-B71C-0762857084D025D1). A imagem não precisa ser baixada durante o uso do aplicativo.
 
@@ -61,9 +94,10 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
+node --check src\study-firebase.mjs
 node --check test\responsive-layout.test.mjs
 ```

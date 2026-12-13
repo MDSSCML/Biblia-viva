@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 // Contrato proposto: módulo importável sem efeitos, com checkRequest puro.
 // Enquanto o módulo não existir, os testes ficam pendentes; ao existir,
@@ -72,6 +72,24 @@ test('aceita apenas arquivos públicos explicitamente conhecidos', pending, asyn
   // Executa e confere que só os públicos são servidos.
   for (const url of allowed) assert.equal(await check({ method: 'GET', url, headers: { host } }), 200, url);
   for (const url of denied) assert.equal(await check({ method: 'GET', url, headers: { host } }), 404, url);
+});
+
+test('serve todos os módulos que o navegador importa a partir do app', pending, async () => {
+  // Percorre os imports relativos de app.mjs e dos módulos que ele carrega.
+  const seen = new Set();
+  const queue = ['/src/app.mjs'];
+  while (queue.length > 0) {
+    const path = queue.shift();
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const source = readFileSync(new URL(`..${path}`, import.meta.url), 'utf8');
+    for (const [, specifier] of source.matchAll(/^\s*import\s[^'"]*['"](\.\.?\/[^'"]+)['"]/gm)) {
+      queue.push(new URL(specifier, `http://local${path}`).pathname);
+    }
+  }
+  // Confere que cada módulo é servido; sem isso o app não abre pelo servidor local.
+  assert.ok(seen.has('/src/study-firebase.mjs') && seen.has('/src/study-prompt.mjs'));
+  for (const path of seen) assert.equal(await check({ method: 'GET', url: path, headers: { host } }), 200, path);
 });
 
 test('nega .env e tentativas de traversal também codificadas', pending, async () => {

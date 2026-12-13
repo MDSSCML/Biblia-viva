@@ -1,4 +1,9 @@
-const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent';
+// Modelo do estudo por IA. O gemini-2.5-flash-lite só atende projetos que já o usavam antes;
+// projetos novos recebem 404 "no longer available to new users". O gemini-3.5-flash-lite é o
+// indicado pelo Google para projetos novos e também tem nível gratuito.
+import { buildStudyPrompt } from './study-prompt.mjs';
+
+const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
 function failure(code) {
   const error = new Error('Não foi possível gerar o estudo.');
@@ -33,7 +38,8 @@ export function createGeminiGenerator({ apiKey, transport = fetch, timeoutMs = 4
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `Produza um estudo bíblico em português, explicando contexto, significado e aplicação com cautela. Passagem e referência:\n${passage.reference}\n${passage.text}` }] }],
+            // Mesmo pedido usado pelo caminho do Firebase (study-prompt.mjs).
+            contents: [{ parts: [{ text: buildStudyPrompt(passage) }] }],
           }),
           signal: controller.signal,
         });

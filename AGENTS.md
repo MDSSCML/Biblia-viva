@@ -5,28 +5,39 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 
 ## Stack
 - HTML, CSS e JavaScript moderno em módulos ES.
-- Sem dependências externas; o leitor usa bible-api.com para metadados e capítulos, e a busca textual usa o corpus BPM local.
+- Sem dependências instaladas nem build; o leitor usa bible-api.com para metadados e capítulos, e a busca textual usa o corpus BPM local.
+- O estudo por IA usa o Gemini (`gemini-3.5-flash-lite`) por dois caminhos: Firebase AI Logic no navegador (site publicado; SDK 13.5.0 baixado do CDN só ao gerar um estudo) ou o servidor Node local `server.mjs` com `.env`. A escolha fica em `selectStudyMode`.
 
 ## Comandos
-- Rodar localmente: `python -m http.server 4173`
+- Rodar localmente: `node --env-file=.env server.mjs` (com estudo por IA) ou `node server.mjs` (sem IA). Não usar `python -m http.server` nem outro servidor estático: ele não atende a API de estudo e pode expor o `.env`.
 - Testar: `node --test test\*.test.mjs`
-- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs` e `node --check test\responsive-layout.test.mjs`
+- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
 - Lint: não configurado.
 
 ## Estrutura
 - `index.html`, `styles.css`: interface responsiva.
 - `src\app.mjs`: interface, persistência local e integração HTTP.
 - `src\bible-core.mjs`: funções puras de busca e normalização.
+- `server.mjs`: servidor Node local (somente 127.0.0.1:4173) que serve o app e a API de estudo.
+- `src\study-server.mjs`: rotas e validações do servidor local.
+- `src\gemini-provider.mjs`: chamada à Gemini API pelo servidor local; define o modelo desse caminho.
+- `src\study-firebase.mjs`: estudo pelo Firebase AI Logic no navegador, com App Check e carregamento sob demanda do SDK.
+- `src\firebase-config.mjs`: configuração pública do Firebase, chave de site do reCAPTCHA e modelo do caminho Firebase.
+- `src\study-prompt.mjs`: texto do pedido de estudo, compartilhado pelos dois caminhos.
 - `corpus\por-bpm.usfx.xml`: corpus BPM local fixado; consulte `corpus\README.md` para proveniência.
 - `test\`: testes nativos do Node.
 - Ponto de entrada: `index.html`.
 
 ## Áreas sensíveis
-- Nenhuma área crítica foi indicada; manter alterações restritas a este app.
+- `.env`: guarda a `GEMINI_API_KEY`; nunca versionar, servir ou registrar em logs. O `.env.example` deve ficar sem chave.
+- `src\firebase-config.mjs`: só valores públicos do Firebase; nunca colocar ali a chave do Gemini. A `apiKey` dele precisa estar restrita no Google Cloud, sem a Generative Language API.
+- Todo módulo novo importado pelo app precisa entrar em `PUBLIC_FILES` de `src\study-server.mjs` (há teste que confere).
+- Manter alterações restritas a este app.
 
 ## Particularidades
 - A tradução inicial é a Bíblia Portuguesa Mundial (BPM), listada como domínio público pela API.
 - A busca textual varre localmente os livros do corpus que também estão disponíveis na lista BPM da API; normaliza acentos e caixa e mostra até 50 resultados por página.
 - A busca por referência e o carregamento de capítulos continuam usando a API existente; a busca textual não envia a consulta a serviços externos.
 - Favoritos, anotações e progresso ficam somente no armazenamento deste navegador.
+- O SDK do Firebase e o reCAPTCHA não devem ser carregados ao abrir a página, só depois do consentimento e do clique em Gerar estudo.
 - A API depende de internet, limita requisições e não garante disponibilidade. Não baixar a Bíblia pela API; o único texto bíblico baixado para busca é o arquivo aprovado e fixado descrito em `corpus\README.md`.

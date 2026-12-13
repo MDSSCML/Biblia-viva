@@ -13,7 +13,9 @@ import {
   validateBackup,
 } from './bible-core.mjs';
 import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
-import { requestStudy } from './study-client.mjs';
+import { requestStudy as requestLocalStudy } from './study-client.mjs';
+import { firebaseStudyConfig } from './firebase-config.mjs';
+import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
 import { runStudy } from './study-ui.mjs';
 
 const API_BASE = 'https://bible-api.com';
@@ -32,6 +34,14 @@ const STORAGE_FIELDS = {
   [STORAGE_KEYS.progress]: 'completedDays',
   [STORAGE_KEYS.position]: 'position',
 };
+
+// Caminho do estudo por IA nesta página: Firebase no site publicado (por exemplo, GitHub Pages),
+// servidor Node local em localhost, ou indisponível quando o Firebase não foi configurado.
+const STUDY_MODE = selectStudyMode(firebaseStudyConfig, globalThis.location?.hostname);
+// O SDK do Firebase só é baixado no primeiro estudo gerado, nunca ao abrir a página.
+const requestFirebaseStudy = STUDY_MODE === 'firebase'
+  ? createFirebaseStudy({ config: firebaseStudyConfig })
+  : null;
 
 const readingPlan = [
   { title: 'Um novo começo', bookId: 'JHN', chapter: 1, reference: 'João 1' },
@@ -828,6 +838,11 @@ function openStudy(target) {
   elements.generateStudy.disabled = true;
   elements.studyStatus.textContent = '';
   elements.studyResult.textContent = '';
+  if (STUDY_MODE === 'unavailable') {
+    // Site publicado sem o Firebase configurado: explica e não deixa enviar.
+    elements.studyConsent.disabled = true;
+    elements.studyStatus.textContent = 'O estudo por IA não está configurado neste site.';
+  }
   elements.studyDialog.showModal();
 }
 
@@ -840,7 +855,21 @@ function closeStudy() {
   if (elements.studyDialog.open) elements.studyDialog.close();
 }
 
+/**
+ * Envia a passagem pelo caminho disponível nesta página (Firebase ou servidor local).
+ * @param {{reference: string, text: string}} data Passagem autorizada.
+ * @param {AbortSignal} signal Cancelamento ao fechar o diálogo.
+ * @returns {Promise<{study: string}>} Estudo gerado.
+ */
+function requestStudy(data, signal) {
+  if (requestFirebaseStudy) {
+    return requestFirebaseStudy(data, signal);
+  }
+  return requestLocalStudy(data, fetch, signal);
+}
+
 async function generateStudy() {
+  if (STUDY_MODE === 'unavailable') return;
   if (!state.studyTarget || elements.studyConsent.checked !== true || state.studyController) return;
   const version = ++state.studyVersion;
   const controller = new AbortController();
@@ -851,7 +880,7 @@ async function generateStudy() {
   elements.studyResult.textContent = '';
   try {
     const result = await runStudy({ ...state.studyTarget, consent: true },
-      (data) => requestStudy(data, fetch, controller.signal));
+      (data) => requestStudy(data, controller.signal));
     if (version !== state.studyVersion) return;
     elements.studyResult.textContent = result.study;
     elements.studyStatus.textContent = 'Estudo gerado. Confira as informações.';

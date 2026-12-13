@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Estudo por IA sem servidor próprio pelo Firebase AI Logic, com App Check (reCAPTCHA Enterprise), para hospedagem estática como o GitHub Pages; o SDK só é carregado ao gerar um estudo e o servidor local continua disponível em localhost.
 - Cartão de versículo do dia com sorteio sem repetição e data e hora no compartilhamento.
 - Página de temas bíblicos com busca de passagens na BPM local e paginação completa.
 - Cartão PNG de versículo com foto opcional escolhida no dispositivo, prévia, envio de imagem quando compatível, download e alternativas de compartilhamento de texto.
@@ -11,10 +12,13 @@
 - Corpus BPM local para busca textual e testes automatizados.
 
 ### Alterado
+- O texto do pedido de estudo passa a ficar em `src/study-prompt.mjs`, compartilhado pelo servidor local e pelo Firebase.
 - Adapta navegação, leitores, busca, temas, favoritos, plano e diálogos a celulares, tablets e desktops; preserva foco visível, movimento reduzido e acesso aos controles em telas baixas.
 - Remove os círculos decorativos do cabeçalho dos cartões sem foto.
 - Separa o envio do cartão PNG do compartilhamento de texto, sem enviar os dois juntos.
 
 ### Corrigido
+- Troca o modelo do estudo por IA de `gemini-2.5-flash-lite`, indisponível para projetos novos, para `gemini-3.5-flash-lite`.
+- Deixa a `GEMINI_API_KEY` vazia no `.env.example` e corrige o `AGENTS.md`, que indicava servir a pasta com `python -m http.server`.
 - Alinha os temas “Os Dez Mandamentos”, “Amando a Deus” e “Ansiedade” às passagens e formas presentes na BPM, evitando correspondências genéricas.
 - Amplia os termos ligados à raiva e evita confundir “ira” com o verbo “irá”.

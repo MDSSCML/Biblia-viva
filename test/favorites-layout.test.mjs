@@ -66,6 +66,8 @@ function renderFavorite(annotation = null) {
     openNoteDialog: (...args) => calls.push({ type: 'note', args }),
     shareVerse: (...args) => calls.push({ type: 'share', args }),
     removeFavorite: (...args) => calls.push({ type: 'remove', args }),
+    // Captura a abertura do estudo por IA sem abrir diálogo nem chamar a rede.
+    openStudy: (...args) => calls.push({ type: 'study', args }),
   };
   const render = new Function(
     ...Object.keys(dependencies),
@@ -128,7 +130,7 @@ test('mantém as ações abaixo do versículo quando há anotação', () => {
   ]);
 });
 
-test('preserva Anotar, Compartilhar e Remover com suas ações', () => {
+test('preserva Anotar, Compartilhar, Estudar com IA e Remover com suas ações', () => {
   // Prepara os dois estados de anotação e dispara os botões com callbacks falsos.
   for (const annotation of [null, 'Reflexão pessoal.']) {
     const { card, favorite, calls } = renderFavorite(annotation);
@@ -139,12 +141,15 @@ test('preserva Anotar, Compartilhar e Remover com suas ações', () => {
     assert.deepEqual(buttons.map(({ textContent }) => textContent), [
       annotation ? 'Editar anotação' : 'Anotar',
       'Compartilhar',
+      'Estudar com IA',
       'Remover',
     ]);
     buttons.forEach((button) => button.click());
     assert.deepEqual(calls, [
       { type: 'note', args: [favorite, 'João'] },
       { type: 'share', args: [favorite] },
+      // O estudo recebe só a referência e o texto do versículo, nunca a anotação.
+      { type: 'study', args: [{ bookName: 'João', chapter: 3, verse: { number: 16, text: 'Porque Deus amou o mundo.' } }] },
       { type: 'remove', args: ['JHN.3.16'] },
     ]);
   }

@@ -48,7 +48,8 @@ test('envia a passagem ao GenerateContent e reproduz o texto gravado sem expor a
   const destination = new URL(url);
   assert.equal(destination.protocol, 'https:');
   assert.equal(destination.hostname, 'generativelanguage.googleapis.com');
-  assert.match(destination.pathname, /\/models\/gemini-2\.5-flash-lite:generateContent$/);
+  // O 2.5 Flash-Lite não atende projetos novos; o app usa o 3.5 Flash-Lite.
+  assert.match(destination.pathname, /\/models\/gemini-3\.5-flash-lite:generateContent$/);
   assert.equal(options.method, 'POST');
   const headers = new Headers(options.headers);
   assert.equal(headers.get('x-goog-api-key'), apiKey);

@@ -1,0 +1,207 @@
+import { buildStudyPrompt } from './study-prompt.mjs';
+
+// Versão fixa do SDK no CDN do Firebase. Os três módulos precisam ser da MESMA versão,
+// porque o firebase-ai.js e o firebase-app-check.js importam o firebase-app.js desta pasta.
+export const FIREBASE_SDK_VERSION = '13.5.0';
+const SDK_BASE_URL = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+
+// Mesmo limite do servidor local: depois disso o pedido é cancelado e a pessoa pode tentar de novo.
+const STUDY_TIMEOUT_MS = 45000;
+
+// Nome próprio para a instância do Firebase, para não colidir com outro uso futuro do SDK.
+const FIREBASE_APP_NAME = 'biblia-viva-estudo';
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+/** Erro com mensagem já pronta para a pessoa usuária (sem detalhes internos). */
+class StudyError extends Error {}
+
+/**
+ * Indica se o endereço é o computador local.
+ * @param {string|undefined} hostname Nome do host da página.
+ * @returns {boolean} Verdadeiro para localhost e loopback.
+ */
+export function isLocalHostname(hostname) {
+  return LOCAL_HOSTNAMES.has(String(hostname ?? '').toLowerCase());
+}
+
+/**
+ * Confere se o firebase-config.mjs já foi preenchido com os campos obrigatórios.
+ * @param {object} config Configuração exportada por firebase-config.mjs.
+ * @returns {boolean} Verdadeiro quando o Firebase pode ser usado.
+ */
+export function isFirebaseStudyConfigured(config) {
+  const filled = (value) => typeof value === 'string' && value.trim() !== '';
+  const firebase = config?.firebase;
+  return Boolean(firebase && typeof firebase === 'object')
+    && ['apiKey', 'projectId', 'appId'].every((field) => filled(firebase[field]))
+    && filled(config.recaptchaSiteKey)
+    && filled(config.model);
+}
+
+/**
+ * Decide qual caminho o estudo por IA usa nesta página.
+ * - 'firebase': Firebase AI Logic direto do navegador (GitHub Pages e outros hosts estáticos);
+ * - 'server': servidor Node local com o .env (só existe em localhost);
+ * - 'unavailable': site publicado sem o Firebase configurado.
+ * @param {object} config Configuração exportada por firebase-config.mjs.
+ * @param {string|undefined} hostname Nome do host da página.
+ * @returns {'firebase'|'server'|'unavailable'} Caminho escolhido.
+ */
+export function selectStudyMode(config, hostname) {
+  const local = isLocalHostname(hostname);
+  if (!isFirebaseStudyConfigured(config)) {
+    return local ? 'server' : 'unavailable';
+  }
+  if (local && config.localhostUses !== 'firebase') {
+    return 'server';
+  }
+  return 'firebase';
+}
+
+/**
+ * Baixa os três módulos do SDK do CDN do Firebase. Só é chamada quando alguém gera um estudo,
+ * então quem apenas lê a Bíblia não carrega o Firebase nem o reCAPTCHA.
+ * @returns {Promise<object>} Funções e classes do SDK usadas pelo estudo.
+ */
+export async function loadFirebaseSdk() {
+  const [appModule, appCheckModule, aiModule] = await Promise.all([
+    import(`${SDK_BASE_URL}/firebase-app.js`),
+    import(`${SDK_BASE_URL}/firebase-app-check.js`),
+    import(`${SDK_BASE_URL}/firebase-ai.js`),
+  ]);
+  return {
+    initializeApp: appModule.initializeApp,
+    initializeAppCheck: appCheckModule.initializeAppCheck,
+    ReCaptchaEnterpriseProvider: appCheckModule.ReCaptchaEnterpriseProvider,
+    getAI: aiModule.getAI,
+    getGenerativeModel: aiModule.getGenerativeModel,
+    GoogleAIBackend: aiModule.GoogleAIBackend,
+  };
+}
+
+/**
+ * Cria o erro de cancelamento no formato que a interface já reconhece.
+ * @returns {DOMException} Erro com nome AbortError.
+ */
+function abortError() {
+  return new DOMException('Estudo cancelado.', 'AbortError');
+}
+
+/**
+ * Converte falhas do SDK em mensagens para a pessoa usuária, sem expor detalhes internos.
+ * @param {unknown} error Falha original.
+ * @param {AbortSignal|undefined} signal Sinal de cancelamento da interface.
+ * @returns {Error} Erro com mensagem amigável, ou AbortError quando a pessoa cancelou.
+ */
+function toStudyError(error, signal) {
+  if (signal?.aborted) {
+    return abortError();
+  }
+  // Sem cancelamento da pessoa, um AbortError do SDK significa tempo esgotado.
+  if (error?.name === 'AbortError') {
+    return new StudyError('O estudo demorou demais. Tente novamente.');
+  }
+  const status = error?.customErrorData?.status;
+  if (status === 429) {
+    return new StudyError('Limite de uso atingido. Tente novamente mais tarde.');
+  }
+  if (error?.code === 'api-not-enabled') {
+    return new StudyError('O estudo por IA ainda não foi ativado no projeto Firebase deste site.');
+  }
+  if (status === 401 || status === 403) {
+    return new StudyError('O pedido foi recusado pela verificação de segurança do site. Atualize a página e tente novamente.');
+  }
+  return new StudyError('Não foi possível gerar o estudo.');
+}
+
+/**
+ * Cria a função de estudo pelo Firebase AI Logic. A chave do Gemini nunca chega ao navegador:
+ * o Firebase a usa do lado do Google, e o App Check (reCAPTCHA Enterprise) confirma que o
+ * pedido veio deste site.
+ * @param {object} options Dependências, substituíveis nos testes.
+ * @param {object} options.config Configuração exportada por firebase-config.mjs.
+ * @param {() => Promise<object>} [options.loadSdk] Carregador do SDK.
+ * @param {object} [options.environment] Objeto global (window/self) da página.
+ * @param {{error: Function}} [options.logger] Registro técnico para o dono do site.
+ * @param {number} [options.timeoutMs] Tempo máximo de cada pedido.
+ * @returns {(passage: {reference: string, text: string}, signal?: AbortSignal) => Promise<{study: string}>}
+ */
+export function createFirebaseStudy({
+  config,
+  loadSdk = loadFirebaseSdk,
+  environment = globalThis,
+  logger = console,
+  timeoutMs = STUDY_TIMEOUT_MS,
+}) {
+  let modelPromise = null;
+
+  // Inicializa o Firebase uma única vez, no primeiro estudo.
+  async function initialize() {
+    let sdk;
+    try {
+      sdk = await loadSdk();
+    } catch (error) {
+      // Sem internet ou CDN bloqueado: libera uma nova tentativa no próximo clique.
+      modelPromise = null;
+      logger.error('[study] Não foi possível carregar o SDK do Firebase.', error);
+      throw new StudyError('Não foi possível carregar o serviço de estudo. Verifique sua conexão e tente novamente.');
+    }
+    // No computador local o reCAPTCHA não vale (localhost não deve estar nos domínios da chave);
+    // o App Check usa um token de depuração, que precisa ser cadastrado no console do Firebase.
+    if (isLocalHostname(environment.location?.hostname)) {
+      environment.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    }
+    const app = sdk.initializeApp(config.firebase, FIREBASE_APP_NAME);
+    sdk.initializeAppCheck(app, {
+      provider: new sdk.ReCaptchaEnterpriseProvider(config.recaptchaSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+    const ai = sdk.getAI(app, { backend: new sdk.GoogleAIBackend() });
+    return sdk.getGenerativeModel(ai, { model: config.model }, { timeout: timeoutMs });
+  }
+
+  return async function requestStudy({ reference, text }, signal) {
+    if (!isFirebaseStudyConfigured(config)) {
+      throw new StudyError('O estudo por IA não está configurado neste site.');
+    }
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    // Só a referência e o texto da passagem entram no pedido; anotações e favoritos ficam de fora.
+    const prompt = buildStudyPrompt({ reference, text });
+    let result;
+    try {
+      if (!modelPromise) {
+        modelPromise = initialize();
+      }
+      const model = await modelPromise;
+      if (signal?.aborted) {
+        throw abortError();
+      }
+      result = await model.generateContent(prompt, { signal, timeout: timeoutMs });
+    } catch (error) {
+      // Mensagens já preparadas (como a de falha ao carregar o SDK) seguem como estão.
+      if (error instanceof StudyError) {
+        throw error;
+      }
+      if (!signal?.aborted) {
+        // O dono do site vê o motivo técnico no console do navegador (F12).
+        logger.error('[study] Falha no estudo por IA pelo Firebase.', error);
+      }
+      throw toStudyError(error, signal);
+    }
+
+    let study = '';
+    try {
+      study = result?.response?.text?.() ?? '';
+    } catch (error) {
+      // Resposta bloqueada ou sem texto: o SDK pode lançar erro ao ler o texto.
+      logger.error('[study] O Firebase devolveu uma resposta sem texto.', error);
+    }
+    if (typeof study !== 'string' || !study.trim()) {
+      throw new StudyError('O serviço não devolveu um estudo. Tente novamente.');
+    }
+    return { study: study.trim() };
+  };
+}
