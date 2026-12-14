@@ -1082,21 +1082,312 @@ h1 {
   margin: 14px 1.5rem 1rem;
 }
 
+.study-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: min(88vh, 880px);
+  padding: clamp(24px, 4vw, 36px);
+  border-radius: 18px;
+}
+
+.study-dialog .dialog-heading {
+  align-items: center;
+}
+
+.study-dialog .dialog-heading .eyebrow {
+  margin: 0 0 5px;
+  color: #788c78;
+  font-size: 11px;
+  letter-spacing: 1.8px;
+}
+
+.study-dialog .dialog-heading h2 {
+  font-size: clamp(25px, 4vw, 31px);
+  letter-spacing: -0.5px;
+}
+
+.study-intro {
+  margin: 10px 0 23px;
+  color: #70786f;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.study-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.study-info-card,
+.study-passage-card,
+.study-consent-card {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #e8e8df;
+  border-radius: 12px;
+  background: #f8f8f3;
+}
+
+.study-info-card h3,
+.study-passage-card h3,
+.study-consent-card h3 {
+  margin: 0;
+  color: #344b3b;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.study-info-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.study-info-card h3 span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8eee6;
+  color: var(--green);
+  font-size: 14px;
+}
+
+.study-info-card p {
+  margin: 10px 0 0;
+  color: #697269;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.study-care-card {
+  border-color: #eee6d6;
+  background: #fbf8f1;
+}
+
+.study-care-card h3 span {
+  background: #f2ead9;
+  color: #9a743c;
+}
+
+.study-passage-card {
+  margin-top: 14px;
+  border-color: #dce7dc;
+  background: #f2f7f1;
+}
+
+.study-passage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.study-passage-heading .note-reference {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e5eee3;
+  color: #49624d;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
 .study-passage {
-  max-height: 12rem;
+  max-height: 11rem;
   overflow: auto;
+  margin: 13px 0 0;
+  padding: 14px 16px;
+  border-left: 3px solid #9db59b;
+  border-radius: 0 9px 9px 0;
+  background: #fffefa;
+  color: #465348;
+  font-size: 15px;
+  line-height: 1.75;
   white-space: pre-wrap;
+}
+
+.study-consent-card {
+  margin-top: 14px;
+  border-color: #eadfc9;
+  background: #fcf9f2;
 }
 
 .study-consent {
   display: flex;
   align-items: flex-start;
-  gap: .5rem;
+  gap: 10px;
+  margin-top: 10px;
+  color: #59645a;
+  font-size: 14px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.study-consent input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 1px 0 0;
+  accent-color: var(--green);
+}
+
+.study-status {
+  margin: 14px 0 0;
+  color: #59645a;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.study-status:empty,
+.study-result:empty {
+  display: none;
 }
 
 .study-result {
-  white-space: pre-wrap;
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #3e4b40;
+  font-size: 15px;
+  line-height: 1.8;
   overflow-wrap: anywhere;
+}
+
+.study-result-heading {
+  padding: 20px 22px;
+  border: 1px solid #dfe8de;
+  border-left: 4px solid var(--gold);
+  border-radius: 12px;
+  background: #eef4ed;
+}
+
+.study-result-kicker {
+  margin: 0 0 5px;
+  color: #6f866f;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.7px;
+}
+
+.study-result-heading h3 {
+  margin: 0;
+  color: #2f4938;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  letter-spacing: -0.3px;
+}
+
+.study-result-summary {
+  margin: 5px 0 0;
+  color: #6b756c;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.study-section-card {
+  min-width: 0;
+  padding: 18px 22px;
+  border: 1px solid #e8e9e1;
+  border-radius: 12px;
+  background: #fffefa;
+  box-shadow: 0 5px 16px rgba(49, 55, 45, 0.035);
+}
+
+.study-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 10px;
+}
+
+.study-section-number {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: #eaf0e8;
+  color: #506d54;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.3px;
+}
+
+.study-section-heading h4 {
+  margin: 0;
+  color: #354b3a;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.study-section-copy {
+  color: #515c53;
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.study-section-copy p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.study-section-copy p + p {
+  margin-top: 12px;
+}
+
+.study-subsection {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #ecece5;
+}
+
+.study-subsection h5 {
+  margin: 0 0 7px;
+  color: #526553;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.study-prayer-card {
+  border-color: #e9e0cf;
+  background: #fcf9f2;
+}
+
+.study-prayer-card .study-section-number {
+  background: #f2ead9;
+  color: #94723d;
+}
+
+.study-dialog .dialog-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #ecebe3;
+}
+
+.study-dialog .dialog-actions button {
+  min-height: 44px;
+  padding-right: 17px;
+  padding-left: 17px;
+}
+
+@supports (height: 100dvh) {
+  .study-dialog {
+    max-height: min(88dvh, 880px);
+  }
 }
 
 .dialog-heading {
@@ -1670,6 +1961,41 @@ h1 {
 .note-dialog textarea[readonly] {
   min-height: 120px;
   resize: vertical;
+}
+
+@media (max-width: 560px) {
+  .study-dialog {
+    width: calc(100% - 20px);
+    padding: 22px 16px;
+    border-radius: 15px;
+  }
+
+  .study-info-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .study-info-card,
+  .study-passage-card,
+  .study-consent-card {
+    padding: 14px;
+  }
+
+  .study-result {
+    padding: 0;
+  }
+
+  .study-result-heading,
+  .study-section-card {
+    padding: 16px;
+  }
+
+  .study-result-heading h3 {
+    font-size: 22px;
+  }
+
+  .study-section-heading h4 {
+    font-size: 17px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

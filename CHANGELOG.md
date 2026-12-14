@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Proteção opcional contra ferramentas do desenvolvedor no site publicado (atalhos, botão direito e armadilha com `debugger`), desligada em localhost e configurável em `src/devtools-guard.mjs`.
 - Estudo por IA sem servidor próprio pelo Firebase AI Logic, com App Check (reCAPTCHA Enterprise), para hospedagem estática como o GitHub Pages; o SDK só é carregado ao gerar um estudo e o servidor local continua disponível em localhost.
 - Cartão de versículo do dia com sorteio sem repetição e data e hora no compartilhamento.
 - Página de temas bíblicos com busca de passagens na BPM local e paginação completa.

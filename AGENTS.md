@@ -11,7 +11,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 ## Comandos
 - Rodar localmente: `node --env-file=.env server.mjs` (com estudo por IA) ou `node server.mjs` (sem IA). Não usar `python -m http.server` nem outro servidor estático: ele não atende a API de estudo e pode expor o `.env`.
 - Testar: `node --test test\*.test.mjs`
-- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
+- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
 - Lint: não configurado.
 
 ## Estrutura
@@ -24,6 +24,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - `src\study-firebase.mjs`: estudo pelo Firebase AI Logic no navegador, com App Check e carregamento sob demanda do SDK.
 - `src\firebase-config.mjs`: configuração pública do Firebase, chave de site do reCAPTCHA e modelo do caminho Firebase.
 - `src\study-prompt.mjs`: texto do pedido de estudo, compartilhado pelos dois caminhos.
+- `src\devtools-guard.mjs`: dificulta abrir as ferramentas do desenvolvedor no site publicado (desligada em localhost); é o primeiro import de `app.mjs`.
 - `corpus\por-bpm.usfx.xml`: corpus BPM local fixado; consulte `corpus\README.md` para proveniência.
 - `test\`: testes nativos do Node.
 - Ponto de entrada: `index.html`.
@@ -40,4 +41,5 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - A busca por referência e o carregamento de capítulos continuam usando a API existente; a busca textual não envia a consulta a serviços externos.
 - Favoritos, anotações e progresso ficam somente no armazenamento deste navegador.
 - O SDK do Firebase e o reCAPTCHA não devem ser carregados ao abrir a página, só depois do consentimento e do clique em Gerar estudo.
+- A proteção contra ferramentas do desenvolvedor é só um desestímulo; não tratá-la como segurança nem bloquear copiar, colar, imprimir ou o menu do botão direito nos campos de texto.
 - A API depende de internet, limita requisições e não garante disponibilidade. Não baixar a Bíblia pela API; o único texto bíblico baixado para busca é o arquivo aprovado e fixado descrito em `corpus\README.md`.

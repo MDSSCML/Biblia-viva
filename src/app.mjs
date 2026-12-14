@@ -1,3 +1,5 @@
+// Primeiro import: a proteção contra ferramentas do desenvolvedor liga antes do resto do app.
+import './devtools-guard.mjs';
 import {
   createBackup,
   bibleTopics,
@@ -16,7 +18,7 @@ import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 import { requestStudy as requestLocalStudy } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
-import { runStudy } from './study-ui.mjs';
+import { runStudy, splitStudySections } from './study-ui.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -881,6 +883,79 @@ function requestStudy(data, signal) {
   return requestLocalStudy(data, fetch, signal);
 }
 
+/**
+ * Cria parágrafos de texto puro para manter o conteúdo do modelo inerte.
+ * @param {HTMLElement} container Elemento que recebe os parágrafos.
+ * @param {string} text Conteúdo textual da seção.
+ * @returns {void}
+ */
+function appendStudyParagraphs(container, text) {
+  for (const paragraphText of text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = paragraphText;
+    container.append(paragraph);
+  }
+}
+
+/**
+ * Renderiza o retorno da IA em cartões de leitura sem interpretar conteúdo como HTML.
+ * @param {string} study Texto integral devolvido pelo modelo.
+ * @returns {void}
+ */
+function renderStudyResult(study) {
+  const fragment = document.createDocumentFragment();
+  const heading = document.createElement('header');
+  heading.className = 'study-result-heading';
+  const kicker = document.createElement('p');
+  kicker.className = 'study-result-kicker';
+  kicker.textContent = 'ESTUDO DA PASSAGEM';
+  const title = document.createElement('h3');
+  title.textContent = 'Seu estudo bíblico';
+  const summary = document.createElement('p');
+  summary.className = 'study-result-summary';
+  summary.textContent = 'Organizado em partes para facilitar a leitura e a reflexão.';
+  heading.append(kicker, title, summary);
+  fragment.append(heading);
+
+  for (const [index, section] of splitStudySections(study).entries()) {
+    const card = document.createElement('article');
+    card.className = section.title === 'Oração'
+      ? 'study-section-card study-prayer-card'
+      : 'study-section-card';
+    const cardHeading = document.createElement('div');
+    cardHeading.className = 'study-section-heading';
+    const number = document.createElement('span');
+    number.className = 'study-section-number';
+    number.textContent = String(index + 1).padStart(2, '0');
+    const sectionTitle = document.createElement('h4');
+    sectionTitle.textContent = section.title;
+    cardHeading.append(number, sectionTitle);
+    card.append(cardHeading);
+
+    if (section.text) {
+      const copy = document.createElement('div');
+      copy.className = 'study-section-copy';
+      appendStudyParagraphs(copy, section.text);
+      card.append(copy);
+    }
+
+    for (const subsection of section.subsections) {
+      const subsectionBlock = document.createElement('section');
+      subsectionBlock.className = 'study-subsection';
+      const subsectionTitle = document.createElement('h5');
+      subsectionTitle.textContent = subsection.title;
+      const subsectionCopy = document.createElement('div');
+      subsectionCopy.className = 'study-section-copy';
+      appendStudyParagraphs(subsectionCopy, subsection.text);
+      subsectionBlock.append(subsectionTitle, subsectionCopy);
+      card.append(subsectionBlock);
+    }
+    fragment.append(card);
+  }
+
+  elements.studyResult.replaceChildren(fragment);
+}
+
 async function generateStudy() {
   if (STUDY_MODE === 'unavailable') return;
   if (!state.studyTarget || elements.studyConsent.checked !== true || state.studyController) return;
@@ -890,12 +965,12 @@ async function generateStudy() {
   elements.generateStudy.disabled = true;
   elements.studyConsent.disabled = true;
   elements.studyStatus.textContent = 'Gerando estudo...';
-  elements.studyResult.textContent = '';
+  elements.studyResult.replaceChildren();
   try {
     const result = await runStudy({ ...state.studyTarget, consent: true },
       (data) => requestStudy(data, controller.signal));
     if (version !== state.studyVersion) return;
-    elements.studyResult.textContent = result.study;
+    renderStudyResult(result.study);
     elements.studyStatus.textContent = 'Estudo gerado. Confira as informações.';
   } catch (error) {
     if (version !== state.studyVersion) return;

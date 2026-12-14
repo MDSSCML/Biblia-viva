@@ -6,5 +6,14 @@
  * @returns {string} Texto enviado ao modelo.
  */
 export function buildStudyPrompt({ reference, text }) {
-  return `Produza um estudo bíblico em português, explicando contexto, significado e aplicação com cautela. Passagem e referência:\n${reference}\n${text}`;
+  return `Produza um estudo bíblico em português, com linguagem clara, acolhedora e cuidadosa. Não invente informações históricas; sinalize incertezas quando houver. Organize a resposta nestas seções, nesta ordem, cada título em uma linha própria e sem formatação Markdown:
+CONTEXTO
+SENTIDO DA PASSAGEM
+LIÇÕES PRINCIPAIS
+APLICAÇÃO PRÁTICA
+PERGUNTAS PARA REFLEXÃO
+ORAÇÃO
+Separe as seções com uma linha em branco. Seja conciso, explique a passagem com fidelidade ao texto e não apresente interpretações como fatos incontestáveis. Inclua de duas a três perguntas de reflexão e uma oração breve. Passagem e referência:
+${reference}
+${text}`;
 }

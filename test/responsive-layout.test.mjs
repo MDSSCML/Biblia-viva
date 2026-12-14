@@ -40,6 +40,46 @@ test('oferece compartilhamento do site com foto de prévia pública', () => {
   assert.equal((html.match(/https:\/\/wa\.me\/\?text=/g) ?? []).length, 1);
 });
 
+test('organiza o estudo em blocos visuais e adapta os cartões para celular', () => {
+  // Confere que avisos, passagem, consentimento e resultado ficam agrupados separadamente.
+  const studyDialog = html.match(/<dialog id="study-dialog"[\s\S]*?<\/dialog>/);
+  assert.ok(studyDialog);
+  for (const section of ['study-info-grid', 'study-passage-card', 'study-consent-card']) {
+    assert.match(studyDialog[0], new RegExp(`class="[^"]*${section}`));
+  }
+  assert.match(studyDialog[0], /id="study-result"[^>]*role="region"/);
+  assert.match(studyDialog[0], /id="study-consent" type="checkbox"/);
+
+  const dialog = extractCssBlock(styles, '.study-dialog {');
+  const infoGrid = extractCssBlock(styles, '.study-info-grid {');
+  const result = extractCssBlock(styles, '.study-result {');
+  const compact = extractCssBlock(styles, '@media (max-width: 560px)');
+  assert.match(dialog, /width:\s*min\(760px,/);
+  assert.match(infoGrid, /grid-template-columns:\s*repeat\(2,/);
+  assert.match(result, /line-height:\s*1\.8;/);
+  assert.match(compact, /\.study-info-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s);
+});
+
+test('exibe cada seção do estudo em um cartão legível sem interpretar HTML da resposta', () => {
+  // Confere títulos visíveis e inserção segura do texto devolvido pela IA.
+  assert.match(app, /function renderStudyResult\(study\)/);
+  assert.match(app, /sectionTitle\.textContent = section\.title/);
+  assert.match(app, /subsectionTitle\.textContent = subsection\.title/);
+  assert.match(app, /paragraph\.textContent = paragraphText/);
+  assert.doesNotMatch(app, /studyResult\.innerHTML/);
+
+  const result = extractCssBlock(styles, '.study-result {');
+  const card = extractCssBlock(styles, '.study-section-card {');
+  const title = extractCssBlock(styles, '.study-section-heading h4 {');
+  const subsection = extractCssBlock(styles, '.study-subsection {');
+  const compact = extractCssBlock(styles, '@media (max-width: 560px)');
+  assert.match(result, /display:\s*grid;/);
+  assert.match(card, /border-radius:\s*12px;/);
+  assert.match(title, /font-family:\s*Georgia/);
+  assert.match(subsection, /border-top:\s*1px solid/);
+  assert.match(compact, /\.study-section-card\s*\{[^}]*padding:\s*16px;/s);
+});
+
 test('mantém a lateral rolável e a navegação móvel em uma faixa acessível', () => {
   // Confere os contratos que evitam conteúdo inacessível em janelas baixas e estreitas.
   const sidebar = extractCssBlock(styles, '.sidebar {');

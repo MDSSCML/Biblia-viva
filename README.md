@@ -57,10 +57,20 @@ O modelo é `gemini-3.5-flash-lite` ([documentação oficial](https://aistudio.g
 - **"O estudo por IA ainda não foi ativado no projeto Firebase deste site.":** falta concluir **AI Services > AI Logic** no console do Firebase.
 - **"Não foi possível carregar o serviço de estudo.":** sem internet, ou um bloqueador impede o acesso ao CDN do Firebase (`www.gstatic.com`).
 
+## Proteção contra ferramentas do desenvolvedor
+
+O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.
+
+**Não é segurança de verdade:** o código está público no GitHub e qualquer pessoa ainda pode abrir as ferramentas pelo menu do navegador, usar `view-source:`, desativar o JavaScript ou baixar os arquivos. Serve só para desencorajar curiosos; o que protege o estudo por IA é a restrição da `apiKey` e o App Check.
+
+- **Depurar no computador:** a proteção fica desligada em `localhost` e `127.0.0.1`.
+- **Depurar o site publicado:** mude `enabled` para `false`, publique, depure e volte para `true`.
+- **Detecção pelo tamanho da janela** (`detectBySize`): desligada por padrão, porque zoom e barras laterais do navegador causam falso positivo e bloqueariam leitores comuns.
+- **Copiar, colar, imprimir e buscar** continuam funcionando; o botão direito continua disponível nos campos de texto (anotações), para colar e usar o corretor ortográfico.
+
 ## Recursos do MVP
 
 - Navegação pelos livros e capítulos da Bíblia, com identificação do capítulo visível durante a leitura.
-- Link para compartilhar o site pelo WhatsApp, com foto de prévia em aplicativos que aceitam metadados Open Graph; a prévia pode demorar a atualizar após a publicação.
 - Cartão de versículo do dia com foto de paisagem, data e hora locais e seleção aleatória do corpus BPM local, sem repetição enquanto o histórico permanecer disponível; permite abrir o capítulo, favoritar e compartilhar. O compartilhamento diário inclui o título, a data e a hora locais de abertura no texto e em destaque no PNG.
 - Busca por referência (por exemplo, `João 3:16`) e busca textual em toda a Bíblia, sem diferenciar acentos ou caixa.
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
@@ -68,7 +78,7 @@ O modelo é `gemini-3.5-flash-lite` ([documentação oficial](https://aistudio.g
 - No tema Raiva, a busca reúne palavras relacionadas, como “ira”, “irado” e “fúria”, e diferencia acentos para não confundir “ira” com “irá”; os outros temas mantêm a busca sem diferenciar acentos.
 - Gera um cartão PNG com identidade visual, referência e texto integral do versículo, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. O envio da imagem e o compartilhamento de texto são opções separadas: o menu nativo recebe somente o PNG ou somente o texto, nunca os dois juntos.
 - Favoritos e anotações salvos no navegador.
-- Estudo opcional por IA de um versículo ou do capítulo completo, mediante consentimento para cada envio.
+- Estudo opcional por IA de um versículo ou do capítulo completo, organizado em contexto, sentido, lições, aplicação, reflexão e oração, mediante consentimento para cada envio.
 - Plano de leitura inicial de sete dias, com progresso local.
 - Retoma o último livro e capítulo lidos após recarregar a página.
 - Exporta e importa um arquivo JSON com favoritos, anotações, progresso do plano e posição de leitura. A importação valida o arquivo e pede confirmação antes de substituir os dados atuais.
@@ -95,10 +105,11 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
 node --check src\study-firebase.mjs
+node --check src\devtools-guard.mjs
 node --check test\responsive-layout.test.mjs
 ```

@@ -208,7 +208,7 @@
       </main>
     </div>
 
-    <dialog id="study-dialog" class="note-dialog" aria-labelledby="study-title">
+    <dialog id="study-dialog" class="note-dialog study-dialog" aria-labelledby="study-title">
       <div class="dialog-heading">
         <div>
           <p class="eyebrow">ESTUDO COM IA</p>
@@ -216,14 +216,35 @@
         </div>
         <button id="close-study" class="icon-button" type="button" aria-label="Fechar estudo">×</button>
       </div>
-      <p id="study-reference" class="note-reference"></p>
-      <p>Somente esta referência e o texto abaixo serão enviados ao Google Gemini. Anotações, favoritos e dados pessoais não são enviados.</p>
-      <p>No site publicado, o pedido passa pelo Firebase, do Google, que verifica o navegador com o reCAPTCHA para confirmar que ele vem deste app.</p>
-      <blockquote id="study-passage" class="note-verse study-passage"></blockquote>
-      <p>No nível gratuito, o Google pode usar o conteúdo para melhorar seus produtos. A IA pode cometer erros; confira os resultados.</p>
-      <label class="study-consent"><input id="study-consent" type="checkbox"> Concordo em enviar esta passagem ao Google para gerar o estudo.</label>
-      <p id="study-status" role="status" aria-live="polite"></p>
-      <div id="study-result" class="study-result" aria-live="polite"></div>
+      <p class="study-intro">Prepare um estudo com apoio da inteligência artificial. Leia as informações abaixo antes de continuar.</p>
+
+      <div class="study-info-grid">
+        <section class="study-info-card" aria-labelledby="study-privacy-title">
+          <h3 id="study-privacy-title"><span aria-hidden="true">⌑</span> Privacidade do envio</h3>
+          <p>Somente a referência e o texto desta passagem serão enviados ao Google Gemini. Suas anotações, seus favoritos e seus dados pessoais não são enviados.</p>
+          <p>No site publicado, o Firebase e o reCAPTCHA verificam se o pedido vem deste aplicativo.</p>
+        </section>
+        <section class="study-info-card study-care-card" aria-labelledby="study-care-title">
+          <h3 id="study-care-title"><span aria-hidden="true">✦</span> Uma leitura com discernimento</h3>
+          <p>No nível gratuito, o Google pode usar o conteúdo para melhorar os produtos. A IA pode cometer erros; confira as informações com a Bíblia.</p>
+        </section>
+      </div>
+
+      <section class="study-passage-card" aria-labelledby="study-passage-title">
+        <div class="study-passage-heading">
+          <h3 id="study-passage-title">Passagem selecionada</h3>
+          <p id="study-reference" class="note-reference"></p>
+        </div>
+        <blockquote id="study-passage" class="note-verse study-passage"></blockquote>
+      </section>
+
+      <section class="study-consent-card" aria-labelledby="study-consent-title">
+        <h3 id="study-consent-title">Seu consentimento</h3>
+        <label class="study-consent"><input id="study-consent" type="checkbox"> <span>Concordo em enviar esta passagem ao Google para gerar o estudo.</span></label>
+      </section>
+
+      <p id="study-status" class="study-status" role="status" aria-live="polite"></p>
+      <div id="study-result" class="study-result" role="region" aria-label="Estudo gerado" aria-live="polite"></div>
       <div class="dialog-actions">
         <button id="cancel-study" class="secondary-button" type="button">Cancelar</button>
         <button id="generate-study" class="primary-button" type="button" disabled>Gerar estudo</button>
