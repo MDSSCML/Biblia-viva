@@ -151,7 +151,7 @@ test('separa respostas antigas com títulos Markdown e subtítulos internos', as
   assert.doesNotMatch(allCopy, /[*#]|---/);
 });
 
-test('solicita ao modelo um estudo curto com títulos de seção em ordem fixa', () => {
+test('solicita estudo cuidadoso com estrutura fixa e instruções de interpretação', () => {
   // Prepara uma passagem simulada e produz o pedido sem acessar a rede.
   const prompt = buildStudyPrompt({ reference: 'Salmos 23', text: 'O Senhor é meu pastor.' });
 
@@ -167,4 +167,12 @@ test('solicita ao modelo um estudo curto com títulos de seção em ordem fixa',
   assert.ok(titles.every((title) => prompt.includes(title)));
   assert.ok(titles.every((title, index) => index === 0 || prompt.indexOf(title) > prompt.indexOf(titles[index - 1])));
   assert.ok(prompt.includes('Salmos 23\nO Senhor é meu pastor.'));
+  assert.match(prompt, /português do Brasil para leitores leigos e pequenos grupos/);
+  assert.match(prompt, /autoria, data ou destinatários forem debatidos ou desconhecidos/);
+  assert.match(prompt, /diferencie claramente o que está dito no texto do que é inferência/);
+  assert.match(prompt, /exatamente duas ou três perguntas abertas/);
+  assert.match(prompt, /tom de gratidão e súplica/);
+  assert.match(prompt, /inclua exemplos concretos/);
+  assert.match(prompt, /não uma leitura direta da passagem/);
+  assert.match(prompt, /ilustre um caminho com uma situação do dia a dia/);
 });
