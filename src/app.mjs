@@ -23,7 +23,7 @@ import { runStudy, splitStudySections } from './study-ui.mjs';
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
 const DATA_STORAGE_KEY = 'biblia-viva:data';
-const DAILY_STORAGE_KEY = 'biblia-viva:daily-v1';
+const DAILY_STORAGE_KEY = 'biblia-viva:daily-v2';
 const STORAGE_KEYS = {
   favorites: 'biblia-viva:favorites',
   notes: 'biblia-viva:notes',
