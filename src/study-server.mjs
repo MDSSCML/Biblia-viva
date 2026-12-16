@@ -20,6 +20,8 @@ const PUBLIC_FILES = new Map([
   ['/src/theme-boot.js', ['./theme-boot.js', 'text/javascript; charset=utf-8']],
   // Tamanho do texto de leitura (botão "Aa").
   ['/src/text-size.mjs', ['./text-size.mjs', 'text/javascript; charset=utf-8']],
+  // Modo conversa do leitor (seletor "Texto" / "Conversa").
+  ['/src/conversation.mjs', ['./conversation.mjs', 'text/javascript; charset=utf-8']],
   // Ofensiva de leitura (dias seguidos e congelamentos) e registro dos capítulos lidos.
   ['/src/reading-log.mjs', ['./reading-log.mjs', 'text/javascript; charset=utf-8']],
   ['/src/streak.mjs', ['./streak.mjs', 'text/javascript; charset=utf-8']],

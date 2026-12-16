@@ -171,6 +171,13 @@
               <span id="chapter-position" class="chapter-position"></span>
             </div>
 
+            <!-- Modo de leitura: "Conversa" mostra o capítulo em balões. Só aparece nos capítulos
+                 de histórias com diálogo (regras em src/conversation.mjs); app.mjs mostra e esconde. -->
+            <div id="reading-mode" class="reading-mode" role="group" aria-label="Modo de leitura" hidden>
+              <button id="reading-mode-text" class="reading-mode-option" type="button" aria-pressed="true">Texto</button>
+              <button id="reading-mode-chat" class="reading-mode-option" type="button" aria-pressed="false">Conversa</button>
+            </div>
+
             <!-- Aviso discreto quando o capítulo aberto já foi lido (textos preenchidos por app.mjs). -->
             <div id="read-notice" class="read-notice" role="status" hidden>
               <span class="read-notice-icon" aria-hidden="true"></span>

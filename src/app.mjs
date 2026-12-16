@@ -54,6 +54,13 @@ import {
   resolveTextSize,
   stepTextSize,
 } from './text-size.mjs';
+import {
+  READING_MODE_STORAGE_KEY,
+  analyzeChapter,
+  normalizeParts,
+  resolveReadingMode,
+  sameScriptureText,
+} from './conversation.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -122,6 +129,10 @@ const elements = {
   chapterPosition: document.querySelector('#chapter-position'),
   translationLabel: document.querySelector('#translation-label'),
   verseList: document.querySelector('#verse-list'),
+  // Seletor "Texto" / "Conversa" (só aparece nos capítulos com conversa).
+  readingMode: document.querySelector('#reading-mode'),
+  readingModeText: document.querySelector('#reading-mode-text'),
+  readingModeChat: document.querySelector('#reading-mode-chat'),
   searchForm: document.querySelector('#search-form'),
   searchInput: document.querySelector('#search-input'),
   searchSummary: document.querySelector('#search-summary'),
@@ -253,6 +264,12 @@ const state = {
   studyVersion: 0,
   // Leitura única do corpus local, compartilhada pelo versículo do dia e pelas emoções.
   localCorpusPromise: null,
+  // Modo de leitura escolhido ("texto" ou "conversa") e conversa do capítulo aberto
+  // (null quando o capítulo não tem o botão "Conversa").
+  readingMode: 'texto',
+  conversation: null,
+  // Versículo com a barra de ações aberta no modo conversa (null = nenhuma aberta).
+  chatSelectedVerse: null,
   // Emoção aberta e versão que descarta respostas atrasadas ao trocar ou fechar a janela.
   moodEmotion: null,
   moodVersion: 0,
@@ -617,7 +634,8 @@ async function loadSearchCorpus(availableBooks = null) {
     let activeChapter = null;
     let activeVerse = null;
     const ignoredTags = new Set(['f', 'x', 'fig', 'id', 'ide', 'h', 'toc', 'rem', 's', 'r', 'mt']);
-    const visit = (node) => {
+    // jesus: o texto está dentro de <wj> (palavras de Jesus), usado pelo modo conversa.
+    const visit = (node, jesus = false) => {
       if (node.nodeType === Node.ELEMENT_NODE) {
         const tag = node.tagName;
         if (tag === 'c') {
@@ -632,7 +650,7 @@ async function loadSearchCorpus(availableBooks = null) {
         if (tag === 'v') {
           const number = Number.parseInt(node.getAttribute('id'), 10);
           activeVerse = activeChapter !== null && Number.isInteger(number)
-            ? { number, text: '' }
+            ? { number, rawParts: [] }
             : null;
           if (activeVerse) {
             chaptersByNumber.get(activeChapter).verses.push(activeVerse);
@@ -647,12 +665,12 @@ async function loadSearchCorpus(availableBooks = null) {
           return;
         }
         for (const child of node.childNodes) {
-          visit(child);
+          visit(child, jesus || tag === 'wj');
         }
         return;
       }
       if (node.nodeType === Node.TEXT_NODE && activeVerse) {
-        activeVerse.text += node.nodeValue;
+        activeVerse.rawParts.push({ text: node.nodeValue, jesus });
       }
     };
 
@@ -665,7 +683,13 @@ async function loadSearchCorpus(availableBooks = null) {
       chapters: [...chaptersByNumber.values()].map((chapter) => ({
         ...chapter,
         verses: chapter.verses
-          .map((verse) => ({ ...verse, text: verse.text.replace(/\s+/g, ' ').trim() }))
+          .map(({ number, rawParts }) => {
+            // Mesmo texto de sempre (espaços limpos). As partes só ficam guardadas quando o
+            // versículo tem fala de Jesus, para o modo conversa, sem pesar no corpus inteiro.
+            const parts = normalizeParts(rawParts);
+            const text = parts.map((part) => part.text).join('');
+            return parts.some((part) => part.jesus) ? { number, text, parts } : { number, text };
+          })
           .filter((verse) => verse.text),
       })),
     });
@@ -773,6 +797,9 @@ async function loadChapter(bookId, chapter, options = {}) {
       book: data.verses[0]?.book || getBookName(bookId),
     }));
     state.focusedVerse = options.focusVerse || null;
+    // Conversa do capítulo (null quando ele não tem o botão "Conversa").
+    state.conversation = findChapterConversation(bookId, state.currentChapter, state.currentVerses);
+    state.chatSelectedVerse = null;
     // Se este capítulo já foi lido, o aviso aparece ao desenhar.
     state.chapterReadBefore = getChapterRecord(getReadingLog(), bookId, state.currentChapter);
     state.position = { bookId, chapter: state.currentChapter };
@@ -798,6 +825,8 @@ async function loadChapter(bookId, chapter, options = {}) {
     elements.bookSelect.value = state.currentBookId;
     elements.chapterTitle.textContent = 'Leitura indisponível';
     state.chapterReadBefore = null;
+    state.conversation = null;
+    renderReadingModeControl(false);
     renderReadNotice();
     renderEmptyVerses('Tente novamente ou escolha outro capítulo.');
     return false;
@@ -840,6 +869,9 @@ function populateChapterSelect(chapters) {
 function renderChapter() {
   renderReadNotice();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
+  // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
+  // (favoritar ou anotar redesenha o capítulo).
+  const chatFocus = findChatActionsFocus();
   if (state.globalSearch) {
     renderGlobalSearchResults();
     return;
@@ -849,6 +881,16 @@ function renderChapter() {
   elements.chapterPosition.textContent = `${state.currentVerses.length} versículos`;
   elements.translationLabel.textContent = 'BÍBLIA PORTUGUESA MUNDIAL · BPM';
   elements.verseList.replaceChildren();
+
+  // Modo conversa: só no capítulo inteiro (a busca dentro do capítulo mostra a lista normal).
+  const conversation = state.searchMatches ? null : state.conversation;
+  renderReadingModeControl(Boolean(conversation));
+  const showChat = Boolean(conversation) && state.readingMode === 'conversa';
+  elements.verseList.classList.toggle('is-chat', showChat);
+  if (showChat) {
+    renderConversation(conversation, bookName, chatFocus);
+    return;
+  }
 
   const verses = state.searchMatches || state.currentVerses;
   if (verses.length === 0) {
@@ -867,6 +909,9 @@ function renderChapter() {
  */
 function renderGlobalSearchResults() {
   const { term, total, results } = state.globalSearch;
+  // Resultados da busca são sempre uma lista: sem seletor "Texto" / "Conversa" e sem balões.
+  renderReadingModeControl(false);
+  elements.verseList.classList.toggle('is-chat', false);
   elements.chapterTitle.textContent = 'Resultados da busca';
   elements.chapterPosition.textContent = `${total} resultado(s)`;
   elements.translationLabel.textContent = 'BÍBLIA PORTUGUESA MUNDIAL · BPM';
@@ -968,6 +1013,289 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   actions.append(favoriteButton, noteButton, shareButton, studyButton);
   row.append(number, text, actions);
   return row;
+}
+
+/**
+ * Procura a conversa do capítulo no arquivo BPM local (é ele que marca as falas de Jesus).
+ * Só devolve a conversa quando o capítulo tem o botão "Conversa" (regras em src/conversation.mjs)
+ * e quando o arquivo tem exatamente as mesmas palavras que a tela mostra no modo texto.
+ * @param {string} bookId Livro.
+ * @param {number} chapterNumber Capítulo.
+ * @param {Array<{number: number, text: string}>} shownVerses Versículos mostrados no modo texto.
+ * @returns {object|null} Resultado de analyzeChapter, ou null sem conversa.
+ */
+function findChapterConversation(bookId, chapterNumber, shownVerses) {
+  const book = Array.isArray(state.searchBooks) ? state.searchBooks.find((item) => item.id === bookId) : null;
+  const corpusChapter = book?.chapters.find((item) => item.chapter === chapterNumber);
+  if (!corpusChapter) {
+    return null;
+  }
+  const result = analyzeChapter(bookId, corpusChapter.verses);
+  if (!result.eligible) {
+    return null;
+  }
+  if (!sameScriptureText(corpusChapter.verses, shownVerses)) {
+    // Redação diferente da tela: é melhor ficar só no texto corrido do que mostrar outro texto.
+    console.info(`[conversa] ${bookId} ${chapterNumber}: o arquivo local difere do texto mostrado; modo conversa desligado.`);
+    return null;
+  }
+  return result;
+}
+
+/**
+ * Mostra ou esconde o seletor "Texto" / "Conversa" e marca a opção ativa.
+ * @param {boolean} available true quando o capítulo aberto tem conversa.
+ * @returns {void}
+ */
+function renderReadingModeControl(available) {
+  elements.readingMode.hidden = !available;
+  const chat = available && state.readingMode === 'conversa';
+  elements.readingModeText.setAttribute('aria-pressed', String(!chat));
+  elements.readingModeChat.setAttribute('aria-pressed', String(chat));
+}
+
+/**
+ * Desenha o capítulo como conversa: narração no centro, falas de Jesus à esquerda e
+ * das outras pessoas à direita. Todo texto entra com textContent (nada vira HTML).
+ * @param {{blocks: Array<object>}} conversation Conversa de analyzeChapter.
+ * @param {string} bookName Nome do livro.
+ * @param {number} chatFocus Botão da barra de ações que tinha o foco (-1 = nenhum).
+ * @returns {void}
+ */
+function renderConversation(conversation, bookName, chatFocus = -1) {
+  const content = document.createDocumentFragment();
+  for (const block of conversation.blocks) {
+    if (block.kind === 'narration') {
+      // Narração curta vira etiqueta centralizada; a longa, um bloco de texto.
+      const narration = document.createElement('p');
+      narration.className = `chat-narration chat-narration-${block.size}`;
+      appendChatPieces(narration, block.pieces);
+      content.append(narration);
+      continue;
+    }
+    const turn = document.createElement('div');
+    turn.className = `chat-turn chat-turn-${block.speaker}${block.continued ? ' is-continued' : ''}`;
+    if (block.label) {
+      // Rótulo: a própria frase da Bíblia que apresenta a fala ("Disse-lhe Jesus:").
+      const label = document.createElement('p');
+      label.className = 'chat-label';
+      appendChatPieces(label, block.label);
+      turn.append(label);
+    }
+    const bubble = document.createElement('p');
+    bubble.className = `chat-bubble chat-bubble-${block.speaker}`;
+    appendChatPieces(bubble, block.pieces);
+    turn.append(bubble);
+    content.append(turn);
+  }
+  elements.verseList.append(content);
+
+  // Depois de favoritar ou anotar (o capítulo é redesenhado), a barra do versículo continua aberta.
+  if (state.chatSelectedVerse !== null) {
+    openChatActions(state.chatSelectedVerse, bookName, { focusIndex: chatFocus });
+  }
+}
+
+/**
+ * Coloca os pedaços de versículos em um bloco da conversa. O primeiro pedaço de cada
+ * versículo leva o número, que é um botão para abrir as ações daquele versículo.
+ * @param {HTMLElement} container Bloco (narração, rótulo ou balão).
+ * @param {Array<{verse: number, text: string, startsVerse: boolean}>} pieces Pedaços.
+ * @returns {void}
+ */
+function appendChatPieces(container, pieces) {
+  pieces.forEach((piece, index) => {
+    if (index > 0) {
+      container.append(' ');
+    }
+    if (piece.startsVerse) {
+      const number = document.createElement('button');
+      number.type = 'button';
+      number.className = 'chat-verse';
+      number.textContent = String(piece.verse);
+      number.dataset.verse = String(piece.verse);
+      number.setAttribute('aria-label', `Versículo ${piece.verse}: favoritar, anotar, compartilhar ou estudar`);
+      number.setAttribute('aria-expanded', 'false');
+      container.append(number);
+    }
+    const text = document.createElement('span');
+    text.className = 'chat-piece';
+    text.dataset.verse = String(piece.verse);
+    if (piece.startsVerse) {
+      // Mesmo id do modo texto: "abrir versículo" e a posição de leitura funcionam nos dois modos.
+      text.id = `verse-${state.currentBookId}-${state.currentChapter}-${piece.verse}`;
+    }
+    if (state.focusedVerse === piece.verse) {
+      text.classList.add('is-focused');
+    }
+    text.textContent = piece.text;
+    container.append(text);
+  });
+}
+
+/**
+ * Abre, abaixo do versículo, a barra com favoritar, anotar, compartilhar e estudar.
+ * Os botões são os mesmos do modo texto (criados por createVerseRow), com o mesmo comportamento.
+ * @param {number} verseNumber Versículo.
+ * @param {string} bookName Nome do livro.
+ * @param {{focusIndex?: number}} [options] focusIndex: botão da barra que recebe o foco (-1 = nenhum).
+ * @returns {void}
+ */
+function openChatActions(verseNumber, bookName, { focusIndex = -1 } = {}) {
+  closeChatActions();
+  const verse = state.currentVerses.find((item) => item.number === verseNumber);
+  const pieces = [...elements.verseList.querySelectorAll(`.chat-piece[data-verse="${verseNumber}"]`)];
+  if (!verse || !pieces.length) {
+    return;
+  }
+  state.chatSelectedVerse = verseNumber;
+  for (const piece of pieces) {
+    piece.classList.add('is-selected');
+  }
+  elements.verseList.querySelector(`.chat-verse[data-verse="${verseNumber}"]`)?.setAttribute('aria-expanded', 'true');
+
+  const bar = document.createElement('div');
+  bar.className = 'chat-actions';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', `Ações de ${bookName} ${state.currentChapter}:${verseNumber}`);
+  const title = document.createElement('span');
+  title.className = 'chat-actions-title';
+  title.textContent = `${bookName} ${state.currentChapter}:${verseNumber}`;
+  // Reaproveita os quatro botões do modo texto (o texto do versículo é o da tela).
+  const actions = createVerseRow(verse, bookName).querySelector('.verse-actions');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'chat-actions-close';
+  close.textContent = '×';
+  close.setAttribute('aria-label', 'Fechar as ações do versículo');
+  close.addEventListener('click', () => {
+    closeChatActions();
+    elements.verseList.querySelector(`.chat-verse[data-verse="${verseNumber}"]`)?.focus();
+  });
+  bar.append(title, actions, close);
+  // A barra fica logo depois do bloco onde o versículo termina, para o versículo todo ficar acima.
+  pieces.at(-1).closest('.chat-turn, .chat-narration').after(bar);
+  if (focusIndex >= 0) {
+    bar.querySelectorAll('button')[focusIndex]?.focus();
+  }
+}
+
+/**
+ * Fecha a barra de ações da conversa e tira o destaque do versículo.
+ * @returns {void}
+ */
+function closeChatActions() {
+  state.chatSelectedVerse = null;
+  for (const bar of elements.verseList.querySelectorAll('.chat-actions')) {
+    bar.remove();
+  }
+  for (const piece of elements.verseList.querySelectorAll('.chat-piece.is-selected')) {
+    piece.classList.remove('is-selected');
+  }
+  for (const number of elements.verseList.querySelectorAll('.chat-verse[aria-expanded="true"]')) {
+    number.setAttribute('aria-expanded', 'false');
+  }
+}
+
+/**
+ * Posição do botão focado dentro da barra de ações da conversa (-1 quando o foco está fora).
+ * @returns {number} Índice do botão.
+ */
+function findChatActionsFocus() {
+  const active = document.activeElement;
+  const bar = active?.closest?.('.chat-actions');
+  return bar ? [...bar.querySelectorAll('button')].indexOf(active) : -1;
+}
+
+/**
+ * Toque na conversa: o número ou o texto de um versículo abre (ou fecha) as ações dele.
+ * @param {MouseEvent} event Clique.
+ * @returns {void}
+ */
+function handleChatClick(event) {
+  if (!elements.verseList.classList.contains('is-chat') || event.target.closest('.chat-actions')) {
+    return;
+  }
+  const target = event.target.closest('[data-verse]');
+  if (!target) {
+    return;
+  }
+  const isNumber = target.matches('button');
+  // Quem está selecionando texto para copiar não quer abrir a barra.
+  if (!isNumber && String(window.getSelection?.() ?? '').trim()) {
+    return;
+  }
+  const verseNumber = Number(target.dataset.verse);
+  if (state.chatSelectedVerse === verseNumber) {
+    closeChatActions();
+    return;
+  }
+  // Pelo teclado (número do versículo), o foco vai para o primeiro botão da barra.
+  openChatActions(verseNumber, getBookName(state.currentBookId), { focusIndex: isNumber && event.detail === 0 ? 0 : -1 });
+}
+
+/**
+ * Troca entre "Texto" e "Conversa", guarda a escolha e mantém o mesmo versículo na tela.
+ * @param {'texto'|'conversa'} mode Modo escolhido.
+ * @returns {void}
+ */
+function setReadingMode(mode) {
+  const next = resolveReadingMode(mode);
+  if (next === state.readingMode) {
+    return;
+  }
+  try {
+    localStorage.setItem(READING_MODE_STORAGE_KEY, next);
+  } catch (error) {
+    // Sem armazenamento, a escolha vale só nesta visita.
+    console.warn('[conversa] Não foi possível salvar o modo de leitura.', error);
+  }
+  state.chatSelectedVerse = null;
+  keepReadingPosition(() => {
+    state.readingMode = next;
+    renderChapter();
+  });
+}
+
+/**
+ * Liga o seletor "Texto" / "Conversa": aplica a escolha salva e registra os eventos.
+ * @returns {void}
+ */
+function initializeReadingMode() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(READING_MODE_STORAGE_KEY);
+  } catch {
+    saved = null;
+  }
+  state.readingMode = resolveReadingMode(saved);
+
+  elements.readingModeText.addEventListener('click', () => setReadingMode('texto'));
+  elements.readingModeChat.addEventListener('click', () => setReadingMode('conversa'));
+  elements.verseList.addEventListener('click', handleChatClick);
+  // Esc fecha a barra de ações e devolve o foco ao número do versículo.
+  elements.verseList.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || state.chatSelectedVerse === null) {
+      return;
+    }
+    const verseNumber = state.chatSelectedVerse;
+    closeChatActions();
+    elements.verseList.querySelector(`.chat-verse[data-verse="${verseNumber}"]`)?.focus();
+  });
+  // Outra aba trocou o modo: acompanha.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== READING_MODE_STORAGE_KEY && event.key !== null) {
+      return;
+    }
+    const next = resolveReadingMode(event.newValue);
+    if (next !== state.readingMode) {
+      state.readingMode = next;
+      state.chatSelectedVerse = null;
+      if (state.currentVerses.length && !state.globalSearch) {
+        renderChapter();
+      }
+    }
+  });
 }
 
 /**
@@ -2653,18 +2981,22 @@ function applyTextSize(value, { save = false } = {}) {
 function keepReadingPosition(change) {
   const readingLine = window.innerHeight * 0.3;
   let anchor = null;
-  for (const row of document.querySelectorAll('.verse-row')) {
+  // Linhas do modo texto e começos de versículo do modo conversa.
+  for (const row of document.querySelectorAll('.verse-row, .chat-piece[id]')) {
     // Linhas de telas escondidas têm tamanho zero e são ignoradas.
     if (row.getBoundingClientRect().bottom > readingLine) {
       anchor = row;
       break;
     }
   }
+  const anchorId = anchor?.id;
   const before = anchor?.getBoundingClientRect().top;
   change();
-  if (anchor) {
+  // Ao trocar entre texto e conversa o versículo é desenhado de novo: acha o novo pelo mesmo id.
+  const after = anchor?.isConnected ? anchor : (anchorId ? elements.verseList.querySelector(`[id="${anchorId}"]`) : null);
+  if (after) {
     // "instant": a rolagem suave do app (scroll-behavior) atrasaria o ajuste e o versículo escorregaria.
-    window.scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: 'instant' });
+    window.scrollBy({ top: after.getBoundingClientRect().top - before, behavior: 'instant' });
   }
 }
 
@@ -3082,6 +3414,7 @@ async function moveChapter(direction) {
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
+initializeReadingMode();
 initializeStreak();
 bindEvents();
 initializeDailyVerse();
