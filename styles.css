@@ -334,18 +334,6 @@ h1 {
   line-height: 1.55;
 }
 
-.daily-mark {
-  display: grid;
-  width: 61px;
-  height: 61px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid #e7dfcf;
-  border-radius: 50%;
-  color: #bf965f;
-  font-size: 25px;
-}
-
 .reader-card {
   overflow: clip;
   border: 1px solid rgba(94, 103, 87, 0.1);
@@ -1642,12 +1630,6 @@ h1 {
     margin-bottom: 21px;
   }
 
-  .daily-mark {
-    width: 47px;
-    height: 47px;
-    font-size: 20px;
-  }
-
   .reader-toolbar {
     min-height: 70px;
     gap: 13px;
@@ -2392,6 +2374,301 @@ h1 {
 }
 
 /* ==========================================================================
+   Ofensiva de leitura (dias seguidos, estilo Duolingo, sem culpa)
+   Contador na tela inicial, janela com a semana e congelamentos, e aviso curto.
+   Ícones de chama e floco feitos com máscara: a cor vem do background.
+   ========================================================================== */
+
+:root {
+  --streak-flame-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.6 2.2c.5 2.6-.8 4.4-2.3 6.1C8.6 10.2 6.6 12.3 6.6 15.4A5.4 5.4 0 0 0 12 21a5.5 5.5 0 0 0 5.6-5.4c0-2.2-1-4-2.2-5.3-.1 1.5-.8 2.6-1.9 3.1.5-3.7-.2-7.6-.9-11.2Z'/%3E%3C/svg%3E");
+  --streak-snow-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.3 4.2 12 6.6l2.7-2.4M9.3 19.8 12 17.4l2.7 2.4M4.1 10.6l3.3.9-1 3.4M19.9 10.6l-3.3.9 1 3.4'/%3E%3C/svg%3E");
+}
+
+/* Contador da tela inicial (no lugar do antigo ✦ decorativo). */
+.streak-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 8px 16px 8px 12px;
+  border: 1px solid #e7dfcf;
+  border-radius: 999px;
+  background: var(--paper);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.streak-badge:hover {
+  transform: translateY(-1px);
+  border-color: #d9c7a3;
+  box-shadow: 0 8px 20px rgba(49, 55, 45, 0.08);
+}
+
+.streak-flame {
+  width: 28px;
+  height: 28px;
+  fill: #c98a3c;
+  stroke: #c98a3c;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.streak-badge-text {
+  display: grid;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.streak-count {
+  color: #3d3222;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.streak-unit {
+  color: #6f6754;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Leu hoje: chama acesa. */
+.streak-badge.is-read-today {
+  border-color: #f0cf9f;
+  background: #fff5e6;
+}
+
+.streak-badge.is-read-today .streak-flame {
+  fill: #d06a12;
+  stroke: #d06a12;
+}
+
+/* Sequência viva, mas falta ler hoje: só o contorno da chama. */
+.streak-badge.is-pending .streak-flame {
+  fill: transparent;
+}
+
+/* Sequência zerada: contorno cinza, sem alarde. */
+.streak-badge.is-empty .streak-flame {
+  fill: transparent;
+  stroke: #a9a493;
+}
+
+.streak-badge.is-empty .streak-count {
+  color: #6f6754;
+}
+
+/* Janela de detalhes (herda a base de .note-dialog). */
+.streak-dialog {
+  width: min(440px, calc(100% - 32px));
+}
+
+.streak-dialog .dialog-heading .eyebrow {
+  margin: 0 0 4px;
+}
+
+.streak-dialog .dialog-heading h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.streak-dialog-count {
+  color: #c2600e;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.streak-message {
+  margin: 12px 0 0;
+  color: #4f5a51;
+  line-height: 1.55;
+}
+
+/* Última semana: um círculo por dia, com a inicial embaixo. */
+.streak-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.streak-day {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.streak-day-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #e3e0d6;
+  border-radius: 50%;
+  background: #faf8f2;
+}
+
+.streak-day-mark::before {
+  width: 20px;
+  height: 20px;
+  content: "";
+}
+
+.streak-day.is-read .streak-day-mark {
+  border-color: #f0cf9f;
+  background: #fff1de;
+}
+
+.streak-day.is-read .streak-day-mark::before {
+  background: #d06a12;
+  -webkit-mask: var(--streak-flame-icon) center / contain no-repeat;
+  mask: var(--streak-flame-icon) center / contain no-repeat;
+}
+
+.streak-day.is-frozen .streak-day-mark {
+  border-color: #c9ddf0;
+  background: #e9f2fb;
+}
+
+.streak-day.is-frozen .streak-day-mark::before {
+  background: #3f78b3;
+  -webkit-mask: var(--streak-snow-icon) center / contain no-repeat;
+  mask: var(--streak-snow-icon) center / contain no-repeat;
+}
+
+/* Hoje, ainda sem leitura: círculo tracejado esperando. */
+.streak-day.is-today .streak-day-mark {
+  border: 2px dashed #d9b77e;
+  background: transparent;
+}
+
+.streak-day-initial {
+  color: #6f6754;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.streak-day.is-current .streak-day-initial {
+  color: #3d3222;
+  font-weight: 800;
+}
+
+/* Congelamentos guardados. */
+.streak-freeze-card {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #d6e6f5;
+  border-radius: 12px;
+  background: #eef5fb;
+}
+
+.streak-freeze-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.streak-freeze-heading h3 {
+  margin: 0;
+  color: #2f5578;
+  font-size: 15px;
+}
+
+.streak-freeze-slots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.streak-freeze-slot {
+  width: 20px;
+  height: 20px;
+  background: #b9cde0;
+  -webkit-mask: var(--streak-snow-icon) center / contain no-repeat;
+  mask: var(--streak-snow-icon) center / contain no-repeat;
+}
+
+.streak-freeze-slot.is-filled {
+  background: #3f78b3;
+}
+
+.streak-freeze-text {
+  margin: 8px 0 0;
+  color: #40607e;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.streak-best {
+  margin: 14px 0 0;
+  color: #3d4a40;
+  font-weight: 650;
+}
+
+.streak-how {
+  margin: 8px 0 0;
+  color: #646b63;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Aviso curto embaixo da tela. */
+.streak-toast {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #294b3b;
+  box-shadow: 0 14px 40px rgba(27, 38, 29, 0.28);
+  color: #fffefa;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .streak-toast.is-visible {
+    animation: streak-toast-in 260ms ease-out;
+  }
+}
+
+@keyframes streak-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+@media (max-width: 720px) {
+  .streak-badge {
+    min-height: 46px;
+    gap: 6px;
+    padding: 6px 12px 6px 9px;
+  }
+
+  .streak-flame {
+    width: 24px;
+    height: 24px;
+  }
+
+  .streak-count {
+    font-size: 18px;
+  }
+
+  .streak-day-mark {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* ==========================================================================
    Botão do modo noturno (lua/sol)
    Computador: no canto superior da barra lateral, alinhado ao logo.
    Celular: no canto direito da barra do topo, ao lado do logo.
@@ -2573,10 +2850,6 @@ h1 {
 :root[data-theme="dark"] .mood-check-intro,
 :root[data-theme="dark"] .mood-status {
   color: var(--night-soft);
-}
-
-:root[data-theme="dark"] .daily-mark {
-  border-color: #3a362b;
 }
 
 /* ---------- Leitor ---------- */
@@ -2978,4 +3251,122 @@ h1 {
 
 :root[data-theme="dark"] .mood-sheet-handle {
   background: #3a413c;
+}
+
+/* ---------- Ofensiva de leitura ---------- */
+
+:root[data-theme="dark"] .streak-badge {
+  border-color: #3a362b;
+}
+
+:root[data-theme="dark"] .streak-badge:hover {
+  border-color: #5a4a2c;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .streak-count,
+:root[data-theme="dark"] .streak-day.is-current .streak-day-initial {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .streak-unit,
+:root[data-theme="dark"] .streak-day-initial,
+:root[data-theme="dark"] .streak-message {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .streak-flame {
+  fill: #e0a25a;
+  stroke: #e0a25a;
+}
+
+:root[data-theme="dark"] .streak-badge.is-read-today {
+  border-color: #5a4424;
+  background: #2b2216;
+}
+
+:root[data-theme="dark"] .streak-badge.is-read-today .streak-flame {
+  fill: #f29a45;
+  stroke: #f29a45;
+}
+
+:root[data-theme="dark"] .streak-badge.is-pending .streak-flame {
+  fill: transparent;
+}
+
+:root[data-theme="dark"] .streak-badge.is-empty .streak-flame {
+  fill: transparent;
+  stroke: #6f746b;
+}
+
+:root[data-theme="dark"] .streak-badge.is-empty .streak-count {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .streak-dialog-count {
+  color: #f29a45;
+}
+
+:root[data-theme="dark"] .streak-day-mark {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .streak-day.is-read .streak-day-mark {
+  border-color: #5a4424;
+  background: #2b2216;
+}
+
+:root[data-theme="dark"] .streak-day.is-read .streak-day-mark::before {
+  background: #f29a45;
+}
+
+:root[data-theme="dark"] .streak-day.is-frozen .streak-day-mark {
+  border-color: #2a3f57;
+  background: #172435;
+}
+
+:root[data-theme="dark"] .streak-day.is-frozen .streak-day-mark::before {
+  background: #8cbcf0;
+}
+
+:root[data-theme="dark"] .streak-day.is-today .streak-day-mark {
+  border-color: #8a7650;
+  background: transparent;
+}
+
+:root[data-theme="dark"] .streak-freeze-card {
+  border-color: #2a3d52;
+  background: #162231;
+}
+
+:root[data-theme="dark"] .streak-freeze-heading h3 {
+  color: #a9cbec;
+}
+
+:root[data-theme="dark"] .streak-freeze-text {
+  color: #9fbad6;
+}
+
+:root[data-theme="dark"] .streak-freeze-slot {
+  background: #34485e;
+}
+
+:root[data-theme="dark"] .streak-freeze-slot.is-filled {
+  background: #8cbcf0;
+}
+
+:root[data-theme="dark"] .streak-best {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .streak-how {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .streak-toast {
+  border: 1px solid #3f5446;
+  background: #2b3a31;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  color: #f4f2ea;
 }

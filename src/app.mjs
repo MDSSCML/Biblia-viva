@@ -31,6 +31,14 @@ import {
   toSpokenPassage,
 } from './emotions.mjs';
 import { THEME_COLORS, THEME_STORAGE_KEY, nextTheme, resolveTheme } from './theme.mjs';
+import {
+  MAX_FREEZES,
+  dateKey,
+  normalizeStreak,
+  registerReading,
+  settleStreak,
+  summarizeStreak,
+} from './streak.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -38,6 +46,10 @@ const DATA_STORAGE_KEY = 'biblia-viva:data';
 const DAILY_STORAGE_KEY = 'biblia-viva:daily-v2';
 // Sorteio do "Como você está hoje?": versículos já mostrados, frase e oração da última vez.
 const MOOD_STORAGE_KEY = 'biblia-viva:mood-v1';
+// Ofensiva de leitura (dias seguidos e congelamentos), separada do backup de favoritos e anotações.
+const STREAK_STORAGE_KEY = 'biblia-viva:streak-v1';
+// Tempo mínimo com o capítulo aberto para o fim dele contar como leitura (evita contar quem só passa de capítulo).
+const MIN_CHAPTER_READ_MS = 15000;
 const STORAGE_KEYS = {
   favorites: 'biblia-viva:favorites',
   notes: 'biblia-viva:notes',
@@ -161,6 +173,20 @@ const elements = {
   moodMore: document.querySelector('#mood-more'),
   themeToggle: document.querySelector('#theme-toggle'),
   themeColorMeta: document.querySelector('meta[name="theme-color"]'),
+  streakButton: document.querySelector('#streak-button'),
+  streakCount: document.querySelector('#streak-count'),
+  streakUnit: document.querySelector('#streak-unit'),
+  streakDialog: document.querySelector('#streak-dialog'),
+  streakDialogCount: document.querySelector('#streak-dialog-count'),
+  streakDialogUnit: document.querySelector('#streak-dialog-unit'),
+  streakMessage: document.querySelector('#streak-message'),
+  streakWeek: document.querySelector('#streak-week'),
+  streakFreezeSlots: document.querySelector('#streak-freeze-slots'),
+  streakFreezeCount: document.querySelector('#streak-freeze-count'),
+  streakFreezeText: document.querySelector('#streak-freeze-text'),
+  streakBest: document.querySelector('#streak-best'),
+  streakToast: document.querySelector('#streak-toast'),
+  readerBottomNav: document.querySelector('.reader-bottom-nav'),
 };
 
 const state = {
@@ -207,6 +233,14 @@ const state = {
   moodHistory: null,
   // Leitura em voz alta em andamento: { key, button, label } ou null.
   speaking: null,
+  // Ofensiva: estado salvo, dia em que foi conferida e aviso curto na tela.
+  streak: null,
+  streakDay: null,
+  streakToastTimer: 0,
+  // Capítulo aberto agora (para contar a leitura ao chegar no fim) e se o fim está visível.
+  chapterReading: null,
+  readerEndVisible: false,
+  chapterReadTimer: 0,
 };
 
 /**
@@ -272,6 +306,10 @@ function renderDailyDateTime(now) {
 async function updateDailyVerse() {
   const version = ++state.dailyUpdateVersion;
   try {
+    // Passou da meia-noite com o app aberto: confere a ofensiva do novo dia.
+    if (state.streak && dateKey(new Date()) !== state.streakDay) {
+      refreshStreak({ announce: true });
+    }
     renderDailyDateTime(new Date());
     if (!state.dailyCorpus) {
       return;
@@ -701,6 +739,7 @@ async function loadChapter(bookId, chapter, options = {}) {
     elements.bookSelect.value = bookId;
     populateChapterSelect(chapters);
     renderChapter();
+    startChapterReading();
     if (state.focusedVerse) {
       requestAnimationFrame(scrollToFocusedVerse);
     }
@@ -1604,6 +1643,10 @@ function togglePlanDay(dayNumber) {
   if (persistValue(STORAGE_KEYS.progress, nextCompletedDays)) {
     state.completedDays = nextCompletedDays;
     renderPlan();
+    // Concluir um dia do plano conta para a ofensiva de hoje.
+    if (completed.has(dayNumber)) {
+      registerStreakReading();
+    }
   }
 }
 
@@ -2179,6 +2222,217 @@ function loadMoreSearchResults() {
 }
 
 /**
+ * Lê a ofensiva salva neste navegador; dado ausente ou inválido vira uma ofensiva nova.
+ * @returns {ReturnType<typeof normalizeStreak>} Estado da ofensiva.
+ */
+function readStreak() {
+  try {
+    return normalizeStreak(JSON.parse(localStorage.getItem(STREAK_STORAGE_KEY) || 'null'));
+  } catch (error) {
+    console.warn('[streak] Ofensiva salva ignorada.', error);
+    return normalizeStreak(null);
+  }
+}
+
+/**
+ * Grava a ofensiva. Se o navegador não deixar, ela continua valendo só nesta visita.
+ * @returns {void}
+ */
+function saveStreak() {
+  try {
+    localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(state.streak));
+  } catch (error) {
+    console.warn('[streak] Não foi possível salvar a ofensiva.', error);
+  }
+}
+
+/**
+ * Confere a ofensiva no dia de hoje: aplica congelamentos nos dias sem leitura e redesenha.
+ * @param {{announce?: boolean}} [options] announce: avisa quando um congelamento foi usado.
+ * @returns {void}
+ */
+function refreshStreak({ announce = false } = {}) {
+  const today = dateKey(new Date());
+  state.streak ??= readStreak();
+  const settled = settleStreak(state.streak, today);
+  state.streak = settled.state;
+  state.streakDay = today;
+  saveStreak();
+  renderStreak();
+  if (announce && settled.frozenDays.length > 0) {
+    const days = settled.frozenDays.length;
+    showStreakToast(days === 1
+      ? '❄️ Um congelamento protegeu sua ofensiva ontem. Que bom ter você aqui!'
+      : `❄️ Seus congelamentos protegeram ${days} dias. Que bom ter você de volta!`);
+  }
+}
+
+/**
+ * Conta a leitura de hoje na ofensiva (contar de novo no mesmo dia não faz nada).
+ * @returns {void}
+ */
+function registerStreakReading() {
+  refreshStreak();
+  const result = registerReading(state.streak, state.streakDay);
+  if (!result.counted) {
+    return;
+  }
+  state.streak = result.state;
+  saveStreak();
+  renderStreak();
+  const { current } = summarizeStreak(state.streak, state.streakDay);
+  const days = `${current} ${current === 1 ? 'dia' : 'dias'}`;
+  if (result.earnedFreeze) {
+    showStreakToast(`🔥 ${days} seguidos! Você ganhou um congelamento ❄️`);
+  } else if (current === 1) {
+    showStreakToast('🔥 Ofensiva iniciada! Leitura de hoje registrada.');
+  } else {
+    showStreakToast(`🔥 Leitura de hoje registrada: ${days} seguidos.`);
+  }
+}
+
+/**
+ * Frase de incentivo da janela, sempre sem cobrança.
+ * @param {ReturnType<typeof summarizeStreak>} summary Resumo da ofensiva.
+ * @returns {string} Mensagem.
+ */
+function streakMessage(summary) {
+  if (summary.readToday) {
+    return 'Leitura de hoje feita. Até amanhã!';
+  }
+  if (summary.current > 0) {
+    return summary.freezes > 0
+      ? 'Ainda dá tempo hoje: um capítulo já mantém sua ofensiva. E, se não der, um congelamento cobre o dia.'
+      : 'Ainda dá tempo hoje: um capítulo já mantém sua ofensiva.';
+  }
+  if (summary.best > 0) {
+    return 'Recomeçar faz parte. Leia um capítulo hoje e a ofensiva volta a contar.';
+  }
+  return 'Leia um capítulo até o fim ou conclua um dia do plano para começar sua ofensiva.';
+}
+
+/**
+ * Desenha o contador da tela inicial e o conteúdo da janela da ofensiva.
+ * Os ícones (chama e floco) vêm do CSS pelas classes, sem montar SVG aqui.
+ * @returns {void}
+ */
+function renderStreak() {
+  const summary = summarizeStreak(state.streak, state.streakDay);
+  const { current, readToday, best, freezes } = summary;
+  const unit = current === 1 ? 'dia' : 'dias';
+
+  // Contador da tela inicial: chama acesa (leu hoje), à espera (sequência viva) ou apagada (zerada).
+  elements.streakCount.textContent = String(current);
+  elements.streakUnit.textContent = unit;
+  elements.streakButton.classList.toggle('is-read-today', readToday);
+  elements.streakButton.classList.toggle('is-pending', !readToday && current > 0);
+  elements.streakButton.classList.toggle('is-empty', !readToday && current === 0);
+  elements.streakButton.setAttribute('aria-label', `Ofensiva de leitura: ${current} ${unit}${readToday ? ', leitura de hoje feita' : ''}. Ver detalhes`);
+
+  // Janela de detalhes.
+  elements.streakDialogCount.textContent = String(current);
+  elements.streakDialogUnit.textContent = current === 1 ? 'dia seguido' : 'dias seguidos';
+  elements.streakMessage.textContent = streakMessage(summary);
+
+  const statusText = { read: 'leitura feita', frozen: 'protegido por congelamento', today: 'ainda sem leitura', none: 'sem leitura' };
+  elements.streakWeek.replaceChildren(...summary.week.map((item) => {
+    const day = document.createElement('li');
+    day.className = `streak-day is-${item.status}${item.isToday ? ' is-current' : ''}`;
+    day.setAttribute('aria-label', `${item.name}${item.isToday ? ' (hoje)' : ''}: ${statusText[item.status]}`);
+    const mark = document.createElement('span');
+    mark.className = 'streak-day-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    const initial = document.createElement('span');
+    initial.className = 'streak-day-initial';
+    initial.setAttribute('aria-hidden', 'true');
+    initial.textContent = item.initial;
+    day.append(mark, initial);
+    return day;
+  }));
+
+  // Congelamentos: um floco por vaga (cheio = guardado).
+  elements.streakFreezeSlots.replaceChildren(...Array.from({ length: MAX_FREEZES }, (_, index) => {
+    const slot = document.createElement('span');
+    slot.className = `streak-freeze-slot${index < freezes ? ' is-filled' : ''}`;
+    return slot;
+  }));
+  elements.streakFreezeCount.textContent = freezes === 0
+    ? 'Nenhum congelamento guardado'
+    : `${freezes} ${freezes === 1 ? 'congelamento guardado' : 'congelamentos guardados'}`;
+  const next = summary.daysToNextFreeze;
+  elements.streakFreezeText.textContent = 'Se um dia passar sem leitura, um congelamento protege sua ofensiva sozinho. '
+    + (next === null
+      ? `Você já tem o máximo (${MAX_FREEZES}).`
+      // Concordância: "Falta 1 dia" / "Faltam 3 dias".
+      : `${next === 1 ? 'Falta 1 dia' : `Faltam ${next} dias`} de leitura para ganhar outro.`);
+  elements.streakBest.textContent = best > 0 ? `Sua melhor marca: ${best} ${best === 1 ? 'dia' : 'dias'} seguidos.` : '';
+  elements.streakBest.hidden = best === 0;
+}
+
+/**
+ * Mostra um aviso curto na parte de baixo da tela, que some sozinho.
+ * @param {string} message Texto do aviso.
+ * @returns {void}
+ */
+function showStreakToast(message) {
+  elements.streakToast.textContent = message;
+  elements.streakToast.hidden = false;
+  elements.streakToast.classList.toggle('is-visible', true);
+  window.clearTimeout(state.streakToastTimer);
+  state.streakToastTimer = window.setTimeout(() => {
+    elements.streakToast.classList.toggle('is-visible', false);
+    elements.streakToast.hidden = true;
+  }, 4500);
+}
+
+/**
+ * Marca o início da leitura de um capítulo recém-aberto.
+ * @returns {void}
+ */
+function startChapterReading() {
+  state.chapterReading = { key: `${state.currentBookId}.${state.currentChapter}`, startedAt: Date.now() };
+  maybeCountChapterReading();
+}
+
+/**
+ * Conta a leitura quando o fim do capítulo está na tela e o capítulo está aberto há pelo menos 15 s.
+ * Fora disso (busca, página escondida, capítulo vazio), não conta. Conta uma vez por capítulo aberto.
+ * @returns {void}
+ */
+function maybeCountChapterReading() {
+  window.clearTimeout(state.chapterReadTimer);
+  const reading = state.chapterReading;
+  if (!reading || !state.readerEndVisible || state.globalSearch || state.searchMatches
+      || state.currentVerses.length === 0 || document.hidden) {
+    return;
+  }
+  const remaining = MIN_CHAPTER_READ_MS - (Date.now() - reading.startedAt);
+  if (remaining > 0) {
+    // Confere de novo quando completar o tempo (e só conta se o fim ainda estiver na tela).
+    state.chapterReadTimer = window.setTimeout(maybeCountChapterReading, remaining + 50);
+    return;
+  }
+  state.chapterReading = null;
+  registerStreakReading();
+}
+
+/**
+ * Liga a ofensiva: confere o dia, avisa se um congelamento foi usado e observa o fim do capítulo.
+ * @returns {void}
+ */
+function initializeStreak() {
+  refreshStreak({ announce: true });
+  // O fim do capítulo é a barra de navegação de baixo do leitor.
+  if (typeof globalThis.IntersectionObserver === 'function') {
+    const observer = new globalThis.IntersectionObserver((entries) => {
+      state.readerEndVisible = entries.some((entry) => entry.isIntersecting);
+      maybeCountChapterReading();
+    }, { threshold: 0.6 });
+    observer.observe(elements.readerBottomNav);
+  }
+}
+
+/**
  * Lê a escolha de tema salva neste navegador ("light", "dark" ou nada).
  * @returns {string|null} Valor salvo, ou null se não houver ou o armazenamento estiver bloqueado.
  */
@@ -2251,6 +2505,24 @@ function initializeTheme() {
  */
 function bindEvents() {
   renderTopicChoices();
+  // Ofensiva: abrir e fechar a janela de detalhes.
+  elements.streakButton.addEventListener('click', () => {
+    refreshStreak();
+    if (!elements.streakDialog.open) {
+      elements.streakDialog.showModal();
+    }
+  });
+  document.querySelector('#close-streak').addEventListener('click', () => elements.streakDialog.close());
+  elements.streakDialog.addEventListener('click', (event) => {
+    // Tocar fora da janela (no fundo escurecido) também fecha.
+    if (event.target !== elements.streakDialog) {
+      return;
+    }
+    const box = elements.streakDialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      elements.streakDialog.close();
+    }
+  });
   // "Como você está hoje?": botões de emoção e janela de acolhimento.
   renderMoodChoices();
   elements.moodPrayerListen.addEventListener('click', () => {
@@ -2341,6 +2613,8 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       updateDailyVerse();
+      refreshStreak({ announce: true });
+      maybeCountChapterReading();
     }
   });
   for (const button of document.querySelectorAll('.nav-item')) {
@@ -2498,6 +2772,7 @@ async function moveChapter(direction) {
 
 initializeStickyReader();
 initializeTheme();
+initializeStreak();
 bindEvents();
 initializeDailyVerse();
 initializeApp();

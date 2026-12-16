@@ -118,7 +118,7 @@ test('oferece um botão acessível de lua e sol na barra de navegação', () => 
   // Os ícones são decorativos; quem lê a tela ouve o rótulo e o estado.
   assert.equal((button.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 2);
   // O app sincroniza o botão antes de registrar os demais eventos.
-  assert.match(app, /initializeTheme\(\);\s*bindEvents\(\);/);
+  assert.match(app, /initializeTheme\(\);\s*(?:\w+\(\);\s*)*bindEvents\(\);/);
   assert.match(app, /setAttribute\('aria-pressed', String\(dark\)\)/);
 });
 

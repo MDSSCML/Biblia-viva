@@ -80,6 +80,7 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - Favoritos e anotações salvos no navegador.
 - **Como você está hoje?** Na tela inicial, sete emoções (Ansioso, Triste, Cansado, Com medo, Grato, Sem direção e Com raiva) em grade no computador e em carrossel no celular. Cada uma abre uma janela (bottom sheet no celular) com uma frase de acolhimento, 4 versículos curtos da BPM e uma oração de 3 linhas. Para não parecer mecânico, cada emoção tem de 12 a 14 versículos e 3 frases e orações: a cada toque o app sorteia como num baralho, nunca repete os da vez anterior e mostra a lista inteira antes de recomeçar (o baralho fica salvo no navegador, na chave `biblia-viva:mood-v1`). O botão "Mostrar outros versículos" troca a lista sem fechar a janela. Cada versículo pode ser favoritado, ouvido em voz calma ou compartilhado; a referência abre o capítulo.
 - **Modo noturno.** Botão de lua/sol ao lado do logo (no canto da barra lateral no computador e da barra do topo no celular). Na primeira visita o app acompanha o modo escuro do sistema; depois de tocar no botão, a escolha fica salva neste navegador (chave `biblia-viva:theme`) e vale em todas as abas. O tema é aplicado por `src/theme-boot.js` antes do CSS, então a página não pisca clara à noite. Cores escuras e quentes, conferidas para contraste legível (WCAG AA); o cartão PNG de compartilhamento continua claro.
+- **Ofensiva sem culpa.** Contador 🔥 de dias seguidos de leitura ao lado de "Leia com calma.". Um dia conta quando a pessoa chega ao fim de um capítulo no leitor (com o capítulo aberto há pelo menos 15 segundos) ou conclui um dia do plano. Congelamentos protegem a sequência sozinhos quando um dia passa sem leitura: começa com 1, ganha mais 1 a cada 7 dias de leitura (guarda até 2); dia congelado segura, mas não soma. Se a ausência for maior que os congelamentos, a ofensiva recomeça sem aviso, sem gastar os congelamentos guardados e sem perder a melhor marca. Tocar no contador abre a semana, os congelamentos e a melhor marca. Fica salvo neste navegador (chave `biblia-viva:streak-v1`, fora do backup).
 - Estudo opcional por IA de um versículo ou do capítulo completo, organizado em contexto, sentido, lições, aplicação, reflexão e oração, mediante consentimento para cada envio.
 - Plano de leitura inicial de sete dias, com progresso local.
 - Retoma o último livro e capítulo lidos após recarregar a página.
@@ -109,7 +110,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -118,5 +119,6 @@ node --check src\devtools-guard.mjs
 node --check src\emotions.mjs
 node --check src\theme.mjs
 node --check src\theme-boot.js
+node --check src\streak.mjs
 node --check test\responsive-layout.test.mjs
 ```

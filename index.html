@@ -84,7 +84,16 @@
               <h1 id="reader-heading">Leia com calma.</h1>
               <p class="intro-copy">Encontre um lugar tranquilo e siga no seu ritmo.</p>
             </div>
-            <div class="daily-mark" aria-hidden="true"><span>✦</span></div>
+            <!-- Ofensiva de leitura (dias seguidos): textos e estado preenchidos por app.mjs. -->
+            <button id="streak-button" class="streak-badge is-empty" type="button" aria-haspopup="dialog" aria-label="Ofensiva de leitura: 0 dias. Ver detalhes">
+              <svg class="streak-flame" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12.6 2.2c.5 2.6-.8 4.4-2.3 6.1C8.6 10.2 6.6 12.3 6.6 15.4A5.4 5.4 0 0 0 12 21a5.5 5.5 0 0 0 5.6-5.4c0-2.2-1-4-2.2-5.3-.1 1.5-.8 2.6-1.9 3.1.5-3.7-.2-7.6-.9-11.2Z" />
+              </svg>
+              <span class="streak-badge-text">
+                <strong id="streak-count" class="streak-count">0</strong>
+                <span id="streak-unit" class="streak-unit">dias</span>
+              </span>
+            </button>
           </div>
 
           <section class="daily-verse" aria-labelledby="daily-verse-title">
@@ -272,6 +281,31 @@
         <button id="generate-study" class="primary-button" type="button" disabled>Gerar estudo</button>
       </div>
     </dialog>
+
+    <!-- Ofensiva: detalhes da semana, congelamentos e melhor marca. -->
+    <dialog id="streak-dialog" class="note-dialog streak-dialog" aria-labelledby="streak-dialog-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">SUA OFENSIVA DE LEITURA</p>
+          <h2 id="streak-dialog-title"><span id="streak-dialog-count" class="streak-dialog-count">0</span> <span id="streak-dialog-unit">dias seguidos</span></h2>
+        </div>
+        <button id="close-streak" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p id="streak-message" class="streak-message"></p>
+      <ol id="streak-week" class="streak-week" aria-label="Últimos 7 dias"></ol>
+      <section class="streak-freeze-card" aria-labelledby="streak-freeze-count">
+        <div class="streak-freeze-heading">
+          <span id="streak-freeze-slots" class="streak-freeze-slots" aria-hidden="true"></span>
+          <h3 id="streak-freeze-count"></h3>
+        </div>
+        <p id="streak-freeze-text" class="streak-freeze-text"></p>
+      </section>
+      <p id="streak-best" class="streak-best"></p>
+      <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo no leitor ou conclui um dia do plano de leitura.</p>
+    </dialog>
+
+    <!-- Aviso curto da ofensiva (some sozinho). Fica fora das janelas para aparecer sobre a leitura. -->
+    <div id="streak-toast" class="streak-toast" role="status" aria-live="polite" hidden></div>
 
     <!-- Janela de acolhimento: bottom sheet no celular, diálogo centralizado em telas maiores. -->
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">

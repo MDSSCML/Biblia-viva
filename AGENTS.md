@@ -11,7 +11,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 ## Comandos
 - Rodar localmente: `node --env-file=.env server.mjs` (com estudo por IA) ou `node server.mjs` (sem IA). Não usar `python -m http.server` nem outro servidor estático: ele não atende a API de estudo e pode expor o `.env`.
 - Testar: `node --test test\*.test.mjs`
-- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check src\emotions.mjs`, `node --check src\theme.mjs`, `node --check src\theme-boot.js`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
+- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check src\emotions.mjs`, `node --check src\theme.mjs`, `node --check src\theme-boot.js`, `node --check src\streak.mjs`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
 - Lint: não configurado.
 
 ## Estrutura
@@ -25,6 +25,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - `src\firebase-config.mjs`: configuração pública do Firebase, chave de site do reCAPTCHA e modelo do caminho Firebase.
 - `src\study-prompt.mjs`: texto do pedido de estudo, compartilhado pelos dois caminhos.
 - `src\theme.mjs` e `src\theme-boot.js`: modo noturno. O boot é script clássico no `<head>`, antes do CSS (evita piscar claro), e repete a chave `biblia-viva:theme` e as cores de `THEME_COLORS` (há teste conferindo). O CSS escuro fica na seção "Modo noturno" no fim do `styles.css`, com seletores `:root[data-theme="dark"]`; ao criar um componente novo com cor fixa, inclua a versão escura ali.
+- `src\streak.mjs`: regras puras da ofensiva (dias seguidos, congelamento, melhor marca, resumo da semana), com datas locais AAAA-MM-DD. O app conta a leitura em `startChapterReading`/`maybeCountChapterReading` (fim do capítulo visível + 15 s) e em `togglePlanDay` (ao concluir). Regra "sem culpa": nunca gastar congelamento quando a ausência é maior do que eles cobrem, e nenhum aviso quando a sequência recomeça.
 - `src\emotions.mjs`: curadoria do "Como você está hoje?" (emoções, referências, acolhimento e oração) e funções puras; o texto bíblico vem do corpus local, nunca fica escrito no módulo.
 - `src\devtools-guard.mjs`: dificulta abrir as ferramentas do desenvolvedor no site publicado (desligada em localhost); é o primeiro import de `app.mjs`.
 - `corpus\por-bpm.usfx.xml`: corpus BPM local fixado; consulte `corpus\README.md` para proveniência.
