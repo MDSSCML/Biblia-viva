@@ -150,6 +150,16 @@
               <span id="chapter-position" class="chapter-position"></span>
             </div>
 
+            <!-- Aviso discreto quando o capítulo aberto já foi lido (textos preenchidos por app.mjs). -->
+            <div id="read-notice" class="read-notice" role="status" hidden>
+              <span class="read-notice-icon" aria-hidden="true"></span>
+              <div class="read-notice-copy">
+                <p id="read-notice-title" class="read-notice-title"></p>
+                <p id="read-notice-text" class="read-notice-text"></p>
+              </div>
+              <button id="read-notice-next" class="read-notice-button" type="button" hidden></button>
+            </div>
+
             <button id="study-chapter" class="secondary-button study-chapter" type="button" disabled>✦ Estudar capítulo com IA</button>
             <div id="search-summary" class="search-summary" hidden>
               <span id="search-summary-text"></span>
@@ -301,7 +311,7 @@
         <p id="streak-freeze-text" class="streak-freeze-text"></p>
       </section>
       <p id="streak-best" class="streak-best"></p>
-      <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo no leitor ou conclui um dia do plano de leitura.</p>
+      <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo novo no leitor ou conclui um dia do plano de leitura; capítulos já lidos em outro dia não contam de novo.</p>
     </dialog>
 
     <!-- Aviso curto da ofensiva (some sozinho). Fica fora das janelas para aparecer sobre a leitura. -->

@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Capítulos lidos na ofensiva: registro dos capítulos terminados, aviso discreto e animado ao abrir um capítulo já lido (com a data e se conta hoje), botão para o próximo capítulo não lido, ✓ no seletor de capítulos. Reler um capítulo de outro dia não conta de novo para a ofensiva.
 - Ofensiva sem culpa: contador de dias seguidos de leitura (fim de capítulo com 15 s de leitura ou dia do plano concluído), congelamentos automáticos (começa com 1, +1 a cada 7 dias, máximo 2), melhor marca, janela com a última semana e aviso curto ao registrar o dia. Substitui o ✦ decorativo da tela inicial.
 - Modo noturno: botão de lua/sol ao lado do logo; segue o modo escuro do sistema até a pessoa escolher, guarda a escolha no navegador, sincroniza abas e aplica o tema antes do CSS para não piscar. Paleta escura quente com contraste conferido em todas as telas (leitor, busca, temas, favoritos, plano, estudo, anotação, compartilhar e emoções).
 - "Como você está hoje?" (conexão emocional): sete emoções na tela inicial (grade no computador, carrossel no celular) que abrem uma janela de acolhimento com frase curta, 4 versículos curtos da BPM sorteados de uma lista de 12 a 14 por emoção (sem repetir os da vez anterior), frase e oração também sorteadas e botão "Mostrar outros versículos"; cada versículo pode ser favoritado, ouvido em voz calma (Web Speech API) ou compartilhado.

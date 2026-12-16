@@ -2669,6 +2669,138 @@ h1 {
 }
 
 /* ==========================================================================
+   Aviso "você já leu este capítulo" (parte da ofensiva)
+   Faixa verde-clara sob o título do capítulo: entra deslizando e o ✓ pulsa duas vezes,
+   para chamar atenção sem assustar. Sem animação para quem pediu movimento reduzido.
+   ========================================================================== */
+
+.read-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 1.5rem 0;
+  padding: 12px 14px;
+  border: 1px solid #cfe0cd;
+  border-radius: 12px;
+  background: #eef5ec;
+}
+
+/* display: flex acima venceria o atributo hidden; isto garante que ele some. */
+.read-notice[hidden],
+.read-notice-button[hidden] {
+  display: none;
+}
+
+.read-notice-icon {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #4f7a5c;
+}
+
+/* ✓ desenhado por máscara, na cor clara sobre o círculo verde. */
+.read-notice-icon::before {
+  position: absolute;
+  inset: 8px;
+  background: #fffefa;
+  content: "";
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Anel que pulsa em volta do ✓ quando o aviso aparece. */
+.read-notice-icon::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  content: "";
+}
+
+.read-notice-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.read-notice-title {
+  margin: 0;
+  color: #2f4a39;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.read-notice-text {
+  margin: 2px 0 0;
+  color: #43574a;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.read-notice-button {
+  min-height: 40px;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid #4f7a5c;
+  border-radius: 999px;
+  background: #fffefa;
+  color: #2f5a3f;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.read-notice-button:hover {
+  background: #4f7a5c;
+  color: #fffefa;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .read-notice.is-entering {
+    animation: read-notice-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .read-notice.is-entering .read-notice-icon::after {
+    animation: read-notice-pulse 1.4s ease-out 380ms 2;
+  }
+}
+
+@keyframes read-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes read-notice-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(79, 122, 92, 0.5);
+  }
+
+  100% {
+    box-shadow: 0 0 0 12px rgba(79, 122, 92, 0);
+  }
+}
+
+@media (max-width: 720px) {
+  /* No celular: ✓ ao lado do texto e o botão na linha de baixo, ocupando a largura toda. */
+  .read-notice {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    margin: 14px 16px 0;
+  }
+
+  .read-notice-copy {
+    flex: 1 1 0;
+  }
+
+  .read-notice-button {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
    Botão do modo noturno (lua/sol)
    Computador: no canto superior da barra lateral, alinhado ao logo.
    Celular: no canto direito da barra do topo, ao lado do logo.
@@ -3369,4 +3501,38 @@ h1 {
   background: #2b3a31;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
   color: #f4f2ea;
+}
+
+/* ---------- Aviso "você já leu este capítulo" ---------- */
+
+:root[data-theme="dark"] .read-notice {
+  border-color: #2f4a39;
+  background: #1a2820;
+}
+
+:root[data-theme="dark"] .read-notice-icon {
+  background: #5f9a74;
+}
+
+:root[data-theme="dark"] .read-notice-icon::before {
+  background: #10170f;
+}
+
+:root[data-theme="dark"] .read-notice-title {
+  color: #e3efe5;
+}
+
+:root[data-theme="dark"] .read-notice-text {
+  color: #b5c9b9;
+}
+
+:root[data-theme="dark"] .read-notice-button {
+  border-color: #5f9a74;
+  background: transparent;
+  color: #a9d5b5;
+}
+
+:root[data-theme="dark"] .read-notice-button:hover {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
 }

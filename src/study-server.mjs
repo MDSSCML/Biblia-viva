@@ -18,7 +18,8 @@ const PUBLIC_FILES = new Map([
   // Modo noturno: regras do tema e script que aplica o tema antes do CSS.
   ['/src/theme.mjs', ['./theme.mjs', 'text/javascript; charset=utf-8']],
   ['/src/theme-boot.js', ['./theme-boot.js', 'text/javascript; charset=utf-8']],
-  // Ofensiva de leitura (dias seguidos e congelamentos).
+  // Ofensiva de leitura (dias seguidos e congelamentos) e registro dos capítulos lidos.
+  ['/src/reading-log.mjs', ['./reading-log.mjs', 'text/javascript; charset=utf-8']],
   ['/src/streak.mjs', ['./streak.mjs', 'text/javascript; charset=utf-8']],
   // Curadoria do "Como você está hoje?" (emoções, referências e orações).
   ['/src/emotions.mjs', ['./emotions.mjs', 'text/javascript; charset=utf-8']],

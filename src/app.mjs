@@ -39,6 +39,13 @@ import {
   settleStreak,
   summarizeStreak,
 } from './streak.mjs';
+import {
+  describeReadDay,
+  findNextUnreadChapter,
+  getChapterRecord,
+  markChapterRead,
+  normalizeReadingLog,
+} from './reading-log.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -50,6 +57,8 @@ const MOOD_STORAGE_KEY = 'biblia-viva:mood-v1';
 const STREAK_STORAGE_KEY = 'biblia-viva:streak-v1';
 // Tempo mínimo com o capítulo aberto para o fim dele contar como leitura (evita contar quem só passa de capítulo).
 const MIN_CHAPTER_READ_MS = 15000;
+// Capítulos já terminados no leitor (primeiro e último dia), para avisar e não contar releitura na ofensiva.
+const READING_LOG_STORAGE_KEY = 'biblia-viva:reading-log-v1';
 const STORAGE_KEYS = {
   favorites: 'biblia-viva:favorites',
   notes: 'biblia-viva:notes',
@@ -187,6 +196,10 @@ const elements = {
   streakBest: document.querySelector('#streak-best'),
   streakToast: document.querySelector('#streak-toast'),
   readerBottomNav: document.querySelector('.reader-bottom-nav'),
+  readNotice: document.querySelector('#read-notice'),
+  readNoticeTitle: document.querySelector('#read-notice-title'),
+  readNoticeText: document.querySelector('#read-notice-text'),
+  readNoticeNext: document.querySelector('#read-notice-next'),
 };
 
 const state = {
@@ -241,6 +254,13 @@ const state = {
   chapterReading: null,
   readerEndVisible: false,
   chapterReadTimer: 0,
+  // Capítulos lidos (lido do navegador na primeira consulta) e o registro do capítulo aberto,
+  // capturado ao abrir (o aviso não muda se a pessoa terminar o capítulo agora).
+  readingLog: null,
+  chapterReadBefore: null,
+  // Sugestão de próximo capítulo não lido e versão que descarta sugestões atrasadas.
+  readNoticeTarget: null,
+  readNoticeVersion: 0,
 };
 
 /**
@@ -735,6 +755,8 @@ async function loadChapter(bookId, chapter, options = {}) {
       book: data.verses[0]?.book || getBookName(bookId),
     }));
     state.focusedVerse = options.focusVerse || null;
+    // Se este capítulo já foi lido, o aviso aparece ao desenhar.
+    state.chapterReadBefore = getChapterRecord(getReadingLog(), bookId, state.currentChapter);
     state.position = { bookId, chapter: state.currentChapter };
     elements.bookSelect.value = bookId;
     populateChapterSelect(chapters);
@@ -757,6 +779,8 @@ async function loadChapter(bookId, chapter, options = {}) {
     showStatus(error.message || 'Não foi possível carregar este capítulo.', true);
     elements.bookSelect.value = state.currentBookId;
     elements.chapterTitle.textContent = 'Leitura indisponível';
+    state.chapterReadBefore = null;
+    renderReadNotice();
     renderEmptyVerses('Tente novamente ou escolha outro capítulo.');
     return false;
   } finally {
@@ -773,10 +797,12 @@ async function loadChapter(bookId, chapter, options = {}) {
  */
 function populateChapterSelect(chapters) {
   elements.chapterSelect.replaceChildren();
+  const bookId = state.currentBookId;
   for (const chapter of chapters) {
     const option = document.createElement('option');
     option.value = String(chapter.chapter);
-    option.textContent = String(chapter.chapter);
+    // ✓ ao lado dos capítulos que a pessoa já terminou.
+    option.textContent = isChapterRead(bookId, chapter.chapter) ? `${chapter.chapter} ✓` : String(chapter.chapter);
     elements.chapterSelect.append(option);
   }
   elements.chapterSelect.value = String(state.currentChapter);
@@ -794,6 +820,7 @@ function populateChapterSelect(chapters) {
  * @returns {void}
  */
 function renderChapter() {
+  renderReadNotice();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   if (state.globalSearch) {
     renderGlobalSearchResults();
@@ -2413,7 +2440,143 @@ function maybeCountChapterReading() {
     return;
   }
   state.chapterReading = null;
+  // Registra o capítulo terminado (também quando é releitura).
+  const [bookId, chapter] = reading.key.split('.');
+  const marked = markChapterRead(getReadingLog(), bookId, Number(chapter), dateKey(new Date()));
+  state.readingLog = marked.log;
+  saveReadingLog();
+  markChapterOption(bookId, Number(chapter));
+  // Capítulo já lido em outro dia não conta de novo para a ofensiva.
+  if (!marked.countsForStreak) {
+    return;
+  }
   registerStreakReading();
+}
+
+/**
+ * Registro dos capítulos lidos, lido do navegador na primeira consulta.
+ * @returns {ReturnType<typeof normalizeReadingLog>} Registro.
+ */
+function getReadingLog() {
+  if (!state.readingLog) {
+    try {
+      state.readingLog = normalizeReadingLog(JSON.parse(localStorage.getItem(READING_LOG_STORAGE_KEY) || 'null'));
+    } catch (error) {
+      console.warn('[reading-log] Registro de capítulos ignorado.', error);
+      state.readingLog = normalizeReadingLog(null);
+    }
+  }
+  return state.readingLog;
+}
+
+/**
+ * Grava o registro de capítulos lidos. Se o navegador não deixar, vale só nesta visita.
+ * @returns {void}
+ */
+function saveReadingLog() {
+  try {
+    localStorage.setItem(READING_LOG_STORAGE_KEY, JSON.stringify(state.readingLog));
+  } catch (error) {
+    console.warn('[reading-log] Não foi possível salvar os capítulos lidos.', error);
+  }
+}
+
+/**
+ * Indica se o capítulo já foi terminado alguma vez.
+ * @param {string} bookId Livro.
+ * @param {number|string} chapter Capítulo.
+ * @returns {boolean} true se já foi lido.
+ */
+function isChapterRead(bookId, chapter) {
+  return Boolean(getChapterRecord(getReadingLog(), bookId, chapter));
+}
+
+/**
+ * Põe o ✓ no seletor assim que o capítulo aberto é terminado.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @returns {void}
+ */
+function markChapterOption(bookId, chapter) {
+  if (bookId !== state.currentBookId) {
+    return;
+  }
+  for (const option of elements.chapterSelect.options ?? []) {
+    if (Number(option.value) === chapter) {
+      option.textContent = `${chapter} ✓`;
+    }
+  }
+}
+
+/**
+ * Mostra ou esconde o aviso "você já leu este capítulo", com a situação da ofensiva de hoje.
+ * A animação de entrada só toca quando muda o capítulo, não a cada redesenho.
+ * @returns {void}
+ */
+function renderReadNotice() {
+  const record = state.chapterReadBefore;
+  const show = Boolean(record) && !state.globalSearch && !state.searchMatches && state.currentVerses.length > 0;
+  elements.readNotice.hidden = !show;
+  if (!show) {
+    elements.readNotice.dataset.key = '';
+    return;
+  }
+  const key = `${state.currentBookId}.${state.currentChapter}`;
+  const today = dateKey(new Date());
+  const when = describeReadDay(record.last, today);
+  elements.readNoticeTitle.textContent = record.days > 1
+    ? `Você já leu este capítulo ${record.days} vezes; a última foi ${when}.`
+    : `Você já leu este capítulo ${when}.`;
+  const readToday = state.streak?.history?.[today] === 'read';
+  elements.readNoticeText.textContent = record.first >= today
+    ? 'Ele já contou na sua ofensiva de hoje.'
+    : readToday
+      ? 'Sua ofensiva de hoje já está garantida. Releia à vontade.'
+      : 'Reler faz bem, mas para a ofensiva de hoje vale um capítulo que você ainda não leu.';
+  if (elements.readNotice.dataset.key !== key) {
+    elements.readNotice.dataset.key = key;
+    // Reinicia a animação de entrada para o novo capítulo.
+    elements.readNotice.classList.toggle('is-entering', false);
+    void elements.readNotice.offsetWidth;
+    elements.readNotice.classList.toggle('is-entering', true);
+    suggestNextUnreadChapter(key);
+  }
+}
+
+/**
+ * Procura o próximo capítulo ainda não lido e mostra o botão para ir até ele.
+ * Usa a lista de capítulos do corpus local (todos os livros); sem ele, procura só no livro atual.
+ * @param {string} key Capítulo do aviso ("LIVRO.capítulo"), para ignorar resposta atrasada.
+ * @returns {Promise<void>}
+ */
+async function suggestNextUnreadChapter(key) {
+  const version = ++state.readNoticeVersion;
+  state.readNoticeTarget = null;
+  elements.readNoticeNext.hidden = true;
+  let books;
+  try {
+    const corpus = await getLocalCorpus();
+    const chaptersById = new Map(corpus.map((book) => [book.id, book.chapters.map((item) => item.chapter)]));
+    // Mesma ordem e mesmos livros do leitor; sem a lista da API, usa a ordem do corpus.
+    const order = state.books.length > 0 ? state.books.map((book) => book.id) : [...chaptersById.keys()];
+    books = order.filter((id) => chaptersById.has(id)).map((id) => ({ id, chapters: chaptersById.get(id) }));
+  } catch {
+    const chapters = state.chaptersByBook.get(state.currentBookId) ?? [];
+    books = [{ id: state.currentBookId, chapters: chapters.map((item) => item.chapter) }];
+  }
+  // O aviso mudou (ou sumiu) enquanto procurava.
+  if (version !== state.readNoticeVersion || elements.readNotice.dataset.key !== key) {
+    return;
+  }
+  const target = findNextUnreadChapter(getReadingLog(), books, state.currentBookId, state.currentChapter);
+  if (!target) {
+    return;
+  }
+  const name = `${getBookName(target.bookId)} ${target.chapter}`;
+  state.readNoticeTarget = target;
+  elements.readNoticeNext.textContent = `Ler ${name} →`;
+  elements.readNoticeNext.setAttribute('aria-label', `Ir para ${name}, que você ainda não leu`);
+  elements.readNoticeNext.hidden = false;
 }
 
 /**
@@ -2513,6 +2676,14 @@ function bindEvents() {
     }
   });
   document.querySelector('#close-streak').addEventListener('click', () => elements.streakDialog.close());
+  elements.readNoticeNext.addEventListener('click', async () => {
+    const target = state.readNoticeTarget;
+    if (target && await loadChapter(target.bookId, target.chapter)) {
+      // O botão some junto com o aviso: o foco vai para o título do capítulo novo.
+      elements.chapterTitle.setAttribute('tabindex', '-1');
+      elements.chapterTitle.focus({ preventScroll: true });
+    }
+  });
   elements.streakDialog.addEventListener('click', (event) => {
     // Tocar fora da janela (no fundo escurecido) também fecha.
     if (event.target !== elements.streakDialog) {
