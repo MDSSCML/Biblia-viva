@@ -518,7 +518,8 @@ h1 {
 }
 
 .verse-number {
-  padding-top: 4px;
+  /* O número não cresce (coluna estreita); só acompanha a primeira linha do texto. */
+  padding-top: calc(var(--reading-scale) * 16.2px - 12.2px);
   color: #b28a58;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 14px;
@@ -529,7 +530,7 @@ h1 {
   margin: 0;
   color: #4a544c;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 18px;
+  font-size: calc(18px * var(--reading-scale));
   line-height: 1.8;
   white-space: pre-line;
 }
@@ -886,7 +887,7 @@ h1 {
   margin: 13px 0 0;
   color: #596159;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  font-size: calc(17px * var(--reading-scale));
   line-height: 1.7;
 }
 
@@ -1194,7 +1195,7 @@ h1 {
   border-radius: 0 9px 9px 0;
   background: #fffefa;
   color: #465348;
-  font-size: 15px;
+  font-size: calc(15px * var(--reading-scale));
   line-height: 1.75;
   white-space: pre-wrap;
 }
@@ -1321,7 +1322,7 @@ h1 {
 
 .study-section-copy {
   color: #515c53;
-  font-size: 15px;
+  font-size: calc(15px * var(--reading-scale));
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -1402,7 +1403,7 @@ h1 {
   margin: 0 0 15px;
   color: #777d73;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
+  font-size: calc(15px * var(--reading-scale));
   line-height: 1.65;
 }
 
@@ -1692,7 +1693,7 @@ h1 {
   }
 
   .verse-text {
-    font-size: 17px;
+    font-size: calc(17px * var(--reading-scale));
     line-height: 1.72;
   }
 
@@ -2136,7 +2137,7 @@ h1 {
   margin: 0;
   color: #2f3d34;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  font-size: calc(17px * var(--reading-scale));
   line-height: 1.65;
 }
 
@@ -2235,7 +2236,7 @@ h1 {
   margin: 0;
   color: #4d4a3f;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 16px;
+  font-size: calc(16px * var(--reading-scale));
   font-style: italic;
   line-height: 1.7;
   white-space: pre-line;
@@ -2797,6 +2798,147 @@ h1 {
 
   .read-notice-button {
     width: 100%;
+  }
+}
+
+/* ==========================================================================
+   Tamanho do texto de leitura (botão "Aa")
+   --reading-scale multiplica só os textos de leitura (versículos, favoritos, emoções,
+   oração, estudo e anotação). Menus, botões, títulos e o versículo do dia não mudam.
+   O valor vem de src/theme-boot.js (antes do CSS) e de src/app.mjs (ao trocar).
+   ========================================================================== */
+
+:root {
+  --reading-scale: 1;
+}
+
+/* "Aa" e setas de capítulo ficam sempre juntos, à direita da barra. */
+.reader-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.reader-tools .chapter-arrows {
+  margin-left: 0;
+}
+
+/* "Aa" com um A pequeno e um grande, na fonte do texto bíblico. */
+.text-size-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.text-size-glyph-small {
+  font-size: 13px;
+}
+
+.text-size-glyph-large {
+  font-size: 19px;
+}
+
+.text-size-toggle[aria-expanded="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+/* Painel: abre logo abaixo das ferramentas, alinhado à direita (não vaza em telas estreitas). */
+.text-size-panel {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 252px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 18px 44px rgba(36, 45, 38, 0.16);
+}
+
+.text-size-panel[hidden],
+.text-size-reset[hidden] {
+  display: none;
+}
+
+.text-size-title {
+  margin: 0 0 10px;
+  color: #6f6754;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.text-size-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.text-size-step {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* No limite o botão apaga, mas continua focável (aria-disabled, não disabled). */
+.text-size-step[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.text-size-status {
+  display: grid;
+  flex: 1 1 auto;
+  justify-items: center;
+  gap: 6px;
+}
+
+.text-size-label {
+  color: #2f4538;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.text-size-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.text-size-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dcd8cc;
+}
+
+.text-size-dot.is-on {
+  background: var(--green);
+}
+
+.text-size-reset {
+  display: block;
+  margin: 10px auto 0;
+  /* Verde do app: o cinza padrão dos botões de texto fica abaixo do contraste mínimo aqui. */
+  color: var(--green);
+  font-size: 13px;
+}
+
+@media (max-width: 420px) {
+  /* Grade de duas colunas: "Aa" e setas ocupam juntos a linha de baixo, à direita. */
+  .reader-tools {
+    grid-column: 1 / -1;
+    justify-self: end;
   }
 }
 
@@ -3535,4 +3677,37 @@ h1 {
 :root[data-theme="dark"] .read-notice-button:hover {
   background: var(--night-fill);
   color: var(--night-on-fill);
+}
+
+/* ---------- Tamanho do texto ("Aa") ---------- */
+
+:root[data-theme="dark"] .text-size-toggle[aria-expanded="true"] {
+  border-color: var(--night-fill);
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .text-size-panel {
+  border-color: var(--night-border);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .text-size-title {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .text-size-label {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .text-size-dot {
+  background: #3a413c;
+}
+
+:root[data-theme="dark"] .text-size-dot.is-on {
+  background: var(--green);
+}
+
+:root[data-theme="dark"] .text-size-reset {
+  color: var(--green);
 }

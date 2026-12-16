@@ -46,6 +46,14 @@ import {
   markChapterRead,
   normalizeReadingLog,
 } from './reading-log.mjs';
+import {
+  DEFAULT_TEXT_SIZE,
+  TEXT_SIZES,
+  TEXT_SIZE_STORAGE_KEY,
+  describeTextSize,
+  resolveTextSize,
+  stepTextSize,
+} from './text-size.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
@@ -200,6 +208,14 @@ const elements = {
   readNoticeTitle: document.querySelector('#read-notice-title'),
   readNoticeText: document.querySelector('#read-notice-text'),
   readNoticeNext: document.querySelector('#read-notice-next'),
+  textSizeControl: document.querySelector('.text-size-control'),
+  textSizeToggle: document.querySelector('#text-size-toggle'),
+  textSizePanel: document.querySelector('#text-size-panel'),
+  textSizeDecrease: document.querySelector('#text-size-decrease'),
+  textSizeIncrease: document.querySelector('#text-size-increase'),
+  textSizeLabel: document.querySelector('#text-size-label'),
+  textSizeDots: document.querySelector('#text-size-dots'),
+  textSizeReset: document.querySelector('#text-size-reset'),
 };
 
 const state = {
@@ -261,6 +277,8 @@ const state = {
   // Sugestão de próximo capítulo não lido e versão que descarta sugestões atrasadas.
   readNoticeTarget: null,
   readNoticeVersion: 0,
+  // Tamanho do texto de leitura, em porcentagem (100 = normal).
+  textSize: DEFAULT_TEXT_SIZE,
 };
 
 /**
@@ -2596,6 +2614,126 @@ function initializeStreak() {
 }
 
 /**
+ * Aplica o tamanho do texto de leitura (variável --reading-scale do CSS) e atualiza o painel "Aa".
+ * Botões no limite ficam com aria-disabled (e não disabled) para o foco do teclado não se perder.
+ * @param {number} value Tamanho em porcentagem.
+ * @param {{save?: boolean}} [options] save: guarda a escolha neste navegador.
+ * @returns {void}
+ */
+function applyTextSize(value, { save = false } = {}) {
+  const size = describeTextSize(value);
+  state.textSize = size.value;
+  document.documentElement.style.setProperty('--reading-scale', size.scale);
+  elements.textSizeLabel.textContent = size.label;
+  elements.textSizeDecrease.setAttribute('aria-disabled', String(size.isSmallest));
+  elements.textSizeIncrease.setAttribute('aria-disabled', String(size.isLargest));
+  elements.textSizeReset.hidden = size.isDefault;
+  // Um ponto por nível; acesos até o nível atual.
+  elements.textSizeDots.replaceChildren(...TEXT_SIZES.map((_, index) => {
+    const dot = document.createElement('span');
+    dot.className = `text-size-dot${index <= size.index ? ' is-on' : ''}`;
+    return dot;
+  }));
+  if (save) {
+    try {
+      localStorage.setItem(TEXT_SIZE_STORAGE_KEY, String(size.value));
+    } catch (error) {
+      // Sem armazenamento, o tamanho vale só nesta visita.
+      console.warn('[text-size] Não foi possível salvar o tamanho do texto.', error);
+    }
+  }
+}
+
+/**
+ * Muda o tamanho sem a pessoa perder o lugar: o versículo que está na altura de leitura
+ * (30% da tela) continua no mesmo ponto depois que o texto cresce ou diminui.
+ * @param {() => void} change Mudança de tamanho a aplicar.
+ * @returns {void}
+ */
+function keepReadingPosition(change) {
+  const readingLine = window.innerHeight * 0.3;
+  let anchor = null;
+  for (const row of document.querySelectorAll('.verse-row')) {
+    // Linhas de telas escondidas têm tamanho zero e são ignoradas.
+    if (row.getBoundingClientRect().bottom > readingLine) {
+      anchor = row;
+      break;
+    }
+  }
+  const before = anchor?.getBoundingClientRect().top;
+  change();
+  if (anchor) {
+    // "instant": a rolagem suave do app (scroll-behavior) atrasaria o ajuste e o versículo escorregaria.
+    window.scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: 'instant' });
+  }
+}
+
+/**
+ * Sobe ou desce um nível do tamanho do texto (nada acontece no limite).
+ * @param {1|-1} direction Direção.
+ * @returns {void}
+ */
+function changeTextSize(direction) {
+  const next = stepTextSize(state.textSize, direction);
+  if (next !== state.textSize) {
+    keepReadingPosition(() => applyTextSize(next, { save: true }));
+  }
+}
+
+/**
+ * Abre ou fecha o painel do tamanho do texto.
+ * @param {boolean} open true para abrir.
+ * @returns {void}
+ */
+function setTextSizePanel(open) {
+  elements.textSizePanel.hidden = !open;
+  elements.textSizeToggle.setAttribute('aria-expanded', String(open));
+}
+
+/**
+ * Liga o botão "Aa": aplica o tamanho salvo (o primeiro já veio do src/theme-boot.js)
+ * e registra os eventos do painel.
+ * @returns {void}
+ */
+function initializeTextSize() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(TEXT_SIZE_STORAGE_KEY);
+  } catch {
+    saved = null;
+  }
+  applyTextSize(resolveTextSize(saved));
+
+  elements.textSizeToggle.addEventListener('click', () => setTextSizePanel(elements.textSizePanel.hidden));
+  elements.textSizeDecrease.addEventListener('click', () => changeTextSize(-1));
+  elements.textSizeIncrease.addEventListener('click', () => changeTextSize(1));
+  elements.textSizeReset.addEventListener('click', () => {
+    keepReadingPosition(() => applyTextSize(DEFAULT_TEXT_SIZE, { save: true }));
+    // O botão some ao voltar ao normal: o foco vai para "A+".
+    elements.textSizeIncrease.focus();
+  });
+  // Tocar fora do painel fecha.
+  document.addEventListener('click', (event) => {
+    if (!elements.textSizePanel.hidden && !elements.textSizeControl.contains(event.target)) {
+      setTextSizePanel(false);
+    }
+  });
+  // Esc fecha e devolve o foco ao botão "Aa".
+  elements.textSizeControl.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !elements.textSizePanel.hidden) {
+      setTextSizePanel(false);
+      elements.textSizeToggle.focus();
+    }
+  });
+  // Mantém abas abertas ao mesmo tempo com o mesmo tamanho.
+  window.addEventListener('storage', (event) => {
+    if (event.key === TEXT_SIZE_STORAGE_KEY || event.key === null) {
+      applyTextSize(resolveTextSize(event.newValue));
+    }
+  });
+}
+
+/**
  * Lê a escolha de tema salva neste navegador ("light", "dark" ou nada).
  * @returns {string|null} Valor salvo, ou null se não houver ou o armazenamento estiver bloqueado.
  */
@@ -2943,6 +3081,7 @@ async function moveChapter(direction) {
 
 initializeStickyReader();
 initializeTheme();
+initializeTextSize();
 initializeStreak();
 bindEvents();
 initializeDailyVerse();

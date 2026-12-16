@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Tamanho do texto: botão "Aa" no leitor com cinco níveis (90% a 150%), aplicado só aos textos de leitura, salvo no navegador, aplicado antes do CSS e sem perder o lugar da leitura ao trocar. As setas de capítulo e o "Aa" ficam juntos num grupo (`.reader-tools`).
 - Capítulos lidos na ofensiva: registro dos capítulos terminados, aviso discreto e animado ao abrir um capítulo já lido (com a data e se conta hoje), botão para o próximo capítulo não lido, ✓ no seletor de capítulos. Reler um capítulo de outro dia não conta de novo para a ofensiva.
 - Ofensiva sem culpa: contador de dias seguidos de leitura (fim de capítulo com 15 s de leitura ou dia do plano concluído), congelamentos automáticos (começa com 1, +1 a cada 7 dias, máximo 2), melhor marca, janela com a última semana e aviso curto ao registrar o dia. Substitui o ✦ decorativo da tela inicial.
 - Modo noturno: botão de lua/sol ao lado do logo; segue o modo escuro do sistema até a pessoa escolher, guarda a escolha no navegador, sincroniza abas e aplica o tema antes do CSS para não piscar. Paleta escura quente com contraste conferido em todas as telas (leitor, busca, temas, favoritos, plano, estudo, anotação, compartilhar e emoções).

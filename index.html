@@ -136,9 +136,30 @@
                 <label for="chapter-select">CAPÍTULO</label>
                 <select id="chapter-select" disabled aria-label="Selecionar capítulo"></select>
               </div>
-              <div class="chapter-arrows" aria-label="Navegar capítulos">
-                <button id="previous-chapter" class="icon-button" type="button" aria-label="Capítulo anterior" disabled>←</button>
-                <button id="next-chapter" class="icon-button" type="button" aria-label="Próximo capítulo" disabled>→</button>
+              <!-- Ferramentas do leitor: tamanho do texto ("Aa") e setas de capítulo, sempre juntos. -->
+              <div class="reader-tools">
+                <div class="text-size-control">
+                  <button id="text-size-toggle" class="icon-button text-size-toggle" type="button" aria-expanded="false" aria-controls="text-size-panel" aria-label="Tamanho do texto" title="Tamanho do texto">
+                    <span class="text-size-glyph-small" aria-hidden="true">A</span><span class="text-size-glyph-large" aria-hidden="true">A</span>
+                  </button>
+                  <!-- Painel do tamanho do texto: muda só o texto de leitura; textos preenchidos por app.mjs. -->
+                  <div id="text-size-panel" class="text-size-panel" role="group" aria-labelledby="text-size-title" hidden>
+                    <p id="text-size-title" class="text-size-title">Tamanho do texto</p>
+                    <div class="text-size-row">
+                      <button id="text-size-decrease" class="icon-button text-size-step" type="button" aria-label="Diminuir o texto">A−</button>
+                      <div class="text-size-status">
+                        <span id="text-size-label" class="text-size-label" aria-live="polite">Normal</span>
+                        <span id="text-size-dots" class="text-size-dots" aria-hidden="true"></span>
+                      </div>
+                      <button id="text-size-increase" class="icon-button text-size-step" type="button" aria-label="Aumentar o texto">A+</button>
+                    </div>
+                    <button id="text-size-reset" class="text-button text-size-reset" type="button" hidden>Voltar ao tamanho normal</button>
+                  </div>
+                </div>
+                <div class="chapter-arrows" aria-label="Navegar capítulos">
+                  <button id="previous-chapter" class="icon-button" type="button" aria-label="Capítulo anterior" disabled>←</button>
+                  <button id="next-chapter" class="icon-button" type="button" aria-label="Próximo capítulo" disabled>→</button>
+                </div>
               </div>
             </div>
 
