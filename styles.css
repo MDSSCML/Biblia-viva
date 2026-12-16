@@ -3136,6 +3136,42 @@ h1 {
   text-align: right;
 }
 
+/* Frase longa que apresenta a fala: letra normal e alinhada à esquerda, para ler como texto. */
+.chat-label-long {
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.chat-turn-other .chat-label-long {
+  text-align: left;
+}
+
+/* Nome de quem fala (só "Jesus", quando a frase da Bíblia não diz o nome). */
+.chat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 6px 0;
+  color: #8f3a2e;
+  font-size: calc(12.5px * var(--reading-scale));
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.3;
+}
+
+.chat-name::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+/* Com o nome em cima, o rótulo fica logo abaixo. */
+.chat-name + .chat-label {
+  margin-top: 0;
+}
+
 .chat-bubble {
   margin: 0;
   padding: 10px 14px;
@@ -4033,7 +4069,8 @@ h1 {
   background: #1f2522;
 }
 
-:root[data-theme="dark"] .chat-turn-jesus .chat-label {
+:root[data-theme="dark"] .chat-turn-jesus .chat-label,
+:root[data-theme="dark"] .chat-name {
   color: #f0a89c;
 }
 

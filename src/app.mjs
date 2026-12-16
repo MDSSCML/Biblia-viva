@@ -1075,10 +1075,19 @@ function renderConversation(conversation, bookName, chatFocus = -1) {
     }
     const turn = document.createElement('div');
     turn.className = `chat-turn chat-turn-${block.speaker}${block.continued ? ' is-continued' : ''}`;
+    if (block.speakerName) {
+      // Nome de quem fala, quando a frase da Bíblia não diz (ex.: "Ele lhes disse:"). Só para Jesus,
+      // que o arquivo BPM marca com certeza.
+      const name = document.createElement('p');
+      name.className = 'chat-name';
+      name.textContent = block.speakerName;
+      turn.append(name);
+    }
     if (block.label) {
       // Rótulo: a própria frase da Bíblia que apresenta a fala ("Disse-lhe Jesus:").
+      // Frase longa aparece em letra normal (chat-label-long).
       const label = document.createElement('p');
-      label.className = 'chat-label';
+      label.className = `chat-label${block.labelSize === 'long' ? ' chat-label-long' : ''}`;
       appendChatPieces(label, block.label);
       turn.append(label);
     }

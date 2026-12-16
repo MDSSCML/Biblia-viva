@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   CONVERSATION_BOOKS,
   DEFAULT_READING_MODE,
+  JESUS_NAME,
   MAX_BUBBLE_WORDS,
   MAX_LABEL_WORDS,
   READING_MODE_STORAGE_KEY,
@@ -90,6 +91,7 @@ test('João 4:7–15 vira a conversa aprovada no protótipo', () => {
 });
 
 test('nenhuma palavra some: só saem as aspas que abrem e fecham as falas', () => {
+  // Também garante que nenhum bloco do corpus começa com vírgula ou ponto e vírgula.
   // Compara tudo menos espaços e aspas duplas, em todos os capítulos que viram conversa.
   const strip = (text) => text.replace(/[“”\s]/g, '');
   let checked = 0;
@@ -100,6 +102,7 @@ test('nenhuma palavra some: só saem as aspas que abrem e fecham as falas', () =
       checked += 1;
       const shown = result.blocks.map(blockText).join(' ');
       assert.equal(strip(shown), strip(verses.map((verse) => verse.text).join(' ')), `${bookId} ${number}`);
+      assert.ok(result.blocks.every((block) => !/^[,;]/.test(blockText(block))), `${bookId} ${number}: bloco começando com pontuação`);
     }
   }
   assert.ok(checked > 250, `capítulos conferidos: ${checked}`);
@@ -119,16 +122,22 @@ test('falas de Jesus vêm da marcação da BPM, inclusive quando ele fala do cé
   }
 });
 
-test('citações curtas e frases que seguem depois da fala continuam na narração', () => {
+test('Gênesis 1: Deus fala desde "Haja luz"; citações curtas continuam na narração', () => {
   const genesis = buildConversation(chapter('GEN', 1)).blocks;
-  const day = genesis.find((block) => block.pieces.some((piece) => piece.verse === 5));
-  assert.equal(day.kind, 'narration');
+  // Primeira fala do capítulo (1:3): balão com rótulo; a vírgula fica no fim do balão e a frase segue.
+  const firstSpeech = genesis.findIndex((block) => block.kind === 'speech');
+  const light = genesis[firstSpeech];
+  assert.deepEqual(light.label.map((piece) => [piece.verse, piece.text]), [[3, 'Disse Deus:']]);
+  assert.deepEqual(light.pieces.map((piece) => piece.text), ['Haja luz,']);
+  assert.match(blockText(genesis[firstSpeech + 1]), /^e houve luz\. Deus viu a luz/);
+  // Todas as falas de Deus com "Disse Deus:" viram balão (versículos 3, 6, 9, 11, 14, 20, 24, 26 e 29).
+  const saidGod = genesis.filter((block) => block.label?.some((piece) => piece.text === 'Disse Deus:'));
+  assert.deepEqual(saidGod.map((block) => block.label[0].verse), [3, 6, 9, 11, 14, 20, 24, 26, 29]);
+  // Palavras soltas entre aspas (“dia”, “noite”) continuam na narração, com as aspas.
+  const day = genesis.find((block) => block.kind === 'narration' && block.pieces.some((piece) => piece.verse === 5));
   assert.match(blockText(day), /Deus chamou à luz “dia”, e às trevas ele chamou “noite”\./);
-  // "Disse Deus: “Haja luz”, e houve luz." não é partido numa etiqueta começando com vírgula.
-  const light = genesis.find((block) => block.pieces.some((piece) => piece.verse === 3));
-  assert.equal(light.kind, 'narration');
-  assert.match(blockText(light), /Disse Deus: “Haja luz”, e houve luz\./);
-  assert.ok(genesis.every((block) => !/^[,;]/.test(blockText(block))), 'nenhum bloco começa com vírgula');
+  // Nenhum bloco começa com vírgula ou ponto e vírgula.
+  assert.ok(genesis.every((block) => !/^[,;]/.test(blockText(block))), 'nenhum bloco começa com pontuação');
 });
 
 test('citações dentro de citações (três níveis) ficam inteiras no balão', () => {
@@ -158,17 +167,59 @@ test('discurso com vários parágrafos continua em balões seguidos da mesma pes
   }
 });
 
-test('rótulo do balão é a frase curta que apresenta a fala; frase longa fica na narração', () => {
+test('todo balão novo diz quem fala: a frase da Bíblia vira o rótulo, mesmo quando é longa', () => {
+  for (const bookId of CONVERSATION_BOOKS) {
+    for (const [number, verses] of books.get(bookId)) {
+      const { blocks } = analyzeChapter(bookId, verses);
+      blocks.forEach((block, index) => {
+        if (block.kind !== 'speech') return;
+        // Nenhuma narração termina em ":" com o balão logo abaixo sem rótulo.
+        const previous = blocks[index - 1];
+        if (previous?.kind === 'narration') {
+          assert.ok(!blockText(previous).endsWith(':'), `${bookId} ${number}:${block.pieces[0].verse} sem rótulo`);
+        }
+        if (!block.label) {
+          assert.equal(block.labelSize, null);
+          return;
+        }
+        const label = block.label.map((piece) => piece.text).join(' ');
+        assert.ok(label.endsWith(':'), `${bookId} ${number}: ${label}`);
+        assert.equal(block.labelSize, countWords(label) > MAX_LABEL_WORDS ? 'long' : 'short', `${bookId} ${number}: ${label}`);
+      });
+    }
+  }
+  // Exemplo: Gênesis 17:1 tem uma apresentação longa, que agora fica em cima do balão.
+  const abram = buildConversation(chapter('GEN', 17)).blocks.find((block) => block.kind === 'speech');
+  assert.match(abram.label.map((piece) => piece.text).join(' '), /o SENHOR apareceu a Abrão e lhe disse:$/);
+  assert.equal(abram.labelSize, 'long');
+  assert.match(abram.pieces[0].text, /^Eu sou o Deus Todo-Poderoso\./);
+});
+
+test('balões de Jesus mostram o nome "Jesus" quando a frase da Bíblia não diz o nome', () => {
+  assert.equal(JESUS_NAME, 'Jesus');
+  let checked = 0;
   for (const bookId of CONVERSATION_BOOKS) {
     for (const [number, verses] of books.get(bookId)) {
       for (const block of analyzeChapter(bookId, verses).blocks) {
-        if (!block.label) continue;
-        const label = block.label.map((piece) => piece.text).join(' ');
-        assert.ok(label.endsWith(':'), `${bookId} ${number}: ${label}`);
-        assert.ok(countWords(label) <= MAX_LABEL_WORDS, `${bookId} ${number}: ${label}`);
+        if (block.kind !== 'speech') continue;
+        const label = (block.label ?? []).map((piece) => piece.text).join(' ');
+        const expected = block.speaker === 'jesus' && !block.continued && !/\bJesus\b/.test(label) ? 'Jesus' : null;
+        assert.equal(block.speakerName, expected, `${bookId} ${number}:${block.pieces[0].verse}`);
+        checked += expected ? 1 : 0;
       }
     }
   }
+  assert.ok(checked > 250, `balões com o nome: ${checked}`);
+  // João 4: "Disse-lhe Jesus:" já diz o nome, então não repete.
+  const john4 = buildConversation(chapter('JHN', 4)).blocks.filter((block) => block.speaker === 'jesus' && !block.continued);
+  assert.equal(john4.find((block) => block.label?.[0].text === 'Disse-lhe Jesus:').speakerName, null);
+  // João 10 começa com Jesus falando, sem frase de apresentação: o nome aparece.
+  const [john10] = buildConversation(chapter('JHN', 10)).blocks;
+  assert.equal(john10.label, null);
+  assert.equal(john10.speakerName, 'Jesus');
+  // Mateus 4:4: "Mas ele respondeu:" não diz o nome.
+  const matthew4 = buildConversation(chapter('MAT', 4)).blocks.find((block) => block.label?.some((piece) => piece.text === 'Mas ele respondeu:'));
+  assert.equal(matthew4.speakerName, 'Jesus');
 });
 
 test('quais capítulos ganham o botão "Conversa"', () => {
@@ -196,7 +247,7 @@ test('quais capítulos ganham o botão "Conversa"', () => {
   for (const [bookId, chapters] of books) {
     for (const verses of chapters.values()) total += analyzeChapter(bookId, verses).eligible ? 1 : 0;
   }
-  assert.equal(total, 301);
+  assert.equal(total, 304);
 });
 
 test('fala aberta no fim do capítulo sempre continua no capítulo seguinte', () => {
@@ -244,6 +295,9 @@ test('tela: seletor Texto/Conversa, estilos claro e escuro e arquivo liberado no
   assert.match(styles, /:root\[data-theme="dark"\] \.chat-bubble/);
   assert.match(styles, /:root\[data-theme="dark"\] \.chat-bubble-jesus/);
   assert.match(styles, /:root\[data-theme="dark"\] \.reading-mode/);
+  assert.match(styles, /:root\[data-theme="dark"\] \.chat-name/);
+  assert.match(styles, /\.chat-label-long \{/);
+  assert.match(app, /block\.speakerName/);
   // Servidor local entrega o módulo novo.
   assert.match(server, /\['\/src\/conversation\.mjs', \['\.\/conversation\.mjs'/);
 });

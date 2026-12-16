@@ -35,8 +35,14 @@ export const MIN_SPEECHES = 4;
 /** Metade das falas precisa ter até este número de palavras (descarta discursos longos). */
 export const MAX_MEDIAN_SPEECH_WORDS = 60;
 
-/** Frase que apresenta a fala vira rótulo só se for curta; se for longa, fica na narração. */
+/**
+ * A frase que apresenta a fala sempre vira o rótulo do balão (é ela que diz quem fala).
+ * Até este tamanho aparece em negrito; maior, em letra normal, para não pesar na tela.
+ */
 export const MAX_LABEL_WORDS = 14;
+
+/** Nome mostrado nos balões de Jesus quando a frase da Bíblia não diz o nome (ex.: "Ele lhes disse:"). */
+export const JESUS_NAME = 'Jesus';
 
 /** Balão maior que isso é dividido em balões seguidos (sempre entre versículos). */
 export const MAX_BUBBLE_WORDS = 70;
@@ -374,7 +380,8 @@ function chunkPieces(pieces, maxWords) {
  * Monta a conversa do capítulo: falas em balão, rótulos e narração.
  * Uma fala vira balão quando vem depois de dois-pontos (Disse-lhe Jesus: “...”) ou logo depois de
  * outra fala. Palavras soltas entre aspas no meio da narração (Deus chamou à luz “dia”)
- * continuam na narração, com as aspas.
+ * continuam na narração, com as aspas. Quando a frase segue depois da fala
+ * (Disse Deus: “Haja luz”, e houve luz.), a vírgula fica no fim do balão e a narração continua.
  * @param {Array<{number: number, text: string, parts?: Array<{text: string, jesus: boolean}>}>} verses Versículos do capítulo.
  * @returns {{balanced: boolean, openAtEnd: boolean, speeches: Array<{words: number, jesus: boolean}>, blocks: Array<object>}} Conversa montada
  *   (openAtEnd: a última fala continua no próximo capítulo).
@@ -387,24 +394,32 @@ export function buildConversation(verses) {
 
   // 1) Decide o que é balão e o que volta para a narração.
   const turns = [];
-  segments.forEach((segment, segmentIndex) => {
+  for (const segment of segments) {
     const previous = turns.at(-1);
     if (segment.kind === 'narration') {
-      if (previous?.kind === 'narration') {
-        previous.fragments.push(...segment.fragments);
-      } else {
-        turns.push({ kind: 'narration', fragments: [...segment.fragments] });
+      let fragments = segment.fragments.map((fragment) => ({ ...fragment }));
+      // Frase que continua depois da fala (Disse Deus: “Haja luz”, e houve luz.): a vírgula ou o
+      // ponto e vírgula vai para o fim do balão ("Haja luz,") e a narração segue com "e houve luz.".
+      // A ordem do texto não muda, e nenhuma etiqueta começa com pontuação.
+      const punctuation = joinFragments(fragments).text.match(/^\s*([,;])\s*/);
+      if (previous?.kind === 'speech' && punctuation) {
+        previous.fragments.at(-1).text += punctuation[1];
+        fragments = splitFragmentsAt(fragments, punctuation[0].length)[1];
       }
-      return;
+      if (!fragments.some((fragment) => fragment.text.trim())) {
+        continue;
+      }
+      if (previous?.kind === 'narration') {
+        previous.fragments.push(...fragments);
+      } else {
+        turns.push({ kind: 'narration', fragments });
+      }
+      continue;
     }
-    // Fala no meio de uma frase que continua depois dela (Disse Deus: “Haja luz”, e houve luz.)
-    // fica na narração, para a frase não ser partida em uma etiqueta começando com vírgula.
-    const next = segments[segmentIndex + 1];
-    const sentenceGoesOn = next?.kind === 'narration' && /^\s*[,;]/.test(joinFragments(next.fragments).text);
     // A continuação de uma fala (novo parágrafo) segue o que a fala anterior virou.
     const isBubble = segment.continuation
       ? previous?.kind === 'speech'
-      : !sentenceGoesOn && (!previous || previous.kind === 'speech' || fragmentsText(previous.fragments).endsWith(':'));
+      : !previous || previous.kind === 'speech' || fragmentsText(previous.fragments).endsWith(':');
     if (isBubble) {
       // Quem fala: Jesus quando a maior parte da fala está marcada com <wj>.
       const letters = (text) => text.replace(/\s+/g, '').length;
@@ -412,11 +427,11 @@ export function buildConversation(verses) {
       const jesus = segment.fragments.reduce((sum, fragment) => sum + (fragment.jesus ? letters(fragment.text) : 0), 0);
       turns.push({
         kind: 'speech',
-        fragments: segment.fragments,
+        fragments: segment.fragments.map((fragment) => ({ ...fragment })),
         jesus: total > 0 && jesus / total > 0.5,
         continuation: segment.continuation,
       });
-      return;
+      continue;
     }
     // Citação curta no meio da frase: devolve as aspas exatamente como estavam e mantém na narração.
     const quoted = segment.fragments.map((fragment) => ({ ...fragment }));
@@ -429,9 +444,10 @@ export function buildConversation(verses) {
     } else {
       turns.push({ kind: 'narration', fragments: quoted });
     }
-  });
+  }
 
-  // 2) A frase curta que apresenta a fala ("A mulher lhe disse:") sai da narração e vira rótulo.
+  // 2) A frase que apresenta a fala ("A mulher lhe disse:") sai da narração e vira o rótulo do balão,
+  //    para todo balão novo dizer quem fala, mesmo quando a frase é longa.
   for (let index = 0; index < turns.length; index += 1) {
     const turn = turns[index];
     const previous = turns[index - 1];
@@ -447,9 +463,6 @@ export function buildConversation(verses) {
       start = match.index + match[0].length;
     }
     const [rest, label] = splitFragmentsAt(previous.fragments, start);
-    if (countWords(fragmentsText(label)) > MAX_LABEL_WORDS) {
-      continue; // apresentação longa: fica inteira na narração
-    }
     turn.label = label;
     previous.fragments = rest;
   }
@@ -476,12 +489,19 @@ export function buildConversation(verses) {
     } else {
       speeches.push({ words, jesus: turn.jesus });
     }
+    const label = turn.label ? piecesByVerse(turn.label) : null;
+    const labelText = label ? label.map((piece) => piece.text).join(' ') : '';
+    const startsTurn = !turn.continuation;
     chunkPieces(pieces, MAX_BUBBLE_WORDS).forEach((chunk, chunkIndex) => {
+      const first = chunkIndex === 0;
       blocks.push({
         kind: 'speech',
         speaker: turn.jesus ? 'jesus' : 'other',
         // Só o primeiro balão de uma fala leva o rótulo; os seguintes ficam colados nele.
-        label: chunkIndex === 0 && turn.label ? piecesByVerse(turn.label) : null,
+        label: first && label ? label : null,
+        labelSize: first && label ? (countWords(labelText) > MAX_LABEL_WORDS ? 'long' : 'short') : null,
+        // Falas de Jesus são certas (marcação <wj>): se a frase não diz o nome dele, o balão mostra "Jesus".
+        speakerName: first && startsTurn && turn.jesus && !/\bJesus\b/u.test(labelText) ? JESUS_NAME : null,
         pieces: chunk,
         continued: chunkIndex > 0 || Boolean(turn.continuation),
       });
