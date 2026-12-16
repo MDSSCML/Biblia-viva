@@ -362,21 +362,36 @@ export function formatDailyShareTime(date) {
 }
 
 /**
- * Formata um versículo completo para compartilhar fora do aplicativo.
- * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados do versículo.
+ * Devolve a parte dos versículos da referência: "16" para um versículo ou "6-7" para um trecho.
+ * O trecho só é usado quando `endNumber` é um inteiro maior que `number`.
+ * @param {{number: number, endNumber?: number}} verse Versículo ou trecho.
+ * @returns {string} Número(s) do versículo.
+ */
+export function formatVerseNumbers(verse) {
+  return Number.isInteger(verse.endNumber) && verse.endNumber > verse.number
+    ? `${verse.number}-${verse.endNumber}`
+    : String(verse.number);
+}
+
+/**
+ * Formata um versículo completo (ou um trecho curto, com `endNumber`) para compartilhar fora do aplicativo.
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date}} verse Dados do versículo.
  * @returns {string} Referência, texto e nome da tradução.
  */
 export function formatVerseForSharing(verse) {
   if (!verse || typeof verse.bookName !== 'string' || !verse.bookName.trim()
       || !Number.isInteger(verse.chapter) || verse.chapter < 1
       || !Number.isInteger(verse.number) || verse.number < 1
+      // endNumber é opcional, mas quando vier precisa fechar um trecho válido (ex.: 6-7).
+      || (verse.endNumber !== undefined
+        && (!Number.isInteger(verse.endNumber) || verse.endNumber <= verse.number))
       || typeof verse.text !== 'string' || !verse.text.trim()) {
     throw new TypeError('Os dados do versículo não são válidos para compartilhamento.');
   }
 
   const dailyTime = formatDailyShareTime(verse.dailySharedAt);
   const heading = dailyTime ? `Versículo do dia\n${dailyTime}\n\n` : '';
-  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${verse.number}\n${verse.text.trim()}\n\nBíblia Portuguesa Mundial (BPM)`;
+  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}\n${verse.text.trim()}\n\nBíblia Portuguesa Mundial (BPM)`;
 }
 
 /**

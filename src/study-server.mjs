@@ -15,6 +15,11 @@ const PUBLIC_FILES = new Map([
   ['/src/study-prompt.mjs', ['./study-prompt.mjs', 'text/javascript; charset=utf-8']],
   ['/src/devtools-guard.mjs', ['./devtools-guard.mjs', 'text/javascript; charset=utf-8']],
   ['/src/study-ui.mjs', ['./study-ui.mjs', 'text/javascript; charset=utf-8']],
+  // Modo noturno: regras do tema e script que aplica o tema antes do CSS.
+  ['/src/theme.mjs', ['./theme.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/theme-boot.js', ['./theme-boot.js', 'text/javascript; charset=utf-8']],
+  // Curadoria do "Como você está hoje?" (emoções, referências e orações).
+  ['/src/emotions.mjs', ['./emotions.mjs', 'text/javascript; charset=utf-8']],
   ['/corpus/por-bpm.usfx.xml', ['../corpus/por-bpm.usfx.xml', 'application/xml; charset=utf-8']],
   ['/assets/paisagem-diaria.jpg', ['../assets/paisagem-diaria.jpg', 'image/jpeg']],
 ]);

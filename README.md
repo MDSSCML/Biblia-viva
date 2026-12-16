@@ -78,6 +78,8 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - No tema Raiva, a busca reúne palavras relacionadas, como “ira”, “irado” e “fúria”, e diferencia acentos para não confundir “ira” com “irá”; os outros temas mantêm a busca sem diferenciar acentos.
 - Gera um cartão PNG com identidade visual, referência e texto integral do versículo, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. O envio da imagem e o compartilhamento de texto são opções separadas: o menu nativo recebe somente o PNG ou somente o texto, nunca os dois juntos.
 - Favoritos e anotações salvos no navegador.
+- **Como você está hoje?** Na tela inicial, sete emoções (Ansioso, Triste, Cansado, Com medo, Grato, Sem direção e Com raiva) em grade no computador e em carrossel no celular. Cada uma abre uma janela (bottom sheet no celular) com uma frase de acolhimento, 4 versículos curtos da BPM e uma oração de 3 linhas. Para não parecer mecânico, cada emoção tem de 12 a 14 versículos e 3 frases e orações: a cada toque o app sorteia como num baralho, nunca repete os da vez anterior e mostra a lista inteira antes de recomeçar (o baralho fica salvo no navegador, na chave `biblia-viva:mood-v1`). O botão "Mostrar outros versículos" troca a lista sem fechar a janela. Cada versículo pode ser favoritado, ouvido em voz calma ou compartilhado; a referência abre o capítulo.
+- **Modo noturno.** Botão de lua/sol ao lado do logo (no canto da barra lateral no computador e da barra do topo no celular). Na primeira visita o app acompanha o modo escuro do sistema; depois de tocar no botão, a escolha fica salva neste navegador (chave `biblia-viva:theme`) e vale em todas as abas. O tema é aplicado por `src/theme-boot.js` antes do CSS, então a página não pisca clara à noite. Cores escuras e quentes, conferidas para contraste legível (WCAG AA); o cartão PNG de compartilhamento continua claro.
 - Estudo opcional por IA de um versículo ou do capítulo completo, organizado em contexto, sentido, lições, aplicação, reflexão e oração, mediante consentimento para cada envio.
 - Plano de leitura inicial de sete dias, com progresso local.
 - Retoma o último livro e capítulo lidos após recarregar a página.
@@ -100,16 +102,21 @@ Ao autorizar um estudo, somente a referência e o texto bíblico selecionados s�
 
 O cartão diário usa uma fotografia local de Denali, de Tim Rains / National Park Service, disponibilizada em [domínio público](https://npgallery.nps.gov/AssetDetail/2C5A97C9-1DD8-B71C-0762857084D025D1). A imagem não precisa ser baixada durante o uso do aplicativo.
 
+A leitura em voz alta de "Como você está hoje?" usa o sintetizador de voz do próprio navegador e do aparelho (Web Speech API): nada é enviado pelo app, a voz depende das vozes em português instaladas no dispositivo e o botão Ouvir não aparece em navegadores sem esse recurso. A curadoria fica em `src/emotions.mjs`; o texto bíblico é sempre lido do corpus BPM local.
+
 O cartão de versículo e o recorte opcional da foto são processados localmente no navegador, sem imagens externas. A foto escolhida só entra no PNG e a imagem ou o texto só é enviado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo; também é possível baixar o PNG para anexá-lo manualmente. Favoritos, anotações e demais dados locais não são incluídos.
 
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
 node --check src\study-firebase.mjs
 node --check src\devtools-guard.mjs
+node --check src\emotions.mjs
+node --check src\theme.mjs
+node --check src\theme-boot.js
 node --check test\responsive-layout.test.mjs
 ```

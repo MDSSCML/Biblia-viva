@@ -145,7 +145,7 @@ async function startApp(t, { corpusIndisponivel = false, testarCabecalho = false
       querySelectorAll: () => [],
       createElement,
       addEventListener() {},
-      documentElement: { style: { setProperty: (name, value) => cssProperties.set(name, value) } },
+      documentElement: { style: { setProperty: (name, value) => cssProperties.set(name, value) }, dataset: {} },
     },
     navigator: { locks: { request: async (_key, callback) => callback() } },
     localStorage: {

@@ -14,6 +14,8 @@
     <meta property="og:image:alt" content="Paisagem de montanhas sob o céu">
     <meta name="twitter:card" content="summary_large_image">
     <title>Bíblia Viva — leitura com calma</title>
+    <!-- Modo noturno: aplica o tema salvo (ou o do sistema) antes do CSS, sem piscar claro. -->
+    <script src="./src/theme-boot.js"></script>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./src/app.mjs"></script>
   </head>
@@ -24,6 +26,16 @@
           <span class="brand-mark" aria-hidden="true">✳</span>
           <span>Bíblia<span class="brand-light">Viva</span></span>
         </a>
+        <!-- Modo noturno: lua no tema claro, sol no escuro (o CSS mostra o ícone certo). -->
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Modo noturno" title="Ativar modo noturno">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7Z" />
+          </svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4.2" />
+            <path d="M12 2.6v2.1M12 19.3v2.1M4.4 4.4l1.5 1.5M18.1 18.1l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.4 19.6l1.5-1.5M18.1 5.9l1.5-1.5" />
+          </svg>
+        </button>
 
         <p class="nav-label">SUA JORNADA</p>
         <nav class="primary-nav">
@@ -93,6 +105,16 @@
                 <button id="daily-study" class="daily-verse-button" type="button">✦ Estudar com IA</button>
               </div>
             </div>
+          </section>
+
+          <!-- "Como você está hoje?": os botões de emoção são criados por app.mjs a partir de src/emotions.mjs. -->
+          <section class="mood-check" aria-labelledby="mood-check-title">
+            <div class="mood-check-heading">
+              <p class="eyebrow">UMA PALAVRA PARA O SEU MOMENTO</p>
+              <h2 id="mood-check-title">Como você está se sentindo hoje?</h2>
+              <p class="mood-check-intro">Toque no que mais combina com você agora e receba versículos escolhidos para esse momento.</p>
+            </div>
+            <div id="mood-grid" class="mood-grid" role="group" aria-labelledby="mood-check-title"></div>
           </section>
 
           <section class="reader-card" aria-label="Leitor bíblico">
@@ -249,6 +271,28 @@
         <button id="cancel-study" class="secondary-button" type="button">Cancelar</button>
         <button id="generate-study" class="primary-button" type="button" disabled>Gerar estudo</button>
       </div>
+    </dialog>
+
+    <!-- Janela de acolhimento: bottom sheet no celular, diálogo centralizado em telas maiores. -->
+    <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">COMO VOCÊ ESTÁ HOJE</p>
+          <h2 id="mood-sheet-title"><span id="mood-sheet-emoji" aria-hidden="true"></span> <span id="mood-sheet-label"></span></h2>
+        </div>
+        <button id="close-mood" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p id="mood-welcome" class="mood-welcome"></p>
+      <p id="mood-status" class="mood-status" role="status" aria-live="polite"></p>
+      <!-- tabindex="-1": recebe o foco quando a pessoa pede outros versículos. -->
+      <ol id="mood-verses" class="mood-verses" aria-label="Versículos para este momento" tabindex="-1"></ol>
+      <button id="mood-more" class="mood-more" type="button" hidden>↻ Mostrar outros versículos</button>
+      <section class="mood-prayer" aria-labelledby="mood-prayer-title">
+        <h3 id="mood-prayer-title"><span aria-hidden="true">✦</span> Uma oração para agora</h3>
+        <p id="mood-prayer-text" class="mood-prayer-text"></p>
+        <button id="mood-prayer-listen" class="mood-action" type="button" hidden>▶ Ouvir oração</button>
+      </section>
     </dialog>
 
     <dialog id="note-dialog" class="note-dialog" aria-labelledby="note-dialog-title">

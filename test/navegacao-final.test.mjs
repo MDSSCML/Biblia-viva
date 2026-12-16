@@ -84,7 +84,7 @@ async function start(t) {
       querySelectorAll: () => [],
       createElement: element,
       addEventListener() {},
-      documentElement: { style: { setProperty() {} }, scrollTop: 0 },
+      documentElement: { style: { setProperty() {} }, dataset: {}, scrollTop: 0 },
       body: { scrollTop: 0 },
     },
     window: {

@@ -1,4 +1,4 @@
-import { formatDailyShareTime, formatVerseForSharing } from './bible-core.mjs';
+import { formatDailyShareTime, formatVerseForSharing, formatVerseNumbers } from './bible-core.mjs';
 
 const CARD_WIDTH = 1080;
 const MIN_CARD_HEIGHT = 1350;
@@ -78,7 +78,7 @@ function drawPhotoCover(context, photo, x, y, width, height) {
 
 /**
  * Desenha um cartão de versículo e devolve um PNG pronto para visualizar, baixar ou compartilhar.
- * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados do versículo.
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date}} verse Dados do versículo (ou trecho curto, com endNumber).
  * @param {{documentObject?: Document, fileConstructor?: typeof File, photoFile?: File|null, imageBitmapConstructor?: typeof createImageBitmap}} options Dependências do navegador, substituíveis em testes.
  * @returns {Promise<{blob: Blob, file: File}>} Imagem PNG e arquivo nomeado.
  */
@@ -167,7 +167,8 @@ export async function createVerseShareCard(
   context.fillStyle = photoBitmap ? '#fffefa' : '#355d4b';
   context.font = '700 38px system-ui, sans-serif';
   context.fillText(
-    `${verse.bookName.trim()} ${verse.chapter}:${verse.number}`,
+    // Mostra "4:6-7" quando o cartão for de um trecho curto.
+    `${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}`,
     CARD_PADDING,
     photoBitmap ? 348 : 390,
   );
@@ -216,7 +217,7 @@ export async function createVerseShareCard(
   const photoSuffix = photoFile ? '-com-foto' : '';
   const file = new fileConstructor(
     [blob],
-    `biblia-viva-${bookSlug}-${verse.chapter}-${verse.number}${photoSuffix}.png`,
+    `biblia-viva-${bookSlug}-${verse.chapter}-${formatVerseNumbers(verse)}${photoSuffix}.png`,
     { type: 'image/png' },
   );
   return { blob, file };

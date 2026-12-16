@@ -3,6 +3,9 @@
 ## [Não lançado]
 
 ### Adicionado
+- Modo noturno: botão de lua/sol ao lado do logo; segue o modo escuro do sistema até a pessoa escolher, guarda a escolha no navegador, sincroniza abas e aplica o tema antes do CSS para não piscar. Paleta escura quente com contraste conferido em todas as telas (leitor, busca, temas, favoritos, plano, estudo, anotação, compartilhar e emoções).
+- "Como você está hoje?" (conexão emocional): sete emoções na tela inicial (grade no computador, carrossel no celular) que abrem uma janela de acolhimento com frase curta, 4 versículos curtos da BPM sorteados de uma lista de 12 a 14 por emoção (sem repetir os da vez anterior), frase e oração também sorteadas e botão "Mostrar outros versículos"; cada versículo pode ser favoritado, ouvido em voz calma (Web Speech API) ou compartilhado.
+- Compartilhamento de trechos curtos com mais de um versículo (por exemplo, `Filipenses 4:6-7`) no texto e no cartão PNG.
 - Proteção opcional contra ferramentas do desenvolvedor no site publicado (atalhos, botão direito e armadilha com `debugger`), desligada em localhost e configurável em `src/devtools-guard.mjs`.
 - Estudo por IA sem servidor próprio pelo Firebase AI Logic, com App Check (reCAPTCHA Enterprise), para hospedagem estática como o GitHub Pages; o SDK só é carregado ao gerar um estudo e o servidor local continua disponível em localhost.
 - Cartão de versículo do dia com sorteio sem repetição e data e hora no compartilhamento.

@@ -11,7 +11,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 ## Comandos
 - Rodar localmente: `node --env-file=.env server.mjs` (com estudo por IA) ou `node server.mjs` (sem IA). Não usar `python -m http.server` nem outro servidor estático: ele não atende a API de estudo e pode expor o `.env`.
 - Testar: `node --test test\*.test.mjs`
-- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
+- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check src\emotions.mjs`, `node --check src\theme.mjs`, `node --check src\theme-boot.js`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
 - Lint: não configurado.
 
 ## Estrutura
@@ -24,6 +24,8 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - `src\study-firebase.mjs`: estudo pelo Firebase AI Logic no navegador, com App Check e carregamento sob demanda do SDK.
 - `src\firebase-config.mjs`: configuração pública do Firebase, chave de site do reCAPTCHA e modelo do caminho Firebase.
 - `src\study-prompt.mjs`: texto do pedido de estudo, compartilhado pelos dois caminhos.
+- `src\theme.mjs` e `src\theme-boot.js`: modo noturno. O boot é script clássico no `<head>`, antes do CSS (evita piscar claro), e repete a chave `biblia-viva:theme` e as cores de `THEME_COLORS` (há teste conferindo). O CSS escuro fica na seção "Modo noturno" no fim do `styles.css`, com seletores `:root[data-theme="dark"]`; ao criar um componente novo com cor fixa, inclua a versão escura ali.
+- `src\emotions.mjs`: curadoria do "Como você está hoje?" (emoções, referências, acolhimento e oração) e funções puras; o texto bíblico vem do corpus local, nunca fica escrito no módulo.
 - `src\devtools-guard.mjs`: dificulta abrir as ferramentas do desenvolvedor no site publicado (desligada em localhost); é o primeiro import de `app.mjs`.
 - `corpus\por-bpm.usfx.xml`: corpus BPM local fixado; consulte `corpus\README.md` para proveniência.
 - `test\`: testes nativos do Node.
@@ -40,6 +42,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - A busca textual varre localmente os livros do corpus que também estão disponíveis na lista BPM da API; normaliza acentos e caixa e mostra até 50 resultados por página.
 - A busca por referência e o carregamento de capítulos continuam usando a API existente; a busca textual não envia a consulta a serviços externos.
 - Favoritos, anotações e progresso ficam somente no armazenamento deste navegador.
+- "Como você está hoje?": cada emoção tem de 12 a 14 trechos curtos (cada trecho em uma só emoção), 3 frases de acolhimento e 3 orações de 3 linhas; cada abertura sorteia 4 trechos como baralho (`drawPassages`), sem repetir os da vez anterior, com estado em `biblia-viva:mood-v1` (fora do backup); trechos de vários versículos são favoritados versículo a versículo. A leitura em voz alta usa a Web Speech API do navegador (sem rede) e para ao fechar a janela. Há teste que confere todas as referências no corpus.
 - O SDK do Firebase e o reCAPTCHA não devem ser carregados ao abrir a página, só depois do consentimento e do clique em Gerar estudo.
 - A proteção contra ferramentas do desenvolvedor é só um desestímulo; não tratá-la como segurança nem bloquear copiar, colar, imprimir ou o menu do botão direito nos campos de texto.
 - A API depende de internet, limita requisições e não garante disponibilidade. Não baixar a Bíblia pela API; o único texto bíblico baixado para busca é o arquivo aprovado e fixado descrito em `corpus\README.md`.

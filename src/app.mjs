@@ -19,11 +19,25 @@ import { requestStudy as requestLocalStudy } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
 import { runStudy, splitStudySections } from './study-ui.mjs';
+import {
+  drawPassages,
+  emotions,
+  formatPassageReference,
+  isPassageFavorite,
+  pickPortugueseVoice,
+  pickVariantIndex,
+  resolvePassages,
+  togglePassageFavorites,
+  toSpokenPassage,
+} from './emotions.mjs';
+import { THEME_COLORS, THEME_STORAGE_KEY, nextTheme, resolveTheme } from './theme.mjs';
 
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
 const DATA_STORAGE_KEY = 'biblia-viva:data';
 const DAILY_STORAGE_KEY = 'biblia-viva:daily-v2';
+// Sorteio do "Como você está hoje?": versículos já mostrados, frase e oração da última vez.
+const MOOD_STORAGE_KEY = 'biblia-viva:mood-v1';
 const STORAGE_KEYS = {
   favorites: 'biblia-viva:favorites',
   notes: 'biblia-viva:notes',
@@ -44,6 +58,16 @@ const STUDY_MODE = selectStudyMode(firebaseStudyConfig, globalThis.location?.hos
 const requestFirebaseStudy = STUDY_MODE === 'firebase'
   ? createFirebaseStudy({ config: firebaseStudyConfig })
   : null;
+
+// Leitura em voz alta ("Ouvir") pela Web Speech API do próprio navegador, sem rede nem chave.
+// Em navegadores sem suporte, os botões de ouvir simplesmente não aparecem.
+const speech = typeof globalThis.speechSynthesis === 'object'
+  && globalThis.speechSynthesis !== null
+  && typeof globalThis.SpeechSynthesisUtterance === 'function'
+  ? globalThis.speechSynthesis
+  : null;
+// Velocidade e tom um pouco abaixo do normal deixam a voz mais calma.
+const CALM_SPEECH = { rate: 0.85, pitch: 0.95 };
 
 const readingPlan = [
   { title: 'Um novo começo', bookId: 'JHN', chapter: 1, reference: 'João 1' },
@@ -125,6 +149,18 @@ const elements = {
   sharePhoto: document.querySelector('#share-photo'),
   sharePhotoName: document.querySelector('#share-photo-name'),
   removeSharePhoto: document.querySelector('#remove-share-photo'),
+  moodGrid: document.querySelector('#mood-grid'),
+  moodSheet: document.querySelector('#mood-sheet'),
+  moodSheetEmoji: document.querySelector('#mood-sheet-emoji'),
+  moodSheetLabel: document.querySelector('#mood-sheet-label'),
+  moodWelcome: document.querySelector('#mood-welcome'),
+  moodStatus: document.querySelector('#mood-status'),
+  moodVerses: document.querySelector('#mood-verses'),
+  moodPrayerText: document.querySelector('#mood-prayer-text'),
+  moodPrayerListen: document.querySelector('#mood-prayer-listen'),
+  moodMore: document.querySelector('#mood-more'),
+  themeToggle: document.querySelector('#theme-toggle'),
+  themeColorMeta: document.querySelector('meta[name="theme-color"]'),
 };
 
 const state = {
@@ -160,6 +196,17 @@ const state = {
   studyTarget: null,
   studyController: null,
   studyVersion: 0,
+  // Leitura única do corpus local, compartilhada pelo versículo do dia e pelas emoções.
+  localCorpusPromise: null,
+  // Emoção aberta e versão que descarta respostas atrasadas ao trocar ou fechar a janela.
+  moodEmotion: null,
+  moodVersion: 0,
+  // Oração sorteada na abertura atual (três linhas).
+  moodPrayer: null,
+  // Histórico do sorteio por emoção, lido do navegador na primeira abertura.
+  moodHistory: null,
+  // Leitura em voz alta em andamento: { key, button, label } ou null.
+  speaking: null,
 };
 
 /**
@@ -191,7 +238,7 @@ function initializeStickyReader() {
 async function initializeDailyVerse() {
   updateDailyVerse();
   try {
-    const books = await loadSearchCorpus();
+    const books = await getLocalCorpus();
     const verses = books.flatMap((book) => book.chapters.flatMap((chapter) => chapter.verses.map((verse) => ({
       bookId: book.id, bookName: book.name, chapter: chapter.chapter, ...verse,
     }))));
@@ -552,6 +599,20 @@ async function loadSearchCorpus(availableBooks = null) {
   return availableBooks
     ? availableBooks.flatMap((book) => (parsedById.has(book.id) ? [parsedById.get(book.id)] : []))
     : [...parsedById.values()];
+}
+
+/**
+ * Lê o corpus completo uma única vez e reaproveita o resultado.
+ * O versículo do dia e "Como você está hoje?" usam a mesma leitura; se falhar,
+ * a próxima chamada tenta de novo em vez de guardar o erro para sempre.
+ * @returns {Promise<Array<object>>} Corpus local estruturado.
+ */
+function getLocalCorpus() {
+  state.localCorpusPromise ??= loadSearchCorpus().catch((error) => {
+    state.localCorpusPromise = null;
+    throw error;
+  });
+  return state.localCorpusPromise;
 }
 
 /**
@@ -1656,6 +1717,343 @@ function loadMoreTopicResults() {
 }
 
 /**
+ * Cria os botões de emoção ("Como você está se sentindo hoje?") na tela inicial.
+ * Cada botão tem cor própria pelo atributo data-emotion (definida no CSS).
+ * @returns {void}
+ */
+function renderMoodChoices() {
+  const buttons = emotions.map((emotion) => {
+    const button = document.createElement('button');
+    button.className = 'mood-chip';
+    button.type = 'button';
+    button.dataset.emotion = emotion.id;
+    // Avisa leitores de tela que o botão abre uma janela.
+    button.setAttribute('aria-haspopup', 'dialog');
+    const emoji = document.createElement('span');
+    emoji.className = 'mood-chip-emoji';
+    emoji.setAttribute('aria-hidden', 'true');
+    emoji.textContent = emotion.emoji;
+    const label = document.createElement('span');
+    label.className = 'mood-chip-label';
+    label.textContent = emotion.label;
+    button.append(emoji, label);
+    button.addEventListener('click', () => openMoodSheet(emotion));
+    return button;
+  });
+  elements.moodGrid.replaceChildren(...buttons);
+}
+
+/**
+ * Lê o "baralho" de cada emoção salvo neste navegador.
+ * É só uma conveniência: se o armazenamento falhar ou vier inválido, começa do zero sem avisar.
+ * @returns {Record<string, {deck?: string[], last?: string[], welcome?: number, prayer?: number}>} Histórico por emoção.
+ */
+function readMoodHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(MOOD_STORAGE_KEY) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch (error) {
+    console.warn('[mood] Histórico de versículos ignorado.', error);
+    return {};
+  }
+}
+
+/**
+ * Guarda o histórico de sorteio de uma emoção (versículos, frase e oração da última vez).
+ * Se o navegador não permitir salvar, o sorteio continua funcionando só nesta visita.
+ * @param {string} emotionId Emoção.
+ * @param {object} entry Novo estado da emoção.
+ * @returns {void}
+ */
+function saveMoodHistory(emotionId, entry) {
+  state.moodHistory ??= readMoodHistory();
+  state.moodHistory[emotionId] = { ...state.moodHistory[emotionId], ...entry };
+  try {
+    localStorage.setItem(MOOD_STORAGE_KEY, JSON.stringify(state.moodHistory));
+  } catch (error) {
+    console.warn('[mood] Não foi possível salvar o histórico de versículos.', error);
+  }
+}
+
+/**
+ * Abre a janela de acolhimento da emoção: frase curta, versículos e oração.
+ * A cada abertura, frase, oração e versículos são sorteados sem repetir os da última vez.
+ * Os versículos vêm do corpus local; enquanto ele carrega, a janela já mostra o acolhimento.
+ * @param {object} emotion Emoção escolhida (de src/emotions.mjs).
+ * @returns {Promise<void>}
+ */
+async function openMoodSheet(emotion) {
+  state.moodHistory ??= readMoodHistory();
+  const previous = state.moodHistory[emotion.id] ?? {};
+  stopSpeaking();
+  state.moodEmotion = emotion;
+  elements.moodSheet.dataset.emotion = emotion.id;
+  elements.moodSheetEmoji.textContent = emotion.emoji;
+  elements.moodSheetLabel.textContent = emotion.label;
+
+  // Frase de acolhimento e oração variam, sem repetir as da última abertura.
+  const welcome = pickVariantIndex(emotion.welcomes.length, previous.welcome);
+  const prayer = pickVariantIndex(emotion.prayers.length, previous.prayer);
+  saveMoodHistory(emotion.id, { welcome, prayer });
+  state.moodPrayer = emotion.prayers[prayer];
+  elements.moodWelcome.textContent = emotion.welcomes[welcome];
+  // Uma linha por frase; o CSS mantém as quebras com white-space: pre-line.
+  elements.moodPrayerText.textContent = state.moodPrayer.join('\n');
+  elements.moodPrayerListen.hidden = !speech;
+  setListenButton(elements.moodPrayerListen, false, 'a oração', 'Ouvir oração');
+  if (!elements.moodSheet.open) {
+    elements.moodSheet.showModal();
+  }
+  elements.moodSheet.scrollTop = 0;
+  await showMoodVerses(emotion);
+}
+
+/**
+ * Sorteia e mostra os próximos versículos da emoção (baralho salvo no navegador).
+ * Usada ao abrir a janela e no botão "Mostrar outros versículos".
+ * @param {object} emotion Emoção aberta.
+ * @param {{fromButton?: boolean}} [options] fromButton: rola até a lista nova e leva o foco para ela.
+ * @returns {Promise<void>}
+ */
+async function showMoodVerses(emotion, { fromButton = false } = {}) {
+  const version = ++state.moodVersion;
+  state.moodHistory ??= readMoodHistory();
+  const draw = drawPassages(emotion, state.moodHistory[emotion.id]);
+  saveMoodHistory(emotion.id, draw.saved);
+  // A lista vai ser trocada: para a leitura de versículo, mas deixa a oração continuar.
+  if (state.speaking?.key.startsWith('verse:')) {
+    stopSpeaking();
+  }
+  elements.moodMore.hidden = true;
+  elements.moodVerses.replaceChildren();
+  elements.moodStatus.textContent = 'Preparando os versículos...';
+
+  try {
+    const books = await getLocalCorpus();
+    // Outra emoção foi aberta (ou a janela fechou) enquanto o corpus carregava.
+    if (version !== state.moodVersion) {
+      return;
+    }
+    const passages = resolvePassages(
+      draw.passages,
+      books,
+      // Usa o mesmo nome de livro do leitor quando a lista da API já carregou.
+      (bookId, fallback) => state.books.find((book) => book.id === bookId)?.name || fallback,
+    );
+    if (passages.length === 0) {
+      throw new Error('Nenhum trecho da emoção foi encontrado no corpus.');
+    }
+    elements.moodVerses.replaceChildren(...passages.map(createMoodVerseItem));
+    elements.moodStatus.textContent = '';
+    elements.moodMore.hidden = false;
+    if (fromButton) {
+      // A lista nova fica acima do botão: volta para o começo dela e anuncia a troca.
+      elements.moodSheet.scrollTop = Math.max(0, elements.moodVerses.offsetTop - 16);
+      elements.moodVerses.focus({ preventScroll: true });
+    }
+  } catch (error) {
+    if (version !== state.moodVersion) {
+      return;
+    }
+    console.error('[mood] Não foi possível preparar os versículos.', error);
+    elements.moodStatus.textContent = 'Não foi possível carregar os versículos agora. Atualize a página e tente de novo.';
+  }
+}
+
+/**
+ * Cria um item da lista de versículos com as ações Favoritar, Ouvir e Compartilhar.
+ * O texto entra como textContent, sem interpretar HTML.
+ * @param {{bookId: string, bookName: string, chapter: number, number: number, endNumber?: number, verses: Array<object>, text: string}} passage Trecho já resolvido.
+ * @returns {HTMLLIElement} Item da lista.
+ */
+function createMoodVerseItem(passage) {
+  const reference = formatPassageReference(passage);
+  const item = document.createElement('li');
+  item.className = 'mood-verse';
+
+  const text = document.createElement('blockquote');
+  text.className = 'mood-verse-text';
+  text.textContent = passage.text;
+
+  const footer = document.createElement('div');
+  footer.className = 'mood-verse-footer';
+
+  // A referência abre o capítulo no leitor, com o versículo em destaque.
+  const referenceButton = document.createElement('button');
+  referenceButton.className = 'reference-link mood-verse-reference';
+  referenceButton.type = 'button';
+  referenceButton.textContent = reference;
+  referenceButton.setAttribute('aria-label', `Abrir ${reference} na leitura`);
+  referenceButton.addEventListener('click', () => {
+    closeMoodSheet();
+    openVerse(passage.bookId, passage.chapter, passage.number);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'mood-verse-actions';
+
+  const favoriteButton = document.createElement('button');
+  favoriteButton.className = 'mood-action';
+  favoriteButton.type = 'button';
+  renderMoodFavorite(favoriteButton, passage, reference);
+  favoriteButton.addEventListener('click', () => toggleMoodFavorite(passage, favoriteButton, reference));
+  actions.append(favoriteButton);
+
+  if (speech) {
+    const listenButton = document.createElement('button');
+    listenButton.className = 'mood-action';
+    listenButton.type = 'button';
+    setListenButton(listenButton, false, reference);
+    const key = `verse:${reference}`;
+    listenButton.addEventListener('click', () => toggleSpeech(key, toSpokenPassage(passage), listenButton, reference));
+    actions.append(listenButton);
+  }
+
+  const shareButton = document.createElement('button');
+  shareButton.className = 'mood-action';
+  shareButton.type = 'button';
+  shareButton.textContent = '↗ Compartilhar';
+  shareButton.setAttribute('aria-label', `Compartilhar ${reference}`);
+  shareButton.addEventListener('click', () => {
+    // O diálogo de compartilhamento abre por cima desta janela; ao fechá-lo, a pessoa volta para cá.
+    shareVerse({
+      bookName: passage.bookName,
+      chapter: passage.chapter,
+      number: passage.number,
+      ...(passage.endNumber ? { endNumber: passage.endNumber } : {}),
+      text: passage.text,
+    });
+  });
+  actions.append(shareButton);
+
+  footer.append(referenceButton, actions);
+  item.append(text, footer);
+  return item;
+}
+
+/**
+ * Atualiza o botão de favorito de um trecho conforme os favoritos salvos.
+ * @param {HTMLButtonElement} button Botão do trecho.
+ * @param {object} passage Trecho exibido.
+ * @param {string} reference Referência legível, usada no rótulo acessível.
+ * @returns {void}
+ */
+function renderMoodFavorite(button, passage, reference) {
+  const saved = isPassageFavorite(state.favorites, passage);
+  button.textContent = saved ? '♥ Salvo' : '♡ Favoritar';
+  button.classList.toggle('is-saved', saved);
+  button.setAttribute('aria-pressed', String(saved));
+  button.setAttribute('aria-label', saved ? `Remover ${reference} dos favoritos` : `Favoritar ${reference}`);
+}
+
+/**
+ * Salva ou remove o trecho inteiro dos favoritos (versículo a versículo, como no restante do app).
+ * Só muda a tela depois que a gravação local deu certo.
+ * @param {object} passage Trecho exibido.
+ * @param {HTMLButtonElement} button Botão que foi tocado.
+ * @param {string} reference Referência legível.
+ * @returns {void}
+ */
+function toggleMoodFavorite(passage, button, reference) {
+  const nextFavorites = togglePassageFavorites(state.favorites, passage);
+  if (!persistValue(STORAGE_KEYS.favorites, nextFavorites)) {
+    // A mensagem do topo fica atrás da janela; repete o aviso aqui dentro.
+    elements.moodStatus.textContent = 'Não foi possível salvar nos favoritos. Verifique as configurações de armazenamento do navegador.';
+    return;
+  }
+  state.favorites = nextFavorites;
+  elements.moodStatus.textContent = '';
+  renderMoodFavorite(button, passage, reference);
+  // Mantém corações do leitor, contador e página de favoritos sincronizados.
+  if (state.currentVerses.length > 0 || state.globalSearch) {
+    renderChapter();
+  }
+  renderFavorites();
+}
+
+/**
+ * Ajusta texto e acessibilidade de um botão de ouvir.
+ * @param {HTMLButtonElement} button Botão.
+ * @param {boolean} playing true enquanto a voz está lendo.
+ * @param {string} subject O que será lido (referência ou "a oração"), para o rótulo acessível.
+ * @param {string} [idleText] Texto do botão parado.
+ * @returns {void}
+ */
+function setListenButton(button, playing, subject, idleText = 'Ouvir') {
+  button.textContent = playing ? '■ Parar' : `▶ ${idleText}`;
+  button.classList.toggle('is-playing', playing);
+  button.setAttribute('aria-pressed', String(playing));
+  button.setAttribute('aria-label', playing ? `Parar a leitura de ${subject}` : `Ouvir ${subject} em voz alta`);
+}
+
+/**
+ * Lê um texto em voz alta com voz calma; tocar de novo no mesmo botão para a leitura.
+ * Só uma leitura por vez: começar outra interrompe a anterior.
+ * @param {string} key Identifica o que está sendo lido.
+ * @param {string} text Texto a falar.
+ * @param {HTMLButtonElement} button Botão que controla esta leitura.
+ * @param {string} subject Referência ou "a oração", para os rótulos.
+ * @param {string} [idleText] Texto do botão parado.
+ * @returns {void}
+ */
+function toggleSpeech(key, text, button, subject, idleText = 'Ouvir') {
+  if (!speech) {
+    return;
+  }
+  const sameItem = state.speaking?.key === key;
+  stopSpeaking();
+  if (sameItem) {
+    return;
+  }
+  const utterance = new globalThis.SpeechSynthesisUtterance(text);
+  utterance.lang = 'pt-BR';
+  utterance.rate = CALM_SPEECH.rate;
+  utterance.pitch = CALM_SPEECH.pitch;
+  // Escolhe na hora: em alguns navegadores a lista de vozes só fica pronta depois de abrir a página.
+  const voice = pickPortugueseVoice(speech.getVoices());
+  if (voice) {
+    utterance.voice = voice;
+  }
+  const current = { key, button, subject, idleText };
+  const finish = () => {
+    // Ignora o fim de uma leitura antiga que foi cancelada para começar outra.
+    if (state.speaking === current) {
+      state.speaking = null;
+      setListenButton(button, false, subject, idleText);
+    }
+  };
+  utterance.addEventListener('end', finish);
+  utterance.addEventListener('error', finish);
+  state.speaking = current;
+  setListenButton(button, true, subject, idleText);
+  speech.speak(utterance);
+}
+
+/**
+ * Interrompe a leitura em voz alta, se houver, e volta o botão ao estado parado.
+ * @returns {void}
+ */
+function stopSpeaking() {
+  if (!state.speaking) {
+    return;
+  }
+  const { button, subject, idleText } = state.speaking;
+  state.speaking = null;
+  setListenButton(button, false, subject, idleText);
+  speech?.cancel();
+}
+
+/**
+ * Fecha a janela de acolhimento. O evento "close" cuida de parar a voz.
+ * @returns {void}
+ */
+function closeMoodSheet() {
+  if (elements.moodSheet.open) {
+    elements.moodSheet.close();
+  }
+}
+
+/**
  * Alterna a seção visível e atualiza a navegação lateral.
  * @param {'reader' | 'topics' | 'favorites' | 'plan'} view Seção a mostrar.
  * @returns {void}
@@ -1781,11 +2179,111 @@ function loadMoreSearchResults() {
 }
 
 /**
+ * Lê a escolha de tema salva neste navegador ("light", "dark" ou nada).
+ * @returns {string|null} Valor salvo, ou null se não houver ou o armazenamento estiver bloqueado.
+ */
+function readSavedTheme() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Aplica o tema na página: atributo data-theme no <html> (o CSS faz o resto),
+ * cor da barra do navegador no celular e estado do botão lua/sol.
+ * @param {'light'|'dark'} theme Tema a aplicar.
+ * @returns {void}
+ */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  elements.themeColorMeta?.setAttribute('content', THEME_COLORS[theme]);
+  const dark = theme === 'dark';
+  // aria-pressed="true" avisa leitores de tela que o modo noturno está ligado.
+  elements.themeToggle.setAttribute('aria-pressed', String(dark));
+  elements.themeToggle.title = dark ? 'Voltar ao modo claro' : 'Ativar modo noturno';
+}
+
+/**
+ * Liga o modo noturno: aplica o tema atual, o botão lua/sol e o acompanhamento do sistema.
+ * O primeiro tema já foi aplicado por src/theme-boot.js antes do CSS; aqui só sincroniza o botão.
+ * @returns {void}
+ */
+function initializeTheme() {
+  // Modo escuro do sistema (no celular, pode mudar sozinho ao anoitecer).
+  const systemDark = typeof globalThis.matchMedia === 'function'
+    ? globalThis.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+  const currentTheme = () => resolveTheme(readSavedTheme(), Boolean(systemDark?.matches));
+  applyTheme(currentTheme());
+
+  // Tocar no botão troca o tema e guarda a escolha da pessoa.
+  elements.themeToggle.addEventListener('click', () => {
+    const theme = nextTheme(document.documentElement.dataset.theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (error) {
+      // Sem armazenamento, o tema muda só nesta visita.
+      console.warn('[theme] Não foi possível salvar a escolha de tema.', error);
+    }
+    applyTheme(theme);
+  });
+
+  // Enquanto não houver escolha salva, acompanha o sistema quando ele muda.
+  systemDark?.addEventListener?.('change', () => {
+    if (!readSavedTheme()) {
+      applyTheme(currentTheme());
+    }
+  });
+
+  // Mantém abas abertas ao mesmo tempo com o mesmo tema.
+  window.addEventListener('storage', (event) => {
+    if (event.key === THEME_STORAGE_KEY || event.key === null) {
+      applyTheme(currentTheme());
+    }
+  });
+}
+
+/**
  * Registra os eventos de navegação, leitura, busca e anotações.
  * @returns {void}
  */
 function bindEvents() {
   renderTopicChoices();
+  // "Como você está hoje?": botões de emoção e janela de acolhimento.
+  renderMoodChoices();
+  elements.moodPrayerListen.addEventListener('click', () => {
+    if (state.moodEmotion && state.moodPrayer) {
+      toggleSpeech(`prayer:${state.moodEmotion.id}`, state.moodPrayer.join(' '), elements.moodPrayerListen, 'a oração', 'Ouvir oração');
+    }
+  });
+  // Troca os versículos sem fechar a janela (próximas "cartas" do baralho da emoção).
+  elements.moodMore.addEventListener('click', () => {
+    if (state.moodEmotion) {
+      showMoodVerses(state.moodEmotion, { fromButton: true });
+    }
+  });
+  document.querySelector('#close-mood').addEventListener('click', closeMoodSheet);
+  // Tocar fora da janela (no fundo escurecido) também fecha, como em um bottom sheet comum.
+  elements.moodSheet.addEventListener('click', (event) => {
+    if (event.target !== elements.moodSheet) {
+      return;
+    }
+    const box = elements.moodSheet.getBoundingClientRect();
+    const outside = event.clientX < box.left || event.clientX > box.right
+      || event.clientY < box.top || event.clientY > box.bottom;
+    if (outside) {
+      closeMoodSheet();
+    }
+  });
+  // Vale para ×, Esc e toque fora: para a voz e descarta carregamentos atrasados.
+  elements.moodSheet.addEventListener('close', () => {
+    state.moodVersion += 1;
+    stopSpeaking();
+  });
+  // Não deixa a voz falando depois que a pessoa sai da página.
+  window.addEventListener('pagehide', stopSpeaking);
   elements.studyChapter.addEventListener('click', () => {
     if (!state.currentVerses.length || state.globalSearch) return;
     openStudy({
@@ -1999,6 +2497,7 @@ async function moveChapter(direction) {
 }
 
 initializeStickyReader();
+initializeTheme();
 bindEvents();
 initializeDailyVerse();
 initializeApp();

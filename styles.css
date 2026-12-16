@@ -1998,6 +1998,390 @@ h1 {
   }
 }
 
+/* ==========================================================================
+   "Como você está hoje?" — conexão emocional
+   Grade de emoções na tela inicial (carrossel no celular) e janela de acolhimento
+   (bottom sheet no celular, diálogo centralizado em telas maiores).
+   ========================================================================== */
+
+.mood-check {
+  margin: 0 0 24px;
+  padding: 22px 24px 20px;
+  border: 1px solid rgba(94, 103, 87, 0.12);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.mood-check-heading .eyebrow {
+  margin: 0 0 4px;
+}
+
+.mood-check-heading h2 {
+  margin: 0;
+  color: #2f4538;
+  font-size: clamp(21px, 2.4vw, 25px);
+  font-weight: 500;
+}
+
+.mood-check-intro {
+  margin: 6px 0 16px;
+  color: #7a8077;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Telas maiores: grade que se ajusta à largura disponível. */
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+/* Cada emoção recebe suas cores pelas variáveis --mood-* (definidas logo abaixo). */
+.mood-chip {
+  --mood-bg: #f1f3ee;
+  --mood-line: #dfe5dc;
+  --mood-ink: #46604f;
+  display: flex;
+  min-height: 88px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--mood-line);
+  border-radius: 14px;
+  background: var(--mood-bg);
+  color: var(--mood-ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.mood-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--mood-ink);
+  box-shadow: 0 8px 20px rgba(49, 55, 45, 0.08);
+}
+
+.mood-chip:active {
+  transform: translateY(0);
+}
+
+.mood-chip-emoji {
+  font-size: 28px;
+  line-height: 1;
+}
+
+/* Paleta suave por emoção: fundo claro, borda e texto escuro com bom contraste.
+   Vale para o botão e para a janela (que recebe o mesmo data-emotion). */
+[data-emotion="ansioso"] { --mood-bg: #efebf7; --mood-line: #ddd5ec; --mood-ink: #4b3f72; }
+[data-emotion="triste"] { --mood-bg: #e8eff7; --mood-line: #cfdcea; --mood-ink: #2f4f73; }
+[data-emotion="cansado"] { --mood-bg: #f6efe1; --mood-line: #e9dbbd; --mood-ink: #6b4f1f; }
+[data-emotion="com-medo"] { --mood-bg: #e4f2ef; --mood-line: #c6e2dd; --mood-ink: #1f5a53; }
+[data-emotion="grato"] { --mood-bg: #eef4e4; --mood-line: #d6e5c3; --mood-ink: #3e5a24; }
+[data-emotion="sem-direcao"] { --mood-bg: #f8ebe3; --mood-line: #ecd3c4; --mood-ink: #74432c; }
+[data-emotion="com-raiva"] { --mood-bg: #f7e7e5; --mood-line: #ebcbc7; --mood-ink: #7f3a33; }
+
+/* Janela de acolhimento (herda a base de .note-dialog). */
+.mood-sheet {
+  width: min(560px, calc(100% - 32px));
+  padding: 26px 26px 22px;
+  border-radius: 18px;
+}
+
+/* A "alça" só aparece no celular, onde a janela vira bottom sheet. */
+.mood-sheet-handle {
+  display: none;
+}
+
+.mood-sheet .dialog-heading .eyebrow {
+  margin: 0 0 4px;
+}
+
+.mood-sheet .dialog-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 25px;
+}
+
+#mood-sheet-emoji {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.mood-welcome {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--mood-bg, var(--green-soft));
+  color: var(--mood-ink, var(--green-dark));
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+.mood-status {
+  margin: 12px 0 0;
+  color: #7a8077;
+  font-size: 14px;
+}
+
+.mood-status:empty {
+  display: none;
+}
+
+.mood-verses {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mood-verse {
+  padding: 16px 16px 12px;
+  border: 1px solid #ecebe3;
+  border-radius: 12px;
+  background: #fffefa;
+}
+
+.mood-verse-text {
+  margin: 0;
+  color: #2f3d34;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.mood-verse-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.mood-verse-reference {
+  min-height: 40px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mood-verse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A lista recebe foco só por código (ao trocar os versículos); não precisa de contorno. */
+.mood-verses:focus {
+  outline: none;
+}
+
+/* "Mostrar outros versículos": botão largo, no tom da emoção aberta. */
+.mood-more {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  border: 1px dashed var(--mood-line, #dfe5dc);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--mood-ink, var(--green-dark));
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.mood-more:hover {
+  border-style: solid;
+  background: var(--mood-bg, var(--green-soft));
+}
+
+/* Botões arredondados das ações (Favoritar, Ouvir, Compartilhar). */
+.mood-action {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid #e3e5dc;
+  border-radius: 999px;
+  background: #fffefa;
+  color: #536354;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mood-action:hover {
+  background: #f4f6f1;
+}
+
+.mood-action.is-saved {
+  border-color: #e7c9c5;
+  background: #fbf0ee;
+  color: var(--rose);
+}
+
+.mood-action.is-playing,
+.mood-action.is-playing:hover {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+}
+
+/* Caixa de oração no fim da lista, no mesmo tom da oração do estudo. */
+.mood-prayer {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid #e9e0cf;
+  border-radius: 12px;
+  background: #fcf9f2;
+}
+
+.mood-prayer h3 {
+  margin: 0 0 8px;
+  color: #94723d;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mood-prayer-text {
+  margin: 0;
+  color: #4d4a3f;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.mood-prayer .mood-action {
+  margin-top: 12px;
+}
+
+/* Celular: emoções em carrossel horizontal e janela presa embaixo (bottom sheet). */
+@media (max-width: 720px) {
+  .mood-check {
+    padding: 18px 0 14px;
+    border-radius: 16px;
+  }
+
+  .mood-check-heading {
+    padding: 0 18px;
+  }
+
+  .mood-grid {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 2px 18px 8px;
+    scroll-padding-inline: 18px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .mood-chip {
+    flex: 0 0 92px;
+    min-height: 84px;
+    scroll-snap-align: start;
+  }
+
+  .mood-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 90vh;
+    margin: auto 0 0;
+    padding: 10px 18px calc(20px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .mood-sheet-handle {
+    display: block;
+    width: 42px;
+    height: 5px;
+    margin: 0 auto 12px;
+    border-radius: 999px;
+    background: #d9d7cd;
+  }
+
+  .mood-sheet .dialog-heading h2 {
+    font-size: 22px;
+  }
+
+  .mood-welcome {
+    font-size: 17px;
+  }
+
+  .mood-verse {
+    padding: 14px 14px 10px;
+  }
+
+  @supports (height: 100dvh) {
+    .mood-sheet {
+      max-height: 90dvh;
+    }
+  }
+}
+
+/* Entrada suave da janela só para quem não pediu movimento reduzido. */
+@media (prefers-reduced-motion: no-preference) {
+  .mood-sheet[open] {
+    animation: mood-sheet-fade 200ms ease-out;
+  }
+
+  .mood-sheet[open]::backdrop {
+    animation: mood-backdrop-fade 200ms ease-out;
+  }
+
+  /* Cada versículo novo aparece com um leve atraso em relação ao anterior. */
+  .mood-verse {
+    animation: mood-verse-in 260ms ease-out both;
+  }
+
+  .mood-verse:nth-child(2) { animation-delay: 40ms; }
+  .mood-verse:nth-child(3) { animation-delay: 80ms; }
+  .mood-verse:nth-child(4) { animation-delay: 120ms; }
+  .mood-verse:nth-child(5) { animation-delay: 160ms; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 720px) {
+  .mood-sheet[open] {
+    animation: mood-sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes mood-sheet-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes mood-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes mood-verse-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes mood-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2005,4 +2389,593 @@ h1 {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   Botão do modo noturno (lua/sol)
+   Computador: no canto superior da barra lateral, alinhado ao logo.
+   Celular: no canto direito da barra do topo, ao lado do logo.
+   ========================================================================== */
+
+.theme-toggle {
+  position: absolute;
+  top: 31px;
+  right: 18px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: transparent;
+  color: #dfc28f;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.theme-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Ícones desenhados em traço, na cor do botão. */
+.theme-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+/* Tema claro mostra a lua (ativar modo noturno); tema escuro mostra o sol (voltar ao claro). */
+.theme-icon-sun {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-icon-sun {
+  display: block;
+}
+
+/* Telas médias: a barra lateral encolhe para 215px; o botão fica menor para não encostar no logo. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .theme-toggle {
+    top: 32px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* No celular a barra lateral vira uma linha: logo à esquerda, botão à direita. */
+  .theme-toggle {
+    position: static;
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* ==========================================================================
+   Modo noturno
+   Ativado por data-theme="dark" na tag <html> (src/theme-boot.js e src/theme.mjs).
+   Tons escuros e quentes, puxados para o verde do app, para cansar menos a vista à noite.
+   Fica no fim do arquivo para sobrepor as cores fixas do tema claro sem alterá-lo.
+   O cartão PNG de compartilhamento continua claro: é uma imagem para enviar a outras pessoas.
+   ========================================================================== */
+
+:root[data-theme="dark"] {
+  /* Faz campos, listas de seleção e barras de rolagem do navegador ficarem escuros também. */
+  color-scheme: dark;
+  --page: #121614;
+  --paper: #1a1f1c;
+  --ink: #e6e3d8;
+  --muted: #9aa096;
+  --line: #2b332e;
+  /* Verde de texto e realce, claro o bastante para ler sobre o fundo escuro. */
+  --green: #8fc0a0;
+  /* Fundo da barra lateral. */
+  --green-dark: #17231d;
+  --green-soft: #1f2b24;
+  --gold: #d6a663;
+  --rose: #e8958b;
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  /* Tons extras usados só no tema escuro. */
+  --night-surface: #202622;
+  --night-hover: #283029;
+  --night-border: #313a35;
+  --night-divider: #242b27;
+  --night-heading: #ecebe2;
+  --night-text: #d6d4c8;
+  --night-soft: #a6aba1;
+  --night-faint: #888d83;
+  --night-control: #c4ccc0;
+  --night-green-text: #a9c9b1;
+  /* Fundo dos botões principais, com texto claro por cima. */
+  --night-fill: #3d6a53;
+  --night-fill-hover: #45765d;
+  --night-on-fill: #f4f2ea;
+  /* Caixas em tom quente (oração, avisos). */
+  --night-warm-bg: #24211a;
+  --night-warm-line: #3d3629;
+  --night-warm-ink: #d8b37a;
+}
+
+/* ---------- Estrutura: barra lateral, topo e busca ---------- */
+
+:root[data-theme="dark"] .sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .main-footer {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+:root[data-theme="dark"] .search-form {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .search-form:focus-within {
+  border-color: var(--gold);
+}
+
+:root[data-theme="dark"] .search-icon,
+:root[data-theme="dark"] .search-form input::placeholder {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .search-form button,
+:root[data-theme="dark"] .primary-button {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .search-form button:hover,
+:root[data-theme="dark"] .primary-button:hover {
+  background: var(--night-fill-hover);
+}
+
+:root[data-theme="dark"] .status-message {
+  border-color: #4a3f25;
+  background: #2a2518;
+  color: #ead3a3;
+}
+
+:root[data-theme="dark"] .status-message.is-error {
+  border-color: #573330;
+  background: #2e1d1b;
+  color: #f1b6ae;
+}
+
+/* ---------- Títulos e textos gerais ---------- */
+
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] .chapter-heading h2,
+:root[data-theme="dark"] .topic-explorer-heading h2,
+:root[data-theme="dark"] .topic-results-heading h2,
+:root[data-theme="dark"] .dialog-heading h2,
+:root[data-theme="dark"] .mood-check-heading h2 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .eyebrow {
+  color: #a59d86;
+}
+
+:root[data-theme="dark"] .intro-copy,
+:root[data-theme="dark"] .mood-check-intro,
+:root[data-theme="dark"] .mood-status {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .daily-mark {
+  border-color: #3a362b;
+}
+
+/* ---------- Leitor ---------- */
+
+:root[data-theme="dark"] .reader-card,
+:root[data-theme="dark"] .topic-explorer,
+:root[data-theme="dark"] .topic-results,
+:root[data-theme="dark"] .mood-check {
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .select-group label,
+:root[data-theme="dark"] .chapter-position,
+:root[data-theme="dark"] .empty-state,
+:root[data-theme="dark"] .source-caption {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .select-group select {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .icon-button {
+  background: var(--night-surface);
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .icon-button:hover:not(:disabled) {
+  border-color: #3f4b44;
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .search-summary {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .global-result,
+:root[data-theme="dark"] .verse-row,
+:root[data-theme="dark"] .topic-result {
+  border-bottom-color: var(--night-divider);
+}
+
+:root[data-theme="dark"] .verse-row.is-focused {
+  background: #29251b;
+}
+
+:root[data-theme="dark"] .verse-number {
+  color: #c9a06a;
+}
+
+:root[data-theme="dark"] .verse-text {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .verse-action {
+  color: #9aa296;
+}
+
+:root[data-theme="dark"] .verse-action:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .verse-action.is-saved {
+  color: var(--rose);
+}
+
+/* ---------- Temas bíblicos ---------- */
+
+:root[data-theme="dark"] .topic-count,
+:root[data-theme="dark"] .topic-method,
+:root[data-theme="dark"] .topic-results-summary {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .topic-results-total {
+  color: var(--green);
+}
+
+:root[data-theme="dark"] .topic-chip {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: #b9d0bf;
+}
+
+:root[data-theme="dark"] .topic-chip:hover {
+  border-color: #4e6556;
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .topic-chip.is-selected {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .topic-load-more {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .topic-load-more:hover {
+  background: var(--green-soft);
+}
+
+/* ---------- Favoritos e plano de leitura ---------- */
+
+:root[data-theme="dark"] .saved-card,
+:root[data-theme="dark"] .plan-card,
+:root[data-theme="dark"] .plan-progress {
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .saved-verse {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .saved-note {
+  border-left-color: #8a7650;
+  background: var(--night-surface);
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .text-button {
+  color: #a3ab9f;
+}
+
+:root[data-theme="dark"] .text-button:hover {
+  background: var(--night-hover);
+}
+
+/* Botões de texto que têm cor própria no tema claro mantêm o mesmo papel aqui. */
+:root[data-theme="dark"] .backup-actions .text-button {
+  color: var(--green);
+}
+
+:root[data-theme="dark"] .delete-button,
+:root[data-theme="dark"] .share-photo-picker .text-button {
+  color: var(--rose);
+}
+
+:root[data-theme="dark"] .progress-copy {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .progress-copy strong {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .progress-track {
+  background: #29312c;
+}
+
+:root[data-theme="dark"] .progress-track span {
+  background: var(--green);
+}
+
+:root[data-theme="dark"] .plan-day {
+  background: #262b25;
+  color: #cdb284;
+}
+
+:root[data-theme="dark"] .plan-card.is-complete .plan-day {
+  background: #1f3128;
+  color: #9fd0ae;
+}
+
+:root[data-theme="dark"] .plan-title {
+  color: #e3e1d6;
+}
+
+:root[data-theme="dark"] .plan-reference {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .secondary-button {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .secondary-button:hover {
+  background: var(--night-hover);
+}
+
+/* ---------- Janelas (anotação, compartilhar, estudo, emoções) ---------- */
+
+:root[data-theme="dark"] .note-dialog {
+  border-color: var(--night-border);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="dark"] .note-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.62);
+}
+
+:root[data-theme="dark"] .note-reference {
+  color: #c9a874;
+}
+
+:root[data-theme="dark"] .note-verse,
+:root[data-theme="dark"] .share-instructions,
+:root[data-theme="dark"] .share-photo-name,
+:root[data-theme="dark"] .share-photo-note {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .note-dialog textarea {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .note-dialog textarea::placeholder {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .share-photo-picker {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .share-photo-picker label {
+  color: #e3e1d6;
+}
+
+:root[data-theme="dark"] .share-photo-picker input[type="file"] {
+  color: var(--night-control);
+}
+
+/* Moldura escura em volta do cartão PNG (o cartão em si continua claro). */
+:root[data-theme="dark"] .share-preview {
+  border-color: var(--night-border);
+  background: #141816;
+}
+
+/* ---------- Estudo com IA ---------- */
+
+:root[data-theme="dark"] .study-dialog .dialog-heading .eyebrow,
+:root[data-theme="dark"] .study-result-kicker {
+  color: #93a893;
+}
+
+:root[data-theme="dark"] .study-intro,
+:root[data-theme="dark"] .study-info-card p,
+:root[data-theme="dark"] .study-result-summary {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .study-info-card,
+:root[data-theme="dark"] .study-passage-card,
+:root[data-theme="dark"] .study-consent-card {
+  border-color: var(--night-border);
+  background: #1f2521;
+}
+
+:root[data-theme="dark"] .study-info-card h3,
+:root[data-theme="dark"] .study-passage-card h3,
+:root[data-theme="dark"] .study-consent-card h3,
+:root[data-theme="dark"] .study-result-heading h3,
+:root[data-theme="dark"] .study-section-heading h4 {
+  color: #e3e1d6;
+}
+
+:root[data-theme="dark"] .study-info-card h3 span,
+:root[data-theme="dark"] .study-section-number {
+  background: #253229;
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-care-card,
+:root[data-theme="dark"] .study-consent-card,
+:root[data-theme="dark"] .study-prayer-card {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+}
+
+:root[data-theme="dark"] .study-care-card h3 span,
+:root[data-theme="dark"] .study-prayer-card .study-section-number {
+  background: #3a3224;
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .study-passage-card,
+:root[data-theme="dark"] .study-result-heading {
+  border-color: #2c3d33;
+  background: #1d2722;
+}
+
+:root[data-theme="dark"] .study-result-heading {
+  border-left-color: var(--gold);
+}
+
+:root[data-theme="dark"] .study-passage-heading .note-reference {
+  background: #24342b;
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-passage {
+  border-left-color: #5d7f66;
+  background: var(--paper);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .study-consent,
+:root[data-theme="dark"] .study-status {
+  color: #b9bdb0;
+}
+
+:root[data-theme="dark"] .study-result {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .study-section-card {
+  border-color: var(--night-border);
+  background: #1f2521;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .study-prayer-card {
+  background: var(--night-warm-bg);
+}
+
+:root[data-theme="dark"] .study-section-copy {
+  color: #cfcdc1;
+}
+
+:root[data-theme="dark"] .study-subsection {
+  border-top-color: var(--night-border);
+}
+
+:root[data-theme="dark"] .study-subsection h5 {
+  color: #a9c0ac;
+}
+
+:root[data-theme="dark"] .study-dialog .dialog-actions {
+  border-top-color: var(--night-border);
+}
+
+/* ---------- Como você está hoje? ---------- */
+
+/* Paleta escura por emoção: fundo profundo, borda discreta e texto claro no mesmo tom. */
+:root[data-theme="dark"] [data-emotion="ansioso"] { --mood-bg: #25213a; --mood-line: #3a3456; --mood-ink: #cdc3f2; }
+:root[data-theme="dark"] [data-emotion="triste"] { --mood-bg: #1b2636; --mood-line: #2c3d55; --mood-ink: #aecaec; }
+:root[data-theme="dark"] [data-emotion="cansado"] { --mood-bg: #2d2619; --mood-line: #4a3e26; --mood-ink: #e8cf98; }
+:root[data-theme="dark"] [data-emotion="com-medo"] { --mood-bg: #162b28; --mood-line: #24453f; --mood-ink: #9ad8cd; }
+:root[data-theme="dark"] [data-emotion="grato"] { --mood-bg: #1f2819; --mood-line: #34442a; --mood-ink: #bddb9e; }
+:root[data-theme="dark"] [data-emotion="sem-direcao"] { --mood-bg: #2f221b; --mood-line: #4d372b; --mood-ink: #f0c3a4; }
+:root[data-theme="dark"] [data-emotion="com-raiva"] { --mood-bg: #311d1c; --mood-line: #522f2d; --mood-ink: #f2ada6; }
+
+:root[data-theme="dark"] .mood-chip:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .mood-verse {
+  border-color: var(--night-border);
+  background: #1f2521;
+}
+
+:root[data-theme="dark"] .mood-verse-text {
+  color: #e0ddd1;
+}
+
+:root[data-theme="dark"] .mood-action {
+  border-color: var(--night-border);
+  background: var(--paper);
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .mood-action:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .mood-action.is-saved {
+  border-color: #5a3431;
+  background: #2e1f1d;
+  color: var(--rose);
+}
+
+:root[data-theme="dark"] .mood-action.is-playing,
+:root[data-theme="dark"] .mood-action.is-playing:hover {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .mood-prayer {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+}
+
+:root[data-theme="dark"] .mood-prayer h3 {
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .mood-prayer-text {
+  color: #d6d2c2;
+}
+
+:root[data-theme="dark"] .mood-sheet-handle {
+  background: #3a413c;
 }
