@@ -1,4 +1,5 @@
 import { buildStudyPrompt } from './study-prompt.mjs';
+import { buildAskPrompt } from './ask.mjs';
 
 // Versão fixa do SDK no CDN do Firebase. Os três módulos precisam ser da MESMA versão,
 // porque o firebase-ai.js e o firebase-app-check.js importam o firebase-app.js desta pasta.
@@ -15,6 +16,20 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
 /** Erro com mensagem já pronta para a pessoa usuária (sem detalhes internos). */
 class StudyError extends Error {}
+
+// Mensagens que mudam entre o estudo e "Pergunte sobre o capítulo".
+const STUDY_MESSAGES = {
+  timeout: 'O estudo demorou demais. Tente novamente.',
+  generic: 'Não foi possível gerar o estudo.',
+  empty: 'O serviço não devolveu um estudo. Tente novamente.',
+  notConfigured: 'O estudo por IA não está configurado neste site.',
+};
+const ASK_MESSAGES = {
+  timeout: 'A resposta demorou demais. Tente novamente.',
+  generic: 'Não foi possível responder agora.',
+  empty: 'O serviço não devolveu uma resposta. Tente novamente.',
+  notConfigured: 'As perguntas com IA não estão configuradas neste site.',
+};
 
 /**
  * Indica se o endereço é o computador local.
@@ -92,15 +107,16 @@ function abortError() {
  * Converte falhas do SDK em mensagens para a pessoa usuária, sem expor detalhes internos.
  * @param {unknown} error Falha original.
  * @param {AbortSignal|undefined} signal Sinal de cancelamento da interface.
+ * @param {object} [messages] Textos do estudo (padrão) ou da pergunta.
  * @returns {Error} Erro com mensagem amigável, ou AbortError quando a pessoa cancelou.
  */
-function toStudyError(error, signal) {
+function toStudyError(error, signal, messages = STUDY_MESSAGES) {
   if (signal?.aborted) {
     return abortError();
   }
   // Sem cancelamento da pessoa, um AbortError do SDK significa tempo esgotado.
   if (error?.name === 'AbortError') {
-    return new StudyError('O estudo demorou demais. Tente novamente.');
+    return new StudyError(messages.timeout);
   }
   const status = error?.customErrorData?.status;
   if (status === 429) {
@@ -112,7 +128,7 @@ function toStudyError(error, signal) {
   if (status === 401 || status === 403) {
     return new StudyError('O pedido foi recusado pela verificação de segurança do site. Atualize a página e tente novamente.');
   }
-  return new StudyError('Não foi possível gerar o estudo.');
+  return new StudyError(messages.generic);
 }
 
 /**
@@ -161,15 +177,20 @@ export function createFirebaseStudy({
     return sdk.getGenerativeModel(ai, { model: config.model }, { timeout: timeoutMs });
   }
 
-  return async function requestStudy({ reference, text }, signal) {
+  /**
+   * Núcleo comum: envia um pedido pronto ao modelo e devolve o texto da resposta.
+   * @param {string} prompt Pedido montado (estudo ou pergunta).
+   * @param {AbortSignal|undefined} signal Cancelamento.
+   * @param {object} messages Textos de erro do estudo ou da pergunta.
+   * @returns {Promise<string>} Texto devolvido pela IA.
+   */
+  async function generate(prompt, signal, messages) {
     if (!isFirebaseStudyConfigured(config)) {
-      throw new StudyError('O estudo por IA não está configurado neste site.');
+      throw new StudyError(messages.notConfigured);
     }
     if (signal?.aborted) {
       throw abortError();
     }
-    // Só a referência e o texto da passagem entram no pedido; anotações e favoritos ficam de fora.
-    const prompt = buildStudyPrompt({ reference, text });
     let result;
     try {
       if (!modelPromise) {
@@ -187,21 +208,34 @@ export function createFirebaseStudy({
       }
       if (!signal?.aborted) {
         // O dono do site vê o motivo técnico no console do navegador (F12).
-        logger.error('[study] Falha no estudo por IA pelo Firebase.', error);
+        logger.error('[study] Falha no pedido à IA pelo Firebase.', error);
       }
-      throw toStudyError(error, signal);
+      throw toStudyError(error, signal, messages);
     }
 
-    let study = '';
+    let text = '';
     try {
-      study = result?.response?.text?.() ?? '';
+      text = result?.response?.text?.() ?? '';
     } catch (error) {
       // Resposta bloqueada ou sem texto: o SDK pode lançar erro ao ler o texto.
       logger.error('[study] O Firebase devolveu uma resposta sem texto.', error);
     }
-    if (typeof study !== 'string' || !study.trim()) {
-      throw new StudyError('O serviço não devolveu um estudo. Tente novamente.');
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new StudyError(messages.empty);
     }
-    return { study: study.trim() };
-  };
+    return text.trim();
+  }
+
+  // Estudo da passagem: só a referência e o texto entram no pedido; anotações e favoritos ficam de fora.
+  const requestStudy = async ({ reference, text }, signal) => ({
+    study: await generate(buildStudyPrompt({ reference, text }), signal, STUDY_MESSAGES),
+  });
+
+  // "Pergunte sobre o capítulo": mesmo modelo e mesma verificação do App Check, sem iniciar o
+  // Firebase de novo. Vai só o capítulo aberto, a pergunta e as duas últimas perguntas.
+  requestStudy.ask = async ({ reference, text, question, history = [] }, signal) => ({
+    answer: await generate(buildAskPrompt({ reference, text, question, history }), signal, ASK_MESSAGES),
+  });
+
+  return requestStudy;
 }

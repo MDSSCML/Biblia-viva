@@ -1,3 +1,5 @@
+import { MAX_HISTORY_ANSWER_LENGTH, MAX_HISTORY_TURNS, MAX_QUESTION_LENGTH } from './ask.mjs';
+
 /**
  * Valida apenas a passagem autorizada antes de chamar o provedor.
  */
@@ -21,6 +23,59 @@ export function createStudyHandler({ generateStudy }) {
       if (error?.code === 'NOT_CONFIGURED') return { status: 503, body: { error: 'Estudo por IA não configurado.' } };
       if (error?.code === 'TIMEOUT') return { status: 504, body: { error: 'O estudo demorou demais. Tente novamente.' } };
       return { status: 502, body: { error: 'Não foi possível gerar o estudo.' } };
+    }
+  };
+}
+
+/**
+ * Confere o pedido de pergunta: só o capítulo aberto, a pergunta e a conversa recente.
+ * Qualquer campo a mais, ou tamanho fora do limite, é recusado antes de chamar a IA.
+ * @param {unknown} body Corpo JSON recebido.
+ * @returns {boolean} true quando o pedido é válido.
+ */
+function isValidAsk(body) {
+  const text = (value, max) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+      || Object.keys(body).some((key) => !['reference', 'text', 'question', 'history'].includes(key))) {
+    return false;
+  }
+  if (!text(body.reference, 200) || !text(body.text, 100000) || !text(body.question, MAX_QUESTION_LENGTH)) {
+    return false;
+  }
+  const history = body.history ?? [];
+  return Array.isArray(history) && history.length <= MAX_HISTORY_TURNS && history.every((turn) => (
+    turn && typeof turn === 'object' && !Array.isArray(turn)
+    && Object.keys(turn).every((key) => ['question', 'answer'].includes(key))
+    && text(turn.question, MAX_QUESTION_LENGTH)
+    && text(turn.answer, MAX_HISTORY_ANSWER_LENGTH)
+  ));
+}
+
+/**
+ * Manipulador de "Pergunte sobre o capítulo" (POST /api/ask) no servidor local.
+ * @param {{generateAnswer: Function}} options Função que chama a IA com o pedido validado.
+ * @returns {Function} Manipulador no mesmo formato do estudo.
+ */
+export function createAskHandler({ generateAnswer }) {
+  return async ({ method, path, body, signal }) => {
+    if (path !== '/api/ask') return { status: 404, body: { error: 'Não encontrado.' } };
+    if (method !== 'POST') return { status: 405, body: { error: 'Método não permitido.' } };
+    if (!isValidAsk(body)) return { status: 400, body: { error: 'Pergunta inválida.' } };
+    try {
+      const answer = await generateAnswer({
+        reference: body.reference,
+        text: body.text,
+        question: body.question,
+        history: body.history ?? [],
+      }, signal);
+      if (typeof answer !== 'string' || !answer.trim()) throw new Error('Resposta vazia');
+      return { status: 200, body: { answer } };
+    } catch (error) {
+      // Nunca devolve detalhes externos: eles podem conter a chave ou o texto enviado.
+      if (error?.code === 'RATE_LIMIT') return { status: 429, body: { error: 'Limite de uso atingido. Tente novamente mais tarde.' } };
+      if (error?.code === 'NOT_CONFIGURED') return { status: 503, body: { error: 'Perguntas com IA não configuradas.' } };
+      if (error?.code === 'TIMEOUT') return { status: 504, body: { error: 'A resposta demorou demais. Tente novamente.' } };
+      return { status: 502, body: { error: 'Não foi possível responder agora.' } };
     }
   };
 }

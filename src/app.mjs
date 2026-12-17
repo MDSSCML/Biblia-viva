@@ -15,7 +15,7 @@ import {
   validateBackup,
 } from './bible-core.mjs';
 import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
-import { requestStudy as requestLocalStudy } from './study-client.mjs';
+import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
 import { runStudy, splitStudySections } from './study-ui.mjs';
@@ -54,6 +54,16 @@ import {
   resolveTextSize,
   stepTextSize,
 } from './text-size.mjs';
+import {
+  ASK_CONSENT_STORAGE_KEY,
+  ASK_ENABLED_STORAGE_KEY,
+  answerToPlainText,
+  buildAskHistory,
+  normalizeQuestion,
+  parseAskAnswer,
+  pickSuggestions,
+  resolveAskEnabled,
+} from './ask.mjs';
 import {
   READING_MODE_STORAGE_KEY,
   analyzeChapter,
@@ -129,6 +139,25 @@ const elements = {
   chapterPosition: document.querySelector('#chapter-position'),
   translationLabel: document.querySelector('#translation-label'),
   verseList: document.querySelector('#verse-list'),
+  // "Pergunte sobre o capítulo": chave, campo fixo e painel.
+  askSwitch: document.querySelector('#ask-switch'),
+  askSwitchState: document.querySelector('#ask-switch-state'),
+  askSwitchStatus: document.querySelector('#ask-switch-status'),
+  askDock: document.querySelector('#ask-dock'),
+  askOpen: document.querySelector('#ask-open'),
+  askOpenLabel: document.querySelector('#ask-open-label'),
+  askDialog: document.querySelector('#ask-dialog'),
+  askTitle: document.querySelector('#ask-title'),
+  closeAsk: document.querySelector('#close-ask'),
+  askContext: document.querySelector('#ask-context'),
+  askThread: document.querySelector('#ask-thread'),
+  askConsent: document.querySelector('#ask-consent'),
+  askConsentText: document.querySelector('#ask-consent-text'),
+  askConsentAccept: document.querySelector('#ask-consent-accept'),
+  askConsentDecline: document.querySelector('#ask-consent-decline'),
+  askForm: document.querySelector('#ask-form'),
+  askInput: document.querySelector('#ask-input'),
+  askSend: document.querySelector('#ask-send'),
   // Seletor "Texto" / "Conversa" (só aparece nos capítulos com conversa).
   readingMode: document.querySelector('#reading-mode'),
   readingModeText: document.querySelector('#reading-mode-text'),
@@ -270,6 +299,17 @@ const state = {
   conversation: null,
   // Versículo com a barra de ações aberta no modo conversa (null = nenhuma aberta).
   chatSelectedVerse: null,
+  // "Pergunte sobre o capítulo": chave ligada, consentimento dado, conversa do capítulo aberto
+  // (zerada ao trocar de capítulo, porque a IA só recebe o capítulo aberto) e pedido em andamento.
+  ask: {
+    enabled: true,
+    consent: false,
+    chapterKey: null,
+    turns: [],
+    controller: null,
+    pendingQuestion: '',
+    statusTimer: null,
+  },
   // Emoção aberta e versão que descarta respostas atrasadas ao trocar ou fechar a janela.
   moodEmotion: null,
   moodVersion: 0,
@@ -800,6 +840,8 @@ async function loadChapter(bookId, chapter, options = {}) {
     // Conversa do capítulo (null quando ele não tem o botão "Conversa").
     state.conversation = findChapterConversation(bookId, state.currentChapter, state.currentVerses);
     state.chatSelectedVerse = null;
+    // A IA só conhece o capítulo aberto: capítulo novo, conversa nova.
+    resetAskForChapter(`${bookId}:${state.currentChapter}`);
     // Se este capítulo já foi lido, o aviso aparece ao desenhar.
     state.chapterReadBefore = getChapterRecord(getReadingLog(), bookId, state.currentChapter);
     state.position = { bookId, chapter: state.currentChapter };
@@ -827,6 +869,7 @@ async function loadChapter(bookId, chapter, options = {}) {
     state.chapterReadBefore = null;
     state.conversation = null;
     renderReadingModeControl(false);
+    elements.askDock.hidden = true;
     renderReadNotice();
     renderEmptyVerses('Tente novamente ou escolha outro capítulo.');
     return false;
@@ -868,6 +911,7 @@ function populateChapterSelect(chapters) {
  */
 function renderChapter() {
   renderReadNotice();
+  renderAskDock();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
   // (favoritar ou anotar redesenha o capítulo).
@@ -911,6 +955,8 @@ function renderGlobalSearchResults() {
   const { term, total, results } = state.globalSearch;
   // Resultados da busca são sempre uma lista: sem seletor "Texto" / "Conversa" e sem balões.
   renderReadingModeControl(false);
+  // A pergunta é sobre um capítulo; nos resultados da busca o campo some.
+  elements.askDock.hidden = true;
   elements.verseList.classList.toggle('is-chat', false);
   elements.chapterTitle.textContent = 'Resultados da busca';
   elements.chapterPosition.textContent = `${total} resultado(s)`;
@@ -1305,6 +1351,412 @@ function initializeReadingMode() {
       }
     }
   });
+}
+
+/* ===================== Pergunte sobre o capítulo (IA guiada) ===================== */
+
+/**
+ * Diz se a IA pode ser usada nesta página (mesma regra do "Estudar com IA").
+ * @returns {boolean} true quando há Firebase configurado ou servidor local.
+ */
+function isAskAvailable() {
+  return STUDY_MODE !== 'unavailable';
+}
+
+/**
+ * Liga o recurso: lê a chave e o consentimento guardados e registra os eventos.
+ * @returns {void}
+ */
+function initializeAsk() {
+  let saved = null;
+  let consent = null;
+  try {
+    saved = localStorage.getItem(ASK_ENABLED_STORAGE_KEY);
+    consent = localStorage.getItem(ASK_CONSENT_STORAGE_KEY);
+  } catch {
+    saved = null;
+  }
+  state.ask.enabled = resolveAskEnabled(saved);
+  state.ask.consent = consent === 'sim';
+
+  // Site sem IA configurada: nem a chave nem o campo aparecem.
+  if (!isAskAvailable()) {
+    elements.askSwitch.hidden = true;
+    elements.askDock.hidden = true;
+    return;
+  }
+  renderAskSwitch();
+
+  elements.askSwitch.addEventListener('click', () => setAskEnabled(!state.ask.enabled));
+  elements.askOpen.addEventListener('click', openAsk);
+  elements.closeAsk.addEventListener('click', closeAsk);
+  elements.askForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    sendAskQuestion(elements.askInput.value);
+  });
+  elements.askConsentAccept.addEventListener('click', acceptAskConsent);
+  elements.askConsentDecline.addEventListener('click', () => {
+    // Não envia; a pergunta fica no campo para a pessoa decidir depois.
+    elements.askInput.value = state.ask.pendingQuestion;
+    state.ask.pendingQuestion = '';
+    elements.askConsent.hidden = true;
+  });
+  // Tocar fora do painel (no fundo escurecido) também fecha, como no "Como você está hoje?".
+  elements.askDialog.addEventListener('click', (event) => {
+    if (event.target !== elements.askDialog) {
+      return;
+    }
+    const box = elements.askDialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      closeAsk();
+    }
+  });
+  // Outra aba mudou a chave: acompanha.
+  window.addEventListener('storage', (event) => {
+    if (event.key === ASK_ENABLED_STORAGE_KEY) {
+      state.ask.enabled = resolveAskEnabled(event.newValue);
+      renderAskSwitch();
+      renderAskDock();
+    }
+  });
+}
+
+/**
+ * Mostra a chave ligada ou desligada.
+ * @returns {void}
+ */
+function renderAskSwitch() {
+  elements.askSwitch.setAttribute('aria-checked', String(state.ask.enabled));
+  elements.askSwitchState.textContent = state.ask.enabled ? 'Ligado' : 'Desligado';
+}
+
+/**
+ * Mostra o campo fixo só com a chave ligada, a IA disponível e um capítulo aberto.
+ * @returns {void}
+ */
+function renderAskDock() {
+  const visible = isAskAvailable() && state.ask.enabled && !state.globalSearch && state.currentVerses.length > 0;
+  elements.askDock.hidden = !visible;
+  if (visible) {
+    elements.askOpenLabel.textContent = `Pergunte sobre ${getBookName(state.currentBookId)} ${state.currentChapter}…`;
+  }
+}
+
+/**
+ * Liga ou desliga o recurso pela chave e avisa o que mudou.
+ * @param {boolean} enabled Novo estado.
+ * @returns {void}
+ */
+function setAskEnabled(enabled) {
+  state.ask.enabled = enabled;
+  try {
+    localStorage.setItem(ASK_ENABLED_STORAGE_KEY, enabled ? 'on' : 'off');
+  } catch (error) {
+    console.warn('[ask] Não foi possível salvar a chave das perguntas.', error);
+  }
+  if (!enabled) {
+    // Desligado: cancela o que estiver em andamento e fecha o painel.
+    state.ask.controller?.abort();
+    closeAsk();
+  }
+  renderAskSwitch();
+  renderAskDock();
+  // Aviso curto ao lado da chave (também lido por leitores de tela).
+  clearTimeout(state.ask.statusTimer);
+  elements.askSwitchStatus.textContent = enabled
+    ? 'Perguntas ligadas: o campo "Pergunte sobre este capítulo" fica no fim da tela.'
+    : 'Perguntas desligadas: o campo sumiu e nada é enviado à IA.';
+  state.ask.statusTimer = setTimeout(() => {
+    elements.askSwitchStatus.textContent = '';
+  }, 6000);
+}
+
+/**
+ * Capítulo novo: cancela a pergunta em andamento, fecha o painel e começa outra conversa.
+ * @param {string} chapterKey Livro e capítulo ("JON:4").
+ * @returns {void}
+ */
+function resetAskForChapter(chapterKey) {
+  if (state.ask.chapterKey === chapterKey) {
+    return;
+  }
+  state.ask.controller?.abort();
+  state.ask.controller = null;
+  state.ask.chapterKey = chapterKey;
+  state.ask.turns = [];
+  state.ask.pendingQuestion = '';
+  if (elements.askDialog.open) {
+    elements.askDialog.close();
+  }
+}
+
+/**
+ * Referência do capítulo aberto, como aparece para a pessoa ("Jonas 4").
+ * @returns {string} Referência.
+ */
+function askReference() {
+  return `${getBookName(state.currentBookId)} ${state.currentChapter}`;
+}
+
+/**
+ * Abre o painel de perguntas por cima da leitura.
+ * @returns {void}
+ */
+function openAsk() {
+  if (!state.ask.enabled || !isAskAvailable() || !state.currentVerses.length) {
+    return;
+  }
+  const reference = askReference();
+  elements.askTitle.textContent = `Pergunte sobre ${reference}`;
+  elements.askContext.textContent = `Sobre ${reference} · texto da BPM`;
+  elements.askInput.placeholder = `Pergunte sobre ${reference}…`;
+  elements.askConsent.hidden = true;
+  renderAskThread();
+  elements.askDialog.showModal();
+  // No computador o cursor já vai para o campo; no celular não, para o teclado não cobrir as sugestões.
+  if (window.matchMedia?.('(pointer: fine)').matches) {
+    elements.askInput.focus();
+  }
+}
+
+/**
+ * Fecha o painel; a conversa continua guardada enquanto o capítulo for o mesmo.
+ * @returns {void}
+ */
+function closeAsk() {
+  if (elements.askDialog.open) {
+    elements.askDialog.close();
+  }
+}
+
+/**
+ * Envia uma pergunta (digitada ou tocada nas sugestões).
+ * Na primeira vez, pede o consentimento antes de mandar qualquer coisa à IA.
+ * @param {string} rawQuestion Pergunta.
+ * @returns {Promise<void>}
+ */
+async function sendAskQuestion(rawQuestion) {
+  const question = normalizeQuestion(rawQuestion);
+  if (!question || state.ask.controller || !state.ask.enabled) {
+    return;
+  }
+  if (!state.ask.consent) {
+    state.ask.pendingQuestion = question;
+    elements.askConsentText.textContent = `Para responder, sua pergunta e o texto de ${askReference()} são enviados ao Google (Gemini). Não escreva dados pessoais.`;
+    elements.askConsent.hidden = false;
+    elements.askConsentAccept.focus();
+    return;
+  }
+
+  const chapterKey = state.ask.chapterKey;
+  const history = buildAskHistory(state.ask.turns);
+  const turn = { question, status: 'loading', parsed: null, answerText: '', error: '' };
+  state.ask.turns.push(turn);
+  elements.askInput.value = '';
+  const controller = new AbortController();
+  state.ask.controller = controller;
+  renderAskThread();
+
+  // Vai SÓ o capítulo aberto, a pergunta e as duas últimas perguntas da conversa.
+  const data = {
+    reference: askReference(),
+    text: state.currentVerses.map((verse) => `${verse.number} ${verse.text}`).join('\n'),
+    question,
+    history,
+  };
+  try {
+    const result = requestFirebaseStudy
+      ? await requestFirebaseStudy.ask(data, controller.signal)
+      : await requestLocalAnswer(data, fetch, controller.signal);
+    const parsed = parseAskAnswer(result.answer);
+    if (!parsed.sections.length) {
+      throw new Error('A IA não trouxe uma resposta. Tente de novo.');
+    }
+    turn.parsed = parsed;
+    turn.answerText = answerToPlainText(parsed);
+    turn.status = 'done';
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      // Cancelado (capítulo trocado ou chave desligada): a pergunta some.
+      state.ask.turns = state.ask.turns.filter((item) => item !== turn);
+    } else {
+      turn.status = 'error';
+      turn.error = error?.message || 'Não foi possível responder agora.';
+    }
+  } finally {
+    if (state.ask.controller === controller) {
+      state.ask.controller = null;
+    }
+  }
+  // Só redesenha se a pessoa ainda está no mesmo capítulo.
+  if (state.ask.chapterKey === chapterKey) {
+    renderAskThread();
+  }
+}
+
+/**
+ * A pessoa concordou: guarda o consentimento e envia a pergunta que estava esperando.
+ * @returns {void}
+ */
+function acceptAskConsent() {
+  state.ask.consent = true;
+  try {
+    localStorage.setItem(ASK_CONSENT_STORAGE_KEY, 'sim');
+  } catch (error) {
+    console.warn('[ask] Não foi possível salvar o consentimento.', error);
+  }
+  elements.askConsent.hidden = true;
+  const question = state.ask.pendingQuestion;
+  state.ask.pendingQuestion = '';
+  sendAskQuestion(question);
+}
+
+/**
+ * Desenha a conversa do capítulo: perguntas, respostas (com versículos tocáveis), carregando
+ * ou erro, e as sugestões. Todo texto da IA entra com textContent (nada vira HTML).
+ * @returns {void}
+ */
+function renderAskThread() {
+  const content = document.createDocumentFragment();
+  if (!state.ask.turns.length) {
+    const empty = document.createElement('p');
+    empty.className = 'ask-empty';
+    empty.textContent = `Pergunte o que quiser sobre ${askReference()}. A IA responde com base só neste capítulo e mostra os versículos.`;
+    content.append(empty);
+  }
+  for (const turn of state.ask.turns) {
+    const block = document.createElement('div');
+    block.className = 'ask-turn';
+    const question = document.createElement('p');
+    question.className = 'ask-question';
+    question.textContent = turn.question;
+    block.append(question);
+
+    if (turn.status === 'loading') {
+      const loading = document.createElement('p');
+      loading.className = 'ask-loading';
+      loading.textContent = 'Lendo o capítulo e pensando…';
+      block.append(loading);
+    } else if (turn.status === 'error') {
+      const error = document.createElement('div');
+      error.className = 'ask-error';
+      const message = document.createElement('p');
+      message.textContent = turn.error;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'text-button';
+      retry.textContent = 'Tentar de novo';
+      retry.addEventListener('click', () => {
+        state.ask.turns = state.ask.turns.filter((item) => item !== turn);
+        sendAskQuestion(turn.question);
+      });
+      error.append(message, retry);
+      block.append(error);
+    } else {
+      block.append(createAskAnswer(turn.parsed));
+    }
+    content.append(block);
+  }
+  // Sugestões no fim da conversa: rolam junto e não tiram espaço da resposta.
+  content.append(createAskSuggestions());
+  elements.askThread.replaceChildren(content);
+  // Rolagem: esperando resposta, mostra o fim (pergunta e "pensando"); com resposta nova,
+  // mostra o começo dela, para ler de cima para baixo.
+  const turnsShown = elements.askThread.querySelectorAll('.ask-turn');
+  const lastTurn = turnsShown[turnsShown.length - 1];
+  if (state.ask.controller || !lastTurn) {
+    elements.askThread.scrollTop = state.ask.controller ? elements.askThread.scrollHeight : 0;
+  } else {
+    elements.askThread.scrollTop = Math.max(0, lastTurn.offsetTop - 4);
+  }
+  const busy = Boolean(state.ask.controller);
+  elements.askSend.disabled = busy;
+  elements.askInput.disabled = busy;
+}
+
+/**
+ * Cria o cartão da resposta: seções (No texto, Contexto, Para pensar) e versículos citados
+ * como botões que levam até o versículo na leitura.
+ * @param {{sections: Array<{title: string|null, paragraphs: Array<Array<object>>}>}} parsed Resposta lida.
+ * @returns {HTMLElement} Cartão da resposta.
+ */
+function createAskAnswer(parsed) {
+  const answer = document.createElement('div');
+  answer.className = 'ask-answer';
+  for (const section of parsed.sections) {
+    if (section.title) {
+      const title = document.createElement('p');
+      title.className = 'ask-section-title';
+      title.textContent = section.title;
+      answer.append(title);
+    }
+    for (const segments of section.paragraphs) {
+      const paragraph = document.createElement('p');
+      for (const segment of segments) {
+        if (segment.type === 'text') {
+          paragraph.append(segment.text);
+          continue;
+        }
+        // Versículo de outro ponto do capítulo aberto (ou de outro capítulo do mesmo livro).
+        const exists = segment.chapter !== state.currentChapter
+          || state.currentVerses.some((verse) => verse.number === segment.verse);
+        if (!exists) {
+          paragraph.append(`[${segment.label}]`);
+          continue;
+        }
+        const ref = document.createElement('button');
+        ref.type = 'button';
+        ref.className = 'ask-ref';
+        ref.textContent = segment.label;
+        ref.setAttribute('aria-label', `Ir para ${getBookName(state.currentBookId)} ${segment.label}`);
+        ref.addEventListener('click', () => goToAskReference(segment));
+        paragraph.append(ref);
+      }
+      answer.append(paragraph);
+    }
+  }
+  return answer;
+}
+
+/**
+ * Sugestões: perguntas fixas no começo; depois de cada resposta, as que a IA mandou junto.
+ * Enquanto a IA responde, ficam escondidas.
+ * @returns {HTMLElement} Grupo de botões de sugestão.
+ */
+function createAskSuggestions() {
+  const group = document.createElement('div');
+  group.className = 'ask-suggestions';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Sugestões de perguntas');
+  const busy = Boolean(state.ask.controller);
+  const last = [...state.ask.turns].reverse().find((turn) => turn.status === 'done');
+  const suggestions = busy ? [] : pickSuggestions(last?.parsed?.suggestions ?? [], state.ask.turns.map((turn) => turn.question));
+  group.append(...suggestions.map((text) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ask-suggestion';
+    button.textContent = text;
+    button.addEventListener('click', () => sendAskQuestion(text));
+    return button;
+  }));
+  return group;
+}
+
+/**
+ * Toque num versículo citado: fecha o painel e leva até ele (destacado) na leitura.
+ * A conversa continua guardada se for o mesmo capítulo.
+ * @param {{chapter: number, verse: number}} reference Versículo citado.
+ * @returns {void}
+ */
+function goToAskReference(reference) {
+  closeAsk();
+  if (reference.chapter === state.currentChapter) {
+    state.focusedVerse = reference.verse;
+    renderChapter();
+    requestAnimationFrame(scrollToFocusedVerse);
+    return;
+  }
+  loadChapter(state.currentBookId, reference.chapter, { focusVerse: reference.verse });
 }
 
 /**
@@ -3424,6 +3876,7 @@ initializeStickyReader();
 initializeTheme();
 initializeTextSize();
 initializeReadingMode();
+initializeAsk();
 initializeStreak();
 bindEvents();
 initializeDailyVerse();

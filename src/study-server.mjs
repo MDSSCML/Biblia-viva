@@ -1,5 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { createStudyHandler } from './study-handler.mjs';
+import { createAskHandler, createStudyHandler } from './study-handler.mjs';
+
+// Rotas da IA: aceitam só POST JSON da própria página (mesma origem).
+const API_PATHS = new Set(['/api/study', '/api/ask']);
 
 // Uma lista fechada impede que arquivos de configuração ou código do servidor sejam publicados.
 const PUBLIC_FILES = new Map([
@@ -22,6 +25,8 @@ const PUBLIC_FILES = new Map([
   ['/src/text-size.mjs', ['./text-size.mjs', 'text/javascript; charset=utf-8']],
   // Modo conversa do leitor (seletor "Texto" / "Conversa").
   ['/src/conversation.mjs', ['./conversation.mjs', 'text/javascript; charset=utf-8']],
+  // "Pergunte sobre o capítulo": pedido guiado à IA e leitura da resposta.
+  ['/src/ask.mjs', ['./ask.mjs', 'text/javascript; charset=utf-8']],
   // Ofensiva de leitura (dias seguidos e congelamentos) e registro dos capítulos lidos.
   ['/src/reading-log.mjs', ['./reading-log.mjs', 'text/javascript; charset=utf-8']],
   ['/src/streak.mjs', ['./streak.mjs', 'text/javascript; charset=utf-8']],
@@ -36,7 +41,7 @@ export function checkRequest({ method, url, headers }, port) {
   // Os dois nomes locais preservam suas próprias origens sem permitir DNS rebinding.
   if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return 403;
   const path = url.split('?')[0];
-  if (path === '/api/study') {
+  if (API_PATHS.has(path)) {
     if (method !== 'POST') return 405;
     if (headers.origin !== `http://${host}`
         || !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(headers['content-type'] || '')
@@ -56,8 +61,16 @@ function sendJson(response, status, body) {
 /**
  * Cria um manipulador injetável sem abrir porta; só o executável inicia o servidor.
  */
-export function createRequestListener({ port, generateStudy }) {
+export function createRequestListener({ port, generateStudy, generateAnswer }) {
   const handleStudy = createStudyHandler({ generateStudy });
+  // Sem generateAnswer (ex.: testes antigos), a pergunta responde como "não configurada".
+  const handleAsk = createAskHandler({
+    generateAnswer: generateAnswer ?? (async () => {
+      const error = new Error('Não configurado');
+      error.code = 'NOT_CONFIGURED';
+      throw error;
+    }),
+  });
   return async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -68,7 +81,7 @@ export function createRequestListener({ port, generateStudy }) {
       return;
     }
     const path = request.url.split('?')[0];
-    if (path !== '/api/study') {
+    if (!API_PATHS.has(path)) {
       try {
         const [file, type] = PUBLIC_FILES.get(path);
         const contents = await readFile(new URL(file, import.meta.url));
@@ -95,7 +108,8 @@ export function createRequestListener({ port, generateStudy }) {
         chunks.push(chunk);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      const result = await handleStudy({ method: request.method, path, body, signal: controller.signal });
+      const handler = path === '/api/ask' ? handleAsk : handleStudy;
+      const result = await handler({ method: request.method, path, body, signal: controller.signal });
       sendJson(response, result.status, result.body);
     } catch {
       sendJson(response, 400, { error: 'Requisição inválida.' });

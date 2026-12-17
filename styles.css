@@ -1071,6 +1071,20 @@ h1 {
   margin: 14px 1.5rem 1rem;
 }
 
+/* Linha das ferramentas de IA: "Estudar capítulo com IA" e a chave "Perguntas com IA". */
+.ai-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 14px 1.5rem 1rem;
+}
+
+.ai-tools .study-chapter {
+  margin: 0;
+}
+
 .study-dialog {
   width: min(760px, calc(100% - 32px));
   max-height: min(88vh, 880px);
@@ -3341,6 +3355,448 @@ h1 {
 }
 
 /* ==========================================================================
+   Pergunte sobre o capítulo (IA guiada)
+   Chave "Perguntas com IA", campo fixo embaixo da leitura e painel de perguntas.
+   O texto das perguntas e respostas acompanha o botão "Aa" (--reading-scale).
+   ========================================================================== */
+
+/* Chave liga/desliga: o texto e a trilha fazem parte do mesmo botão (área de toque maior). */
+.ask-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ask-switch[hidden] {
+  display: none;
+}
+
+.ask-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: #b9bfb6;
+  transition: background-color 150ms ease;
+}
+
+.ask-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 150ms ease;
+}
+
+.ask-switch[aria-checked="true"] .ask-switch-track {
+  background: var(--green);
+}
+
+.ask-switch[aria-checked="true"] .ask-switch-thumb {
+  transform: translateX(18px);
+}
+
+.ask-switch-state {
+  min-width: 5.2em;
+  color: #59605a;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.ask-switch:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Aviso curto que aparece ao ligar ou desligar. */
+.ask-switch-status {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #4f574f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ask-switch-status:empty {
+  display: none;
+}
+
+/* Campo fixo: fica preso embaixo da tela enquanto a pessoa lê o capítulo. */
+.ask-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  padding: 10px 1.5rem 12px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 -10px 24px rgba(37, 52, 45, 0.06);
+}
+
+.ask-dock[hidden] {
+  display: none;
+}
+
+.ask-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 6px 0 16px;
+  border: 1.5px solid #d3dbd4;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #59605a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+}
+
+.ask-open:hover {
+  border-color: #aebdb1;
+}
+
+.ask-open:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.ask-open-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-spark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  fill: var(--gold);
+}
+
+.ask-open-send,
+.ask-send {
+  display: grid;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #294b3b;
+  color: #fffefa;
+}
+
+.ask-open-send svg,
+.ask-send svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Painel: aproveita o bottom sheet do "Como você está hoje?" e organiza em coluna. */
+.ask-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(80vh, 720px);
+  overflow: hidden;
+}
+
+.ask-sheet .dialog-heading h2 {
+  font-size: 22px;
+}
+
+.ask-context {
+  align-self: flex-start;
+  margin: 8px 0 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1ede3;
+  color: #4d554d;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ask-thread {
+  /* position: relative faz o offsetTop das mensagens contar a partir da conversa (rolagem). */
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 2px 2px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ask-empty {
+  margin: 6px 0;
+  color: #4d554d;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.ask-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ask-question {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px 18px 6px 18px;
+  background: #294b3b;
+  color: #fffefa;
+  font-size: calc(15.5px * var(--reading-scale));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ask-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 18px 18px 18px 6px;
+  background: #f6f2e8;
+  color: var(--ink);
+  font-size: calc(15.5px * var(--reading-scale));
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.ask-answer p {
+  margin: 0;
+}
+
+.ask-answer .ask-section-title {
+  margin-top: 6px;
+  color: #6b4e1e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.ask-answer .ask-section-title:first-child {
+  margin-top: 0;
+}
+
+/* Versículo citado: botão que leva até ele na leitura. */
+.ask-ref {
+  min-height: 26px;
+  margin: 0 1px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #e1ebe2;
+  color: #294b3b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8em;
+  font-weight: 700;
+  vertical-align: 0.05em;
+}
+
+.ask-ref:hover {
+  background: #d3e2d5;
+}
+
+.ask-ref:focus-visible,
+.ask-suggestion:focus-visible,
+.ask-send:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.ask-loading {
+  align-self: flex-start;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 6px;
+  background: #f6f2e8;
+  color: #4d554d;
+  font-size: 14px;
+}
+
+.ask-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fbefeb;
+  color: #7a3026;
+  font-size: 14.5px;
+}
+
+.ask-error p {
+  margin: 0;
+}
+
+.ask-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ask-suggestions:empty {
+  display: none;
+}
+
+.ask-suggestion {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: #e9f0e9;
+  color: #294b3b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.ask-suggestion:hover {
+  background: #dce8dd;
+}
+
+/* Consentimento (uma vez só, antes da primeira pergunta). */
+.ask-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #ead9b6;
+  border-radius: 12px;
+  background: #fbf5e9;
+}
+
+.ask-consent[hidden] {
+  display: none;
+}
+
+.ask-consent-text {
+  margin: 0;
+  color: #4a3a1e;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ask-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.ask-consent-actions .primary-button {
+  min-height: 40px;
+}
+
+.ask-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin-top: 12px;
+  padding: 0 6px 0 16px;
+  border: 1.5px solid #d3dbd4;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.ask-form:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(53, 93, 75, 0.16);
+}
+
+.ask-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  /* 16px evita que o iPhone dê zoom ao tocar no campo. */
+  font-size: 16px;
+}
+
+.ask-input::placeholder {
+  color: #6b736b;
+}
+
+.ask-send {
+  cursor: pointer;
+}
+
+.ask-send:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.ask-footnote {
+  margin: 8px 0 0;
+  color: #5f665f;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .ai-tools {
+    margin-right: 18px;
+    margin-left: 18px;
+  }
+
+  .ask-dock {
+    padding: 8px 12px 10px;
+  }
+
+  .ask-sheet[open] {
+    height: 86vh;
+  }
+
+  @supports (height: 100dvh) {
+    .ask-sheet[open] {
+      height: 86dvh;
+    }
+  }
+}
+
+/* ==========================================================================
    Modo noturno
    Ativado por data-theme="dark" na tag <html> (src/theme-boot.js e src/theme.mjs).
    Tons escuros e quentes, puxados para o verde do app, para cansar menos a vista à noite.
@@ -4115,4 +4571,108 @@ h1 {
 
 :root[data-theme="dark"] .chat-actions-close:hover {
   background: var(--night-hover);
+}
+
+/* ---------- Pergunte sobre o capítulo ---------- */
+
+:root[data-theme="dark"] .ask-switch {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .ask-switch-track {
+  background: #4a524c;
+}
+
+:root[data-theme="dark"] .ask-switch[aria-checked="true"] .ask-switch-track {
+  background: var(--night-fill);
+}
+
+:root[data-theme="dark"] .ask-switch-thumb {
+  background: #f4f2ea;
+}
+
+:root[data-theme="dark"] .ask-switch-state,
+:root[data-theme="dark"] .ask-switch-status {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .ask-dock {
+  border-top-color: var(--night-border);
+  background: var(--paper);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .ask-open,
+:root[data-theme="dark"] .ask-form {
+  border-color: var(--night-border);
+  background: #161b18;
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .ask-open-send,
+:root[data-theme="dark"] .ask-send {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .ask-context {
+  background: var(--night-surface);
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .ask-empty,
+:root[data-theme="dark"] .ask-loading {
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .ask-question {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .ask-answer,
+:root[data-theme="dark"] .ask-loading {
+  background: var(--night-surface);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .ask-answer .ask-section-title {
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .ask-ref,
+:root[data-theme="dark"] .ask-suggestion {
+  background: #24352b;
+  color: #cfe3d3;
+}
+
+:root[data-theme="dark"] .ask-ref:hover,
+:root[data-theme="dark"] .ask-suggestion:hover {
+  background: #2d4236;
+}
+
+:root[data-theme="dark"] .ask-error {
+  background: #2c1f1d;
+  color: #f2c1b8;
+}
+
+:root[data-theme="dark"] .ask-consent {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+}
+
+:root[data-theme="dark"] .ask-consent-text {
+  color: #e8d6b4;
+}
+
+:root[data-theme="dark"] .ask-input {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .ask-input::placeholder {
+  color: var(--night-faint);
+}
+
+:root[data-theme="dark"] .ask-footnote {
+  color: var(--night-soft);
 }

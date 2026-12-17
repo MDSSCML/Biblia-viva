@@ -188,7 +188,18 @@
               <button id="read-notice-next" class="read-notice-button" type="button" hidden></button>
             </div>
 
-            <button id="study-chapter" class="secondary-button study-chapter" type="button" disabled>✦ Estudar capítulo com IA</button>
+            <!-- Ferramentas de IA do capítulo: estudo completo e a chave das perguntas rápidas. -->
+            <div class="ai-tools">
+              <button id="study-chapter" class="secondary-button study-chapter" type="button" disabled>✦ Estudar capítulo com IA</button>
+              <!-- Chave "Perguntas com IA": liga e desliga o campo "Pergunte sobre este capítulo".
+                   Desligada, nada é enviado à IA e o campo some. app.mjs guarda a escolha. -->
+              <button id="ask-switch" class="ask-switch" type="button" role="switch" aria-checked="true" aria-describedby="ask-switch-status">
+                <span class="ask-switch-text">Perguntas com IA</span>
+                <span class="ask-switch-track" aria-hidden="true"><span class="ask-switch-thumb"></span></span>
+                <span id="ask-switch-state" class="ask-switch-state" aria-hidden="true">Ligado</span>
+              </button>
+              <p id="ask-switch-status" class="ask-switch-status" role="status" aria-live="polite"></p>
+            </div>
             <div id="search-summary" class="search-summary" hidden>
               <span id="search-summary-text"></span>
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
@@ -200,6 +211,17 @@
                 <button id="previous-chapter-bottom" class="icon-button" type="button" aria-label="Capítulo anterior" disabled>←</button>
                 <button id="next-chapter-bottom" class="icon-button" type="button" aria-label="Próximo capítulo" disabled>→</button>
               </div>
+            </div>
+            <!-- Campo fixo "Pergunte sobre este capítulo": fica preso embaixo da tela enquanto se lê
+                 e abre o painel de perguntas. Só aparece com a chave "Perguntas com IA" ligada. -->
+            <div id="ask-dock" class="ask-dock" hidden>
+              <button id="ask-open" class="ask-open" type="button" aria-haspopup="dialog" aria-controls="ask-dialog">
+                <svg class="ask-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1z"></path></svg>
+                <span id="ask-open-label" class="ask-open-label">Pergunte sobre este capítulo…</span>
+                <span class="ask-open-send" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+                </span>
+              </button>
             </div>
           </section>
           <p class="source-caption">Leitura de capítulos: bible-api.com · Busca textual: corpus BPM local do eBible.org, domínio público.</p>
@@ -346,6 +368,38 @@
     <div id="streak-toast" class="streak-toast" role="status" aria-live="polite" hidden></div>
 
     <!-- Janela de acolhimento: bottom sheet no celular, diálogo centralizado em telas maiores. -->
+    <!-- Pergunte sobre o capítulo: painel por cima da leitura (usa o formato de bottom sheet do
+         "Como você está hoje?"). Perguntas, respostas e sugestões são preenchidas por app.mjs. -->
+    <dialog id="ask-dialog" class="note-dialog mood-sheet ask-sheet" aria-labelledby="ask-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">PERGUNTE ENQUANTO LÊ</p>
+          <h2 id="ask-title">Pergunte sobre o capítulo</h2>
+        </div>
+        <button id="close-ask" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p id="ask-context" class="ask-context"></p>
+      <!-- Conversa: perguntas, respostas e, no fim, as sugestões (fixas no começo; depois, as da IA). -->
+      <div id="ask-thread" class="ask-thread" aria-live="polite"></div>
+      <!-- Consentimento: pedido uma vez, antes da primeira pergunta enviada à IA. -->
+      <div id="ask-consent" class="ask-consent" hidden>
+        <p id="ask-consent-text" class="ask-consent-text"></p>
+        <div class="ask-consent-actions">
+          <button id="ask-consent-accept" class="primary-button" type="button">Concordo e perguntar</button>
+          <button id="ask-consent-decline" class="text-button" type="button">Agora não</button>
+        </div>
+      </div>
+      <form id="ask-form" class="ask-form">
+        <label class="sr-only" for="ask-input">Sua pergunta sobre o capítulo</label>
+        <input id="ask-input" class="ask-input" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="Pergunte sobre este capítulo…">
+        <button id="ask-send" class="ask-send" type="submit" aria-label="Enviar pergunta">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+        </button>
+      </form>
+      <p class="ask-footnote">Respostas da IA com base só neste capítulo (BPM). Confira sempre no texto.</p>
+    </dialog>
+
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">
       <span class="mood-sheet-handle" aria-hidden="true"></span>
       <div class="dialog-heading">

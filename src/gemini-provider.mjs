@@ -13,8 +13,9 @@ function failure(code) {
 
 /**
  * Isola a chave no servidor e limita o tempo mesmo se o transporte não cooperar.
+ * buildPrompt escolhe o pedido: o do estudo (padrão) ou o de "Pergunte sobre o capítulo".
  */
-export function createGeminiGenerator({ apiKey, transport = fetch, timeoutMs = 45000 }) {
+export function createGeminiGenerator({ apiKey, transport = fetch, timeoutMs = 45000, buildPrompt = buildStudyPrompt }) {
   return async (passage, signal) => {
     if (typeof apiKey !== 'string' || !apiKey.trim()) throw failure('NOT_CONFIGURED');
     const controller = new AbortController();
@@ -38,8 +39,8 @@ export function createGeminiGenerator({ apiKey, transport = fetch, timeoutMs = 4
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
-            // Mesmo pedido usado pelo caminho do Firebase (study-prompt.mjs).
-            contents: [{ parts: [{ text: buildStudyPrompt(passage) }] }],
+            // Mesmo pedido usado pelo caminho do Firebase (study-prompt.mjs ou ask.mjs).
+            contents: [{ parts: [{ text: buildPrompt(passage) }] }],
           }),
           signal: controller.signal,
         });

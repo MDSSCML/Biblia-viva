@@ -1,10 +1,13 @@
 import { createServer } from 'node:http';
 import { createGeminiGenerator } from './src/gemini-provider.mjs';
+import { buildAskPrompt } from './src/ask.mjs';
 import { createRequestListener } from './src/study-server.mjs';
 
 const port = 4173;
 const generateStudy = createGeminiGenerator({ apiKey: process.env.GEMINI_API_KEY });
-const server = createServer(createRequestListener({ port, generateStudy }));
+// "Pergunte sobre o capítulo": mesma chave, outro pedido (ask.mjs).
+const generateAnswer = createGeminiGenerator({ apiKey: process.env.GEMINI_API_KEY, buildPrompt: buildAskPrompt });
+const server = createServer(createRequestListener({ port, generateStudy, generateAnswer }));
 server.requestTimeout = 60000;
 server.headersTimeout = 15000;
 server.on('error', () => {
