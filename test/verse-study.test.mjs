@@ -29,7 +29,15 @@ test('versículo a fundo: o pedido explica frase por frase, sem inventar, com o 
   assert.ok(titles.every((title, index) => index === 0 || prompt.indexOf(title) > prompt.indexOf(titles[index - 1])));
   // Regras contra invenção.
   assert.match(prompt, /Não invente nada/);
-  assert.match(prompt, /Só cite uma palavra em hebraico ou grego quando tiver certeza/);
+  assert.match(prompt, /Só cite uma palavra em hebraico, aramaico ou grego quando tiver certeza/);
+  assert.match(prompt, /Não acrescente detalhes só para enriquecer/);
+  assert.match(prompt, /Referências: só passagens que você tem certeza de que existem/);
+  // Mais informação: o livro, o momento, o mundo do texto, as palavras e as ligações.
+  assert.match(prompt, /rica em informação/);
+  assert.match(prompt, /O livro: que tipo de texto é/);
+  assert.match(prompt, /O mundo do texto: pessoas, lugares, povos, costumes/);
+  assert.match(prompt, /normalmente entre 400 e 800 palavras/);
+  assert.match(prompt, /Não encha linguiça/);
   assert.match(prompt, /Não cite frases de estudiosos, pregadores ou livros/);
   assert.match(prompt, /Se não tiver certeza de nenhuma, deixe esta parte de fora/);
   assert.match(prompt, /sem escolher um lado/);

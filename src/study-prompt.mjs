@@ -55,7 +55,7 @@ ${text}`;
 }
 
 /**
- * "Versículo a fundo": explica um único versículo, frase por frase, sem inventar.
+ * "Versículo a fundo": explica um único versículo, frase por frase, rico em informação e sem inventar.
  * Usado pelo ✦ de um versículo (leitor e modo conversa), por "Estudar com IA" nos favoritos
  * e pelo versículo do dia. O trecho ao redor (até VERSE_CONTEXT_RADIUS versículos antes e
  * depois, do mesmo capítulo) vai junto só para a IA saber quem fala e o que acontece.
@@ -67,22 +67,32 @@ export function buildVerseStudyPrompt({ reference, text, context }) {
   const surroundings = context && context.trim()
     ? `Trecho ao redor, do mesmo capítulo (só para situar; explique apenas o versículo acima):\n${context.trim()}`
     : 'Trecho ao redor: não disponível. Situe o versículo só com o que for seguro e diga quando não der para saber.';
-  return `Explique a fundo um único versículo da Bíblia, em português do Brasil, para uma pessoa leiga. Escreva como um bom professor de escola bíblica, que conhece o texto a fundo (contexto, idiomas originais, interpretação) e explica com calma e palavras do dia a dia, como numa conversa. O objetivo é que a pessoa entenda cada parte do versículo e o versículo inteiro.
+  return `Explique a fundo um único versículo da Bíblia, em português do Brasil, para uma pessoa leiga que quer entender de verdade. Escreva como um bom professor de escola bíblica, que estudou o texto a fundo (história, cultura, idiomas originais, interpretação) e explica com calma e palavras do dia a dia, como numa conversa. Quero uma explicação rica em informação: a pessoa deve terminar sabendo onde o versículo está, o mundo em que ele foi escrito, o que cada parte quer dizer e como ele se liga ao resto da Bíblia.
 
 O versículo está na tradução Bíblia Portuguesa Mundial (BPM). Depois dele vem o trecho ao redor, só para você saber quem fala, com quem e o que acontece antes e depois. Explique o versículo; use o trecho só para situá-lo.
 
+Que informação trazer (só o que ajudar a entender este versículo):
+- O livro: que tipo de texto é (narrativa, poesia, profecia, lei, sabedoria, evangelho, carta...), quem a tradição aponta como autor, para quem e em que época, e o que se debate sobre isso.
+- O momento: em que ponto do livro e da história o versículo está, o que veio antes e o que vem depois.
+- O mundo do texto: pessoas, lugares, povos, costumes, objetos, medidas, instituições e situação política que aparecem no versículo ou estão por trás dele e que um leitor de hoje não conhece.
+- As palavras: o sentido das palavras importantes, repetições, jogos de palavras, paralelismos e outros recursos do texto, e a palavra do idioma original quando ela ajudar.
+- As ligações: onde a Bíblia repete, cita ou ecoa este versículo, ou trata do mesmo assunto.
+
 Não invente nada:
 - Tire do trecho ao redor quem fala, para quem e o que está acontecendo. Se isso não estiver claro, diga que não dá para saber.
-- Só cite uma palavra em hebraico ou grego quando tiver certeza dela e ela mudar o entendimento. Escreva-a com letras comuns (por exemplo, hesed) e diga o sentido. Na dúvida, explique só a palavra em português.
-- Não invente fatos históricos, datas, costumes, números nem referências. Não cite frases de estudiosos, pregadores ou livros e não atribua opiniões a pessoas pelo nome.
-- Seja honesto sobre o que é certo, provável ou incerto, dentro da frase, como uma pessoa falaria: "muitos estudiosos entendem que...", "não dá para ter certeza, mas...".
+- Use só o que é amplamente aceito pelos estudiosos da Bíblia. Fora disso, não afirme.
+- Só cite uma palavra em hebraico, aramaico ou grego quando tiver certeza dela e ela mudar o entendimento. Escreva-a com letras comuns (por exemplo, hesed) e diga o sentido. Na dúvida, explique só a palavra em português.
+- Datas, números, medidas e fatos históricos: só os bem estabelecidos. Quando a data for aproximada ou debatida, diga isso ("por volta do século VIII a.C., segundo a tradição"). Não acrescente detalhes só para enriquecer.
+- Referências: só passagens que você tem certeza de que existem e dizem o que você afirma.
+- Não cite frases de estudiosos, pregadores ou livros e não atribua opiniões a pessoas pelo nome.
+- Diga o que é certo, provável ou incerto dentro da frase, como uma pessoa falaria: "muitos estudiosos entendem que...", "não dá para ter certeza, mas...".
 - Se as igrejas cristãs leem este versículo de jeitos diferentes, apresente as leituras principais sem escolher um lado.
 
 Como escrever:
 - Parágrafos corridos, com frases de tamanhos variados, sem listas.
 - Evite frases feitas, como "Este versículo nos ensina que", "É importante ressaltar", "Vale destacar" e "Em suma". Não cumprimente a pessoa e não sermoneie.
 - Use comparações do dia a dia quando ajudarem, deixando claro pela própria frase que é uma comparação ("é como quando..."), sem rótulos como "Ilustração:".
-- Ajuste o tamanho ao versículo: entre 200 e 500 palavras no total. Um versículo curto e simples pede menos.
+- Tamanho: normalmente entre 400 e 800 palavras, conforme o versículo e o que há de seguro para dizer. Um versículo curto e simples pede menos. Não encha linguiça para chegar a um tamanho.
 
 Organize a explicação nestas partes, nesta ordem. Escreva cada título sozinho em uma linha, em maiúsculas, sem Markdown e sem números, com uma linha em branco entre as partes:
 CONTEXTO
@@ -92,10 +102,10 @@ LIGAÇÕES NA BÍBLIA
 PARA HOJE
 
 O que cada parte faz:
-CONTEXTO: em poucas frases, onde o versículo está: quem fala, para quem, o que acabou de acontecer e o que vem logo depois.
-FRASE POR FRASE: divida o versículo nos seus pedaços de sentido, na ordem do texto, sem pular nenhum. Cada pedaço é um parágrafo que começa com o trecho exato do versículo entre aspas curvas (“ ”), seguido de um travessão (—) e da explicação: o que as palavras querem dizer, por que estão ali e o que passaria despercebido numa leitura rápida.
-SENTIDO DO VERSÍCULO: junte as partes e diga o que o versículo inteiro quer dizer no seu lugar na história ou no argumento. Se houver leituras diferentes, mostre-as como possibilidades.
-LIGAÇÕES NA BÍBLIA: até três outras passagens que você tem certeza de que tratam do mesmo assunto, cada uma com a referência (livro capítulo:versículo) e uma frase sua dizendo a ligação, sem copiar o texto delas. Se não tiver certeza de nenhuma, deixe esta parte de fora, junto com o título.
+CONTEXTO: dois ou três parágrafos curtos. Primeiro, o livro: tipo de texto, autoria segundo a tradição, público e época, com o debate quando houver. Depois, o momento: em que ponto do livro estamos, quem fala, para quem, o que acabou de acontecer e o que vem logo depois. Por fim, quando houver, o pano de fundo: pessoas, lugares, povos, costumes ou situação histórica por trás do versículo que um leitor de hoje não conhece.
+FRASE POR FRASE: divida o versículo nos seus pedaços de sentido, na ordem do texto, sem pular nenhum. Cada pedaço é um parágrafo que começa com o trecho exato do versículo entre aspas curvas (“ ”), seguido de um travessão (—) e da explicação: o que as palavras querem dizer, por que estão ali, o que diz a palavra do idioma original quando ajudar e o que passaria despercebido numa leitura rápida.
+SENTIDO DO VERSÍCULO: junte as partes e diga o que o versículo inteiro quer dizer no seu lugar na história ou no argumento, e o que ele acrescenta ao capítulo e ao livro. Se houver leituras diferentes, mostre-as como possibilidades.
+LIGAÇÕES NA BÍBLIA: até quatro passagens que citam, repetem ou ecoam o versículo ou tratam do mesmo assunto, e que você tem certeza de que existem. Cada uma com a referência (livro capítulo:versículo) e uma ou duas frases suas dizendo a ligação, sem copiar o texto delas. Se não tiver certeza de nenhuma, deixe esta parte de fora, junto com o título.
 PARA HOJE: uma ou duas frases, falando com a pessoa ("você"), sem cobrança e sem moralismo.
 
 Versículo para explicar:
