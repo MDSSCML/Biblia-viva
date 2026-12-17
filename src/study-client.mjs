@@ -7,7 +7,13 @@ export async function requestStudy(data, transport = fetch, signal) {
     response = await transport('/api/study', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reference: data.reference, text: data.text }),
+      // Capítulo: só referência e texto. Versículo: também o tipo e o trecho ao redor.
+      body: JSON.stringify({
+        reference: data.reference,
+        text: data.text,
+        ...(data.kind ? { kind: data.kind } : {}),
+        ...(data.context ? { context: data.context } : {}),
+      }),
       signal,
     });
   } catch (error) {

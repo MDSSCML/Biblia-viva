@@ -227,8 +227,10 @@ export function createFirebaseStudy({
   }
 
   // Estudo da passagem: só a referência e o texto entram no pedido; anotações e favoritos ficam de fora.
-  const requestStudy = async ({ reference, text }, signal) => ({
-    study: await generate(buildStudyPrompt({ reference, text }), signal, STUDY_MESSAGES),
+  // Num versículo (kind 'verse'), entra também o trecho ao redor, e buildStudyPrompt usa o pedido
+  // "versículo a fundo".
+  const requestStudy = async ({ reference, text, kind, context }, signal) => ({
+    study: await generate(buildStudyPrompt({ reference, text, kind, context }), signal, STUDY_MESSAGES),
   });
 
   // "Pergunte sobre o capítulo": mesmo modelo e mesma verificação do App Check, sem iniciar o

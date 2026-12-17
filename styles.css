@@ -1274,7 +1274,8 @@ h1 {
 
 .study-result-kicker {
   margin: 0 0 5px;
-  color: #6f866f;
+  /* Contraste AA sobre o fundo verde-claro do cabeçalho. */
+  color: #50684f;
   font-size: 10px;
   font-weight: 750;
   letter-spacing: 1.7px;
@@ -1290,7 +1291,7 @@ h1 {
 
 .study-result-summary {
   margin: 5px 0 0;
-  color: #6b756c;
+  color: #5b655c;
   font-size: 13px;
   line-height: 1.55;
 }
@@ -1348,6 +1349,26 @@ h1 {
 
 .study-section-copy p + p {
   margin-top: 12px;
+}
+
+/* "Versículo a fundo": cada parágrafo de "Frase por frase" começa com o trecho citado. */
+/* .note-verse (mais abaixo no arquivo) deixava o texto da passagem claro demais na janela do estudo. */
+.study-dialog .study-passage {
+  color: #465348;
+}
+
+.study-section-copy .study-piece + .study-piece {
+  margin-top: 16px;
+}
+
+.study-quote {
+  display: block;
+  margin-bottom: 3px;
+  color: #2f4938;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.04em;
+  font-weight: 700;
+  line-height: 1.55;
 }
 
 .study-subsection {
@@ -4675,4 +4696,9 @@ h1 {
 
 :root[data-theme="dark"] .ask-footnote {
   color: var(--night-soft);
+}
+
+/* Trecho citado do "versículo a fundo" no modo noturno. */
+:root[data-theme="dark"] .study-quote {
+  color: var(--night-green-text);
 }

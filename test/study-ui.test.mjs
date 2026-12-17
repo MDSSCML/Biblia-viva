@@ -167,12 +167,20 @@ test('solicita estudo cuidadoso com estrutura fixa e instruções de interpreta�
   assert.ok(titles.every((title) => prompt.includes(title)));
   assert.ok(titles.every((title, index) => index === 0 || prompt.indexOf(title) > prompt.indexOf(titles[index - 1])));
   assert.ok(prompt.includes('Salmos 23\nO Senhor é meu pastor.'));
-  assert.match(prompt, /português do Brasil para leitores leigos e pequenos grupos/);
+  // Público, honestidade e cuidado com o texto continuam pedidos.
+  assert.match(prompt, /português do Brasil, para uma pessoa leiga ou um pequeno grupo/);
+  assert.match(prompt, /Seja honesto sobre o que é certo, provável ou incerto/);
+  assert.match(prompt, /Não invente dados/);
   assert.match(prompt, /autoria, data ou destinatários forem debatidos ou desconhecidos/);
-  assert.match(prompt, /diferencie claramente o que está dito no texto do que é inferência/);
-  assert.match(prompt, /exatamente duas ou três perguntas abertas/);
-  assert.match(prompt, /tom de gratidão e súplica/);
-  assert.match(prompt, /inclua exemplos concretos/);
-  assert.match(prompt, /não uma leitura direta da passagem/);
-  assert.match(prompt, /ilustre um caminho com uma situação do dia a dia/);
+  assert.match(prompt, /o que o texto diz e o que é conclusão nossa/);
+  assert.match(prompt, /Se houver leituras diferentes, mostre-as como possibilidades/);
+  assert.match(prompt, /duas ou três perguntas abertas, uma por linha/);
+  assert.match(prompt, /com gratidão e pedido/);
+  assert.match(prompt, /Não sermoneie/);
+  // Tom de conversa: prosa corrida, sem frases feitas e sem rótulos que deixam o estudo mecânico.
+  assert.match(prompt, /parágrafos corridos/);
+  assert.match(prompt, /Evite frases feitas/);
+  assert.match(prompt, /sem rótulos como "Ilustração:"/);
+  assert.match(prompt, /sem rótulos como "Inferência:"/);
+  assert.match(prompt, /sem Markdown e sem números/);
 });

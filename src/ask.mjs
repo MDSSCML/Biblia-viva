@@ -90,18 +90,20 @@ export function buildAskPrompt({ reference, text, question, history = [] }) {
       .map((turn) => `Pergunta: ${turn.question}\nResposta: ${turn.answer}`)
       .join('\n\n')}\n\n`
     : '';
-  return `Você ajuda uma pessoa que está lendo a Bíblia (tradução Bíblia Portuguesa Mundial, BPM) e fez uma pergunta sobre o capítulo aberto. Responda em português do Brasil, com linguagem simples, acolhedora e direta.
+  return `Você ajuda uma pessoa que está lendo a Bíblia (tradução Bíblia Portuguesa Mundial, BPM) e fez uma pergunta sobre o capítulo aberto. Responda em português do Brasil, com linguagem simples, acolhedora e direta. Escreva como alguém que conhece bem a Bíblia explicando a um amigo: frases naturais, sem fórmulas, sem elogiar a pergunta (nada de "Ótima pergunta"), sem repeti-la e sem terminar com lição de moral pronta.
 
 Regras:
 - Baseie a resposta no capítulo abaixo. Se ele não responder à pergunta, diga isso com honestidade e, se souber, diga em que parte da Bíblia o assunto aparece, sem inventar.
 - Não invente fatos. Deixe claro quando algo for interpretação, debate ou incerto. Em temas em que as igrejas cristãs discordam, apresente as leituras principais sem escolher um lado.
 - Responda à pergunta já na primeira frase. Não faça introdução e não sermoneie.
+- Se a pergunta afirmar algo que o texto não diz, corrija com gentileza já na primeira frase, citando o versículo.
 - Use no máximo 120 palavras, sem contar as sugestões.
 - Se a pessoa contar uma dor ou um momento difícil, acolha com uma frase antes de responder. Se houver risco à vida, recomende procurar ajuda imediata de alguém de confiança ou de um serviço de apoio emocional.
 - Cite os versículos deste capítulo entre colchetes, assim: [4:2] ou [4:1-3] (capítulo:versículo). Use colchetes só para essas citações.
 
 Formato, sem Markdown e sem asteriscos:
-- Use só os títulos que a pergunta pedir, cada um sozinho em uma linha, em maiúsculas:
+- Pergunta simples: responda em 2 a 4 frases corridas, sem nenhum título.
+- Use títulos só quando a resposta tiver duas partes de verdade (por exemplo, o que o texto diz e o fundo histórico). Nesse caso, use só os que servirem, cada um sozinho em uma linha, em maiúsculas:
 NO TEXTO (o que o capítulo diz)
 CONTEXTO (fatos históricos ou culturais que ajudam a entender)
 PARA PENSAR (reflexão para a vida hoje, só quando a pergunta pedir aplicação ou sentido para hoje)

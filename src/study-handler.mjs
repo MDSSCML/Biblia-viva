@@ -1,4 +1,5 @@
 import { MAX_HISTORY_ANSWER_LENGTH, MAX_HISTORY_TURNS, MAX_QUESTION_LENGTH } from './ask.mjs';
+import { MAX_VERSE_CONTEXT_LENGTH } from './study-prompt.mjs';
 
 /**
  * Valida apenas a passagem autorizada antes de chamar o provedor.
@@ -8,13 +9,22 @@ export function createStudyHandler({ generateStudy }) {
     if (path !== '/api/study') return { status: 404, body: { error: 'Não encontrado.' } };
     if (method !== 'POST') return { status: 405, body: { error: 'Método não permitido.' } };
     if (!body || typeof body !== 'object' || Array.isArray(body)
-        || Object.keys(body).some((key) => !['reference', 'text'].includes(key))
+        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context'].includes(key))
         || typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 200
-        || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 100000) {
+        || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 100000
+        // kind: 'chapter' (padrão) ou 'verse'. O trecho ao redor só existe no estudo de versículo.
+        || (body.kind !== undefined && !['chapter', 'verse'].includes(body.kind))
+        || (body.context !== undefined && (body.kind !== 'verse' || typeof body.context !== 'string'
+          || !body.context.trim() || body.context.length > MAX_VERSE_CONTEXT_LENGTH))) {
       return { status: 400, body: { error: 'Passagem inválida.' } };
     }
     try {
-      const study = await generateStudy({ reference: body.reference, text: body.text }, signal);
+      const passage = { reference: body.reference, text: body.text };
+      if (body.kind === 'verse') {
+        passage.kind = 'verse';
+        if (body.context !== undefined) passage.context = body.context;
+      }
+      const study = await generateStudy(passage, signal);
       if (typeof study !== 'string' || !study.trim()) throw new Error('Resposta vazia');
       return { status: 200, body: { study } };
     } catch (error) {

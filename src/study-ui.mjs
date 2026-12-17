@@ -12,20 +12,33 @@ const STUDY_SECTION_TITLES = new Map([
   ['reflexao', 'Perguntas para reflexão'],
   ['oracao', 'Oração'],
   ['conclusao', 'Conclusão'],
+  // "Versículo a fundo" (buildVerseStudyPrompt).
+  ['frase por frase', 'Frase por frase'],
+  ['sentido do versiculo', 'Sentido do versículo'],
+  ['ligacoes na biblia', 'Ligações na Bíblia'],
+  ['para hoje', 'Para hoje'],
 ]);
 
 /**
  * Só envia após consentimento expresso e ignora o filtro visual do capítulo.
+ * Capítulo: vai a referência e o texto completo. Versículo: vai também kind 'verse' e, quando
+ * houver, o trecho ao redor (state.surrounding), numerado, só para a IA situar o versículo.
  */
 export async function runStudy(state, request) {
   if (state.consent !== true) return null;
-  const reference = state.verse
-    ? `${state.bookName} ${state.chapter}:${state.verse.number}`
-    : `${state.bookName} ${state.chapter}`;
-  const text = state.verse
-    ? state.verse.text
-    : state.currentVerses.map((verse) => `${verse.number} ${verse.text}`).join('\n');
-  return request({ reference, text });
+  const numbered = (verses) => verses.map((verse) => `${verse.number} ${verse.text}`).join('\n');
+  if (!state.verse) {
+    return request({ reference: `${state.bookName} ${state.chapter}`, text: numbered(state.currentVerses) });
+  }
+  const data = {
+    reference: `${state.bookName} ${state.chapter}:${state.verse.number}`,
+    text: state.verse.text,
+    kind: 'verse',
+  };
+  if (Array.isArray(state.surrounding) && state.surrounding.length) {
+    data.context = numbered(state.surrounding);
+  }
+  return request(data);
 }
 
 /**

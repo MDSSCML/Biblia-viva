@@ -19,6 +19,7 @@ import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer 
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
 import { runStudy, splitStudySections } from './study-ui.mjs';
+import { VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
 import {
   drawPassages,
   emotions,
@@ -186,6 +187,8 @@ const elements = {
   dailyStudy: document.querySelector('#daily-study'),
   studyChapter: document.querySelector('#study-chapter'),
   studyDialog: document.querySelector('#study-dialog'),
+  studyTitle: document.querySelector('#study-title'),
+  studyIntro: document.querySelector('#study-intro'),
   studyReference: document.querySelector('#study-reference'),
   studyPassage: document.querySelector('#study-passage'),
   studyConsent: document.querySelector('#study-consent'),
@@ -1054,7 +1057,7 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   studyButton.type = 'button';
   studyButton.textContent = '✦';
   studyButton.setAttribute('aria-label', `Estudar ${bookName} ${chapter}:${verse.number} com IA`);
-  studyButton.addEventListener('click', () => openStudy({ bookName, chapter, verse: { number: verse.number, text: verse.text } }));
+  studyButton.addEventListener('click', () => openStudy({ bookId, bookName, chapter, verse: { number: verse.number, text: verse.text } }));
 
   actions.append(favoriteButton, noteButton, shareButton, studyButton);
   row.append(number, text, actions);
@@ -1776,6 +1779,13 @@ function renderEmptyVerses(message) {
  */
 function openStudy(target) {
   state.studyTarget = target;
+  // Versículo sozinho: "versículo a fundo" (frase por frase). Capítulo: o estudo de sempre.
+  const isVerse = Boolean(target.verse);
+  elements.studyTitle.textContent = isVerse ? 'Versículo a fundo' : 'Estudar passagem';
+  elements.studyIntro.textContent = isVerse
+    ? 'A IA explica este versículo parte por parte, sem inventar. Os versículos ao redor vão junto só para ela saber quem fala e o que está acontecendo.'
+    : 'Prepare um estudo com apoio da inteligência artificial. Leia as informações abaixo antes de continuar.';
+  elements.generateStudy.textContent = isVerse ? 'Explicar versículo' : 'Gerar estudo';
   elements.studyReference.textContent = target.verse
     ? `${target.bookName} ${target.chapter}:${target.verse.number}`
     : `${target.bookName} ${target.chapter}`;
@@ -1823,12 +1833,51 @@ function requestStudy(data, signal) {
  * @param {string} text Conteúdo textual da seção.
  * @returns {void}
  */
-function appendStudyParagraphs(container, text) {
-  for (const paragraphText of text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)) {
+function appendStudyParagraphs(container, text, { quotes = false } = {}) {
+  // Parágrafos separados por linha em branco; em "Frase por frase", cada linha também é um trecho.
+  const separator = quotes ? /\n\s*\n|\n(?=\s*[“"])/ : /\n\s*\n/;
+  for (const paragraphText of text.split(separator).map((part) => part.trim()).filter(Boolean)) {
     const paragraph = document.createElement('p');
-    paragraph.textContent = paragraphText;
+    // “trecho” — explicação: o trecho vira uma linha de destaque e a explicação segue abaixo.
+    const quote = quotes ? paragraphText.match(/^(“[^”]+”|"[^"]+")\s*(?:[—–-]+\s*|:\s*)?([\s\S]*)$/) : null;
+    if (quote) {
+      paragraph.className = 'study-piece';
+      const excerpt = document.createElement('span');
+      excerpt.className = 'study-quote';
+      excerpt.textContent = quote[1];
+      paragraph.append(excerpt, quote[2]);
+    } else {
+      paragraph.textContent = paragraphText;
+    }
     container.append(paragraph);
   }
+}
+
+/**
+ * Trecho ao redor do versículo, do mesmo capítulo, para a IA situá-lo ("versículo a fundo").
+ * Usa o capítulo da tela quando é o mesmo (mesmo texto que a pessoa leu); senão, o arquivo BPM local.
+ * @param {{bookId?: string, chapter: number, verse: {number: number}}} target Versículo escolhido.
+ * @returns {Promise<Array<{number: number, text: string}>>} Até 5 versículos antes e depois, ou [] se não achar.
+ */
+async function findVerseSurroundings(target) {
+  let verses = null;
+  if (target.bookId === state.currentBookId && target.chapter === state.currentChapter && state.currentVerses.length) {
+    verses = state.currentVerses;
+  } else if (target.bookId) {
+    try {
+      const books = await getLocalCorpus();
+      verses = books.find((book) => book.id === target.bookId)
+        ?.chapters.find((chapter) => chapter.chapter === target.chapter)?.verses ?? null;
+    } catch (error) {
+      // Sem o arquivo local, o estudo segue só com o versículo (o pedido avisa a IA).
+      console.warn('[study] Trecho ao redor indisponível; o versículo vai sozinho.', error);
+    }
+  }
+  const index = verses ? verses.findIndex((verse) => verse.number === target.verse.number) : -1;
+  if (index < 0) return [];
+  return verses
+    .slice(Math.max(0, index - VERSE_CONTEXT_RADIUS), index + VERSE_CONTEXT_RADIUS + 1)
+    .map(({ number, text }) => ({ number, text }));
 }
 
 /**
@@ -1842,12 +1891,17 @@ function renderStudyResult(study) {
   heading.className = 'study-result-heading';
   const kicker = document.createElement('p');
   kicker.className = 'study-result-kicker';
-  kicker.textContent = 'ESTUDO DA PASSAGEM';
+  const target = state.studyTarget;
+  kicker.textContent = target?.verse ? 'VERSÍCULO A FUNDO' : 'ESTUDO DA PASSAGEM';
   const title = document.createElement('h3');
-  title.textContent = 'Seu estudo bíblico';
+  title.textContent = target?.verse
+    ? `${target.bookName} ${target.chapter}:${target.verse.number}, parte por parte`
+    : 'Seu estudo bíblico';
   const summary = document.createElement('p');
   summary.className = 'study-result-summary';
-  summary.textContent = 'Organizado em partes para facilitar a leitura e a reflexão.';
+  summary.textContent = target?.verse
+    ? 'Cada trecho do versículo explicado, com o que vem antes e depois.'
+    : 'Organizado em partes para facilitar a leitura e a reflexão.';
   heading.append(kicker, title, summary);
   fragment.append(heading);
 
@@ -1869,7 +1923,8 @@ function renderStudyResult(study) {
     if (section.text) {
       const copy = document.createElement('div');
       copy.className = 'study-section-copy';
-      appendStudyParagraphs(copy, section.text);
+      // Em "Frase por frase", o trecho citado no começo de cada parágrafo ganha destaque.
+      appendStudyParagraphs(copy, section.text, { quotes: section.title === 'Frase por frase' });
       card.append(copy);
     }
 
@@ -1898,10 +1953,14 @@ async function generateStudy() {
   state.studyController = controller;
   elements.generateStudy.disabled = true;
   elements.studyConsent.disabled = true;
-  elements.studyStatus.textContent = 'Gerando estudo...';
+  const target = state.studyTarget;
+  elements.studyStatus.textContent = target.verse ? 'Lendo o versículo e o que vem ao redor...' : 'Gerando estudo...';
   elements.studyResult.replaceChildren();
   try {
-    const result = await runStudy({ ...state.studyTarget, consent: true },
+    // Versículo: junta até 5 versículos antes e depois, do mesmo capítulo, só para situar.
+    const surrounding = target.verse ? await findVerseSurroundings(target) : [];
+    if (version !== state.studyVersion) return;
+    const result = await runStudy({ ...target, surrounding, consent: true },
       (data) => requestStudy(data, controller.signal));
     if (version !== state.studyVersion) return;
     renderStudyResult(result.study);
@@ -2019,7 +2078,7 @@ function renderFavorites() {
     });
     const removeButton = createTextButton('Remover', () => removeFavorite(favorite.key));
     const studyButton = createTextButton('Estudar com IA', () => openStudy({
-      bookName: favorite.bookName, chapter: favorite.chapter,
+      bookId: favorite.bookId, bookName: favorite.bookName, chapter: favorite.chapter,
       verse: { number: favorite.number, text: favorite.text },
     }));
     actions.append(noteButton, shareButton, studyButton, removeButton);
@@ -3668,8 +3727,8 @@ function bindEvents() {
   });
   elements.dailyStudy.addEventListener('click', () => {
     if (!state.dailyVerse) return;
-    const { bookName, chapter, number, text } = state.dailyVerse;
-    openStudy({ bookName, chapter, verse: { number, text } });
+    const { bookId, bookName, chapter, number, text } = state.dailyVerse;
+    openStudy({ bookId, bookName, chapter, verse: { number, text } });
   });
   elements.studyConsent.addEventListener('change', () => {
     elements.generateStudy.disabled = !elements.studyConsent.checked;

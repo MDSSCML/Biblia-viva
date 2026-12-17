@@ -100,6 +100,11 @@ test('pedido guiado: leva só o capítulo aberto, a pergunta e a conversa recent
   assert.match(prompt, /no máximo 120 palavras/);
   assert.match(prompt, /\[4:2\] ou \[4:1-3\]/);
   assert.match(prompt, /NO TEXTO[\s\S]*CONTEXTO[\s\S]*PARA PENSAR[\s\S]*SUGESTÕES/);
+  // Tom natural: sem elogio à pergunta, pergunta simples sem títulos e correção de premissa errada.
+  assert.match(prompt, /explicando a um amigo/);
+  assert.match(prompt, /nada de "Ótima pergunta"/);
+  assert.match(prompt, /Pergunta simples: responda em 2 a 4 frases corridas, sem nenhum título/);
+  assert.match(prompt, /Se a pergunta afirmar algo que o texto não diz, corrija com gentileza/);
   assert.doesNotMatch(prompt, /Conversa até aqui/);
 
   const withHistory = buildAskPrompt({ ...chapter, question: 'E por quê?', history: [{ question: 'Quem é Jonas?', answer: 'Um profeta.' }] });

@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- Versículo a fundo: o ✦ de um versículo, o "Estudar com IA" dos favoritos e o do versículo do dia passam a usar um pedido próprio, que explica o versículo frase por frase (Contexto, Frase por frase, Sentido do versículo, Ligações na Bíblia, Para hoje), com regras contra invenção. Vão junto até 5 versículos antes e depois, do mesmo capítulo, só para situar. O servidor local aceita `kind: 'verse'` e `context` em `/api/study`, com validação; o Firebase usa o mesmo pedido. Na tela, cada trecho citado ganha destaque, e a janela muda o título e o botão ("Explicar versículo").
 - Pergunte enquanto lê: campo fixo no fim do leitor que abre um painel de perguntas sobre o capítulo aberto. Três perguntas fixas no começo e até três sugestões da IA depois de cada resposta, vindas na mesma resposta. A IA recebe só o capítulo aberto, a pergunta e as duas últimas trocas; as respostas têm até 120 palavras, em partes curtas, com os versículos citados como botões que levam até eles. Autorização pedida uma vez. Chave "Perguntas com IA" para ligar e desligar, salva no navegador, com aviso ao trocar. Funciona pelo servidor local (`POST /api/ask`, com validação) e pelo Firebase (mesmo SDK do estudo). `createGeminiGenerator` passa a aceitar `buildPrompt`.
 - Modo conversa: seletor "Texto / Conversa" nos capítulos de histórias com diálogo (304 capítulos). As falas de Jesus ficam em balões à esquerda (marcação `<wj>` da BPM), as das outras pessoas à direita e a narração no centro. A frase que apresenta a fala sempre vira o rótulo do balão, em letra normal quando é longa. Os balões de Jesus mostram "Jesus" quando a frase não diz o nome dele. Falas longas viram balões seguidos e nenhuma palavra é cortada. Inclui uma barra de ações por versículo, a escolha salva no navegador, o lugar da leitura mantido ao trocar, o modo noturno e o tamanho do texto. A leitura do arquivo BPM passa a guardar as partes com fala de Jesus.
 - Tamanho do texto: botão "Aa" no leitor com cinco níveis (90% a 150%), aplicado só aos textos de leitura, salvo no navegador, aplicado antes do CSS e sem perder o lugar da leitura ao trocar. As setas de capítulo e o "Aa" ficam juntos num grupo (`.reader-tools`).
@@ -21,12 +22,15 @@
 - Corpus BPM local para busca textual e testes automatizados.
 
 ### Alterado
+- Pedido do estudo por IA reescrito para soar natural: tom de professor conversando, parágrafos corridos, sem frases feitas e sem rótulos como "Ilustração:" ou "Inferência:"; a honestidade sobre o que é certo, provável ou incerto passa a vir dentro da frase. Os seis títulos continuam os mesmos.
+- Pergunte enquanto lê: perguntas simples recebem resposta corrida, sem títulos; a IA não elogia nem repete a pergunta e corrige com gentileza quando a pergunta afirma algo que o texto não diz.
 - O texto do pedido de estudo passa a ficar em `src/study-prompt.mjs`, compartilhado pelo servidor local e pelo Firebase.
 - Adapta navegação, leitores, busca, temas, favoritos, plano e diálogos a celulares, tablets e desktops; preserva foco visível, movimento reduzido e acesso aos controles em telas baixas.
 - Remove os círculos decorativos do cabeçalho dos cartões sem foto.
 - Separa o envio do cartão PNG do compartilhamento de texto, sem enviar os dois juntos.
 
 ### Corrigido
+- Contraste da janela do estudo no modo claro: o texto da passagem (que herdava a cor clara de `.note-verse`), o "ESTUDO DA PASSAGEM" e o resumo do resultado.
 - Troca o modelo do estudo por IA de `gemini-2.5-flash-lite`, indisponível para projetos novos, para `gemini-3.5-flash-lite`.
 - Deixa a `GEMINI_API_KEY` vazia no `.env.example` e corrige o `AGENTS.md`, que indicava servir a pasta com `python -m http.server`.
 - Alinha os temas “Os Dez Mandamentos”, “Amando a Deus” e “Ansiedade” às passagens e formas presentes na BPM, evitando correspondências genéricas.

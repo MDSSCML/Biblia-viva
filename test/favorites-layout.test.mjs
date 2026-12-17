@@ -149,7 +149,7 @@ test('preserva Anotar, Compartilhar, Estudar com IA e Remover com suas ações',
       { type: 'note', args: [favorite, 'João'] },
       { type: 'share', args: [favorite] },
       // O estudo recebe só a referência e o texto do versículo, nunca a anotação.
-      { type: 'study', args: [{ bookName: 'João', chapter: 3, verse: { number: 16, text: 'Porque Deus amou o mundo.' } }] },
+      { type: 'study', args: [{ bookId: 'JHN', bookName: 'João', chapter: 3, verse: { number: 16, text: 'Porque Deus amou o mundo.' } }] },
       { type: 'remove', args: ['JHN.3.16'] },
     ]);
   }
