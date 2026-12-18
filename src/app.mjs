@@ -24,6 +24,22 @@ import { VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
 import { canUseLocalCopy, connectionNotice, localBibleResponse } from './offline-bible.mjs';
 import { INSTALL_DISMISS_KEY, installOffer, isIosDevice } from './install.mjs';
 import {
+  DEFAULT_NOTIFY_TIME,
+  NOTIFY_DISMISS_KEY,
+  NOTIFY_STORAGE_KEY,
+  NOTIFY_TIMES,
+  base64UrlToBytes,
+  formatNotifyTime,
+  isNotifyConfigured,
+  needsResync,
+  normalizeNotifyTime,
+  notifySupport,
+  parseNotifySettings,
+  parseVerseLink,
+  shouldOfferNotify,
+} from './notify.mjs';
+import { notifyConfig } from './notify-config.mjs';
+import {
   drawPassages,
   emotions,
   formatPassageReference,
@@ -138,6 +154,23 @@ const elements = {
   installText: document.querySelector('#install-text'),
   installAccept: document.querySelector('#install-accept'),
   installDismiss: document.querySelector('#install-dismiss'),
+  // Notificação diária.
+  notifyCard: document.querySelector('#notify-card'),
+  notifyCardOpen: document.querySelector('#notify-card-open'),
+  notifyCardDismiss: document.querySelector('#notify-card-dismiss'),
+  notifyDialog: document.querySelector('#notify-dialog'),
+  notifyState: document.querySelector('#notify-state'),
+  notifyHelp: document.querySelector('#notify-help'),
+  notifySetup: document.querySelector('#notify-setup'),
+  notifySelect: document.querySelector('#notify-select'),
+  notifyPreviewTime: document.querySelector('#notify-preview-time'),
+  notifySave: document.querySelector('#notify-save'),
+  notifyManage: document.querySelector('#notify-manage'),
+  notifyTest: document.querySelector('#notify-test'),
+  notifyDisable: document.querySelector('#notify-disable'),
+  streakNotify: document.querySelector('#streak-notify'),
+  streakNotifyText: document.querySelector('#streak-notify-text'),
+  streakNotifyButton: document.querySelector('#streak-notify-button'),
   installNav: document.querySelector('#install-nav'),
   bookSelect: document.querySelector('#book-select'),
   chapterSelect: document.querySelector('#chapter-select'),
@@ -277,6 +310,8 @@ const state = {
   bibleSource: 'online',
   // Pedido de instalação guardado do navegador (beforeinstallprompt), quando ele oferece.
   installPrompt: null,
+  // Notificação diária: configuração guardada, horário marcado na folha e ação em andamento.
+  notify: { settings: parseNotifySettings(null), selectedTime: DEFAULT_NOTIFY_TIME, busy: false },
   books: [],
   searchBooks: [],
   chaptersByBook: new Map(),
@@ -675,12 +710,22 @@ async function initializeApp() {
     const savedPosition = state.position;
     const canRestorePosition = savedPosition
       && state.books.some((book) => book.id === savedPosition.bookId);
-    state.currentBookId = canRestorePosition ? savedPosition.bookId : state.books[0].id;
-    populateBookSelect();
-    let loaded = await loadChapter(
-      state.currentBookId,
-      canRestorePosition ? savedPosition.chapter : 1,
-    );
+    // Aberto pela notificação (?versiculo=...): vai direto ao versículo do dia.
+    const link = takeVerseLink();
+    let loaded = false;
+    if (link && state.books.some((book) => book.id === link.bookId)) {
+      state.currentBookId = link.bookId;
+      populateBookSelect();
+      loaded = await loadChapter(link.bookId, link.chapter, { focusVerse: link.verse });
+    }
+    if (!loaded) {
+      state.currentBookId = canRestorePosition ? savedPosition.bookId : state.books[0].id;
+      populateBookSelect();
+      loaded = await loadChapter(
+        state.currentBookId,
+        canRestorePosition ? savedPosition.chapter : 1,
+      );
+    }
     if (!loaded && canRestorePosition) {
       state.currentBookId = state.books[0].id;
       state.position = null;
@@ -3379,6 +3424,8 @@ function maybeCountChapterReading() {
   state.readingLog = marked.log;
   saveReadingLog();
   markChapterOption(bookId, Number(chapter));
+  // Primeiro capítulo lido: é a hora de oferecer a notificação diária.
+  renderNotify();
   // Capítulo já lido em outro dia não conta de novo para a ofensiva.
   if (!marked.countsForStreak) {
     return;
@@ -4092,6 +4139,8 @@ function renderInstallOffer() {
     elements.installAccept.hidden = false;
     elements.installDismiss.textContent = 'Agora não';
   }
+  // O convite da notificação espera o de instalar sair da tela.
+  renderNotify();
 }
 
 /**
@@ -4149,6 +4198,437 @@ function initializeInstall() {
   renderInstallOffer();
 }
 
+/* ---------- Notificação diária (Web Push pelo servidor de notificações na Cloudflare) ----------
+ * O app inscreve o aparelho com horário e fuso; na hora, o servidor manda um aviso sem conteúdo e o
+ * sw.js mostra "Hora da Palavra" com o versículo do dia. Tudo some enquanto src/notify-config.mjs
+ * estiver vazio. Passo a passo do servidor: notificacoes/README.md.
+ */
+
+/** Tempo máximo esperando o servidor de notificações responder. */
+const NOTIFY_REQUEST_TIMEOUT_MS = 15000;
+/** Tempo máximo esperando o service worker ficar pronto. */
+const NOTIFY_READY_TIMEOUT_MS = 10000;
+
+/**
+ * Erro com mensagem já pronta para a tela.
+ */
+class NotifyError extends Error {}
+
+/**
+ * Lê a configuração da notificação guardada no aparelho.
+ * @returns {ReturnType<typeof parseNotifySettings>} Configuração.
+ */
+function readNotifySettings() {
+  try {
+    return parseNotifySettings(JSON.parse(localStorage.getItem(NOTIFY_STORAGE_KEY) || 'null'));
+  } catch {
+    return parseNotifySettings(null);
+  }
+}
+
+/**
+ * Guarda a configuração da notificação.
+ * @param {ReturnType<typeof parseNotifySettings>} settings Configuração.
+ * @returns {void}
+ */
+function saveNotifySettings(settings) {
+  state.notify.settings = parseNotifySettings(settings);
+  try {
+    localStorage.setItem(NOTIFY_STORAGE_KEY, JSON.stringify(state.notify.settings));
+  } catch {
+    // Sem armazenamento: vale só nesta visita (o servidor continua mandando).
+  }
+}
+
+/**
+ * O que dá para fazer com notificações neste aparelho agora.
+ * @returns {ReturnType<typeof notifySupport>} Estado.
+ */
+function currentNotifySupport() {
+  const nav = globalThis.navigator ?? {};
+  return notifySupport({
+    configured: isNotifyConfigured(notifyConfig),
+    hasServiceWorker: 'serviceWorker' in nav,
+    hasPushManager: typeof globalThis.PushManager === 'function',
+    hasNotification: typeof globalThis.Notification === 'function',
+    ios: isIosDevice({ userAgent: nav.userAgent ?? '', maxTouchPoints: nav.maxTouchPoints ?? 0 }),
+    standalone: isRunningInstalled(),
+    permission: typeof globalThis.Notification === 'function' ? globalThis.Notification.permission : 'default',
+  });
+}
+
+/**
+ * Fuso do aparelho (o servidor manda no horário local de cada um).
+ * @returns {string} Fuso IANA, ex.: America/Sao_Paulo.
+ */
+function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+  } catch {
+    return 'America/Sao_Paulo';
+  }
+}
+
+/**
+ * Espera uma promessa por no máximo "ms"; depois, falha com a mensagem dada.
+ * @template T
+ * @param {Promise<T>} promise Promessa.
+ * @param {number} ms Tempo limite.
+ * @param {string} message Mensagem do erro.
+ * @returns {Promise<T>} Resultado.
+ */
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = window.setTimeout(() => reject(new NotifyError(message)), ms);
+    }),
+  ]).finally(() => window.clearTimeout(timer));
+}
+
+/**
+ * Service worker ativo (registra agora se ainda não registrou).
+ * @returns {Promise<ServiceWorkerRegistration>} Registro.
+ */
+async function notifyRegistration() {
+  const existing = await navigator.serviceWorker.getRegistration('./');
+  if (!existing) await navigator.serviceWorker.register('./sw.js');
+  return withTimeout(navigator.serviceWorker.ready, NOTIFY_READY_TIMEOUT_MS, 'O app ainda está se preparando. Tente de novo em instantes.');
+}
+
+/**
+ * Mesma chave pública? (inscrição feita antes de o servidor trocar de chave precisa ser refeita)
+ * @param {ArrayBuffer|null|undefined} current Chave da inscrição atual.
+ * @param {Uint8Array} expected Chave configurada.
+ * @returns {boolean} true quando confere (ou quando o navegador não informa).
+ */
+function sameServerKey(current, expected) {
+  if (!current) return true;
+  const bytes = new Uint8Array(current);
+  return bytes.length === expected.length && bytes.every((byte, index) => byte === expected[index]);
+}
+
+/**
+ * Inscrição de notificação deste aparelho (cria se não houver). Pressupõe permissão concedida.
+ * @param {ServiceWorkerRegistration} registration Registro do service worker.
+ * @returns {Promise<PushSubscription>} Inscrição.
+ */
+async function ensurePushSubscription(registration) {
+  const key = base64UrlToBytes(notifyConfig.vapidPublicKey);
+  let subscription = await registration.pushManager.getSubscription();
+  if (subscription && !sameServerKey(subscription.options?.applicationServerKey, key)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  // userVisibleOnly: todo aviso vira notificação na tela (exigência dos navegadores).
+  return subscription || registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+}
+
+/**
+ * Chama o servidor de notificações.
+ * @param {'inscrever'|'cancelar'} action Rota.
+ * @param {object} body Corpo JSON.
+ * @returns {Promise<object>} Resposta.
+ */
+async function callNotifyServer(action, body) {
+  const url = new URL(action, notifyConfig.workerUrl.replace(/\/?$/, '/'));
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), NOTIFY_REQUEST_TIMEOUT_MS);
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+  } catch {
+    throw new NotifyError('Não deu para falar com o servidor de notificações. Confira a internet e tente de novo.');
+  } finally {
+    window.clearTimeout(timer);
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.info('[notify] O servidor recusou o pedido.', response.status, data.error);
+    throw new NotifyError('O servidor de notificações não aceitou agora. Tente de novo mais tarde.');
+  }
+  return data;
+}
+
+/**
+ * Manda (ou confirma) a inscrição no servidor e guarda no aparelho.
+ * @param {PushSubscription} subscription Inscrição.
+ * @param {string} time Horário "HH:MM".
+ * @returns {Promise<void>}
+ */
+async function registerNotify(subscription, time) {
+  const { endpoint, keys, expirationTime } = subscription.toJSON();
+  await callNotifyServer('inscrever', { endpoint, keys, expirationTime: expirationTime ?? null, time, timeZone: deviceTimeZone() });
+  saveNotifySettings({ enabled: true, time, endpoint, syncedAt: dateKey(new Date()) });
+}
+
+/**
+ * Mostra uma mensagem no topo da folha de notificação.
+ * @param {string} message Texto ('' esconde).
+ * @param {boolean} [isError] Erro (vermelho).
+ * @returns {void}
+ */
+function showNotifyState(message, isError = false) {
+  elements.notifyState.textContent = message;
+  elements.notifyState.hidden = !message;
+  elements.notifyState.dataset.tone = isError ? 'error' : 'ok';
+}
+
+/**
+ * Marca o horário escolhido na folha (chips e lista) e ajusta o botão principal.
+ * @param {string} time Horário.
+ * @returns {void}
+ */
+function selectNotifyTime(time) {
+  state.notify.selectedTime = normalizeNotifyTime(time) ?? DEFAULT_NOTIFY_TIME;
+  renderNotify();
+}
+
+/**
+ * Atualiza tudo da notificação: convite na tela inicial, item na ofensiva e a folha.
+ * @returns {void}
+ */
+function renderNotify() {
+  const support = currentNotifySupport();
+  const { settings } = state.notify;
+  let dismissedAt = null;
+  try {
+    dismissedAt = Number(localStorage.getItem(NOTIFY_DISMISS_KEY)) || null;
+  } catch {
+    // Sem armazenamento: o convite pode aparecer.
+  }
+  elements.notifyCard.hidden = !shouldOfferNotify({
+    settings,
+    support,
+    dismissedAt,
+    hasRead: Object.keys(getReadingLog().chapters ?? {}).length > 0,
+    installCardVisible: !elements.installCard.hidden,
+  });
+
+  // Na janela da ofensiva: aparece sempre que o servidor estiver configurado.
+  elements.streakNotify.hidden = support === 'unconfigured';
+  elements.streakNotifyText.textContent = settings.enabled
+    ? `Ativada: todo dia às ${formatNotifyTime(settings.time)}.`
+    : 'Receba o versículo do dia no horário que escolher.';
+  elements.streakNotifyButton.textContent = settings.enabled ? 'Mudar' : 'Ativar';
+
+  // Folha: ajuda quando o aparelho não dá, ou os controles.
+  const help = {
+    'ios-install': 'No iPhone e no iPad, a notificação só funciona com a Bíblia Viva instalada: toque em Compartilhar, depois em “Adicionar à Tela de Início”, e abra pelo ícone.',
+    unsupported: 'Este navegador não recebe notificações de sites. No Android, use o Chrome; no computador, Chrome, Edge ou Firefox.',
+    denied: 'As notificações da Bíblia Viva estão bloqueadas neste navegador. Libere em Configurações do site (o cadeado ao lado do endereço) e volte aqui.',
+  }[support] ?? '';
+  elements.notifyHelp.textContent = help;
+  elements.notifyHelp.hidden = !help;
+  elements.notifySetup.hidden = support !== 'ready';
+
+  const time = state.notify.selectedTime;
+  for (const chip of document.querySelectorAll('.notify-chip')) {
+    chip.setAttribute('aria-pressed', String(chip.dataset.time === time));
+  }
+  elements.notifySelect.value = time;
+  elements.notifyPreviewTime.textContent = formatNotifyTime(time);
+  const unchanged = settings.enabled && settings.time === time;
+  elements.notifySave.hidden = unchanged;
+  elements.notifySave.textContent = settings.enabled ? `Mudar para ${formatNotifyTime(time)}` : `Ativar às ${formatNotifyTime(time)}`;
+  elements.notifyManage.hidden = !settings.enabled;
+  for (const button of [elements.notifySave, elements.notifyTest, elements.notifyDisable]) {
+    button.disabled = state.notify.busy;
+  }
+}
+
+/**
+ * Abre a folha de notificação.
+ * @returns {void}
+ */
+function openNotifySheet() {
+  state.notify.selectedTime = state.notify.settings.time;
+  showNotifyState(state.notify.settings.enabled ? `Ativada: todo dia às ${formatNotifyTime(state.notify.settings.time)}.` : '');
+  renderNotify();
+  if (!elements.notifyDialog.open) elements.notifyDialog.showModal();
+}
+
+/**
+ * Roda uma ação da folha com os botões travados e mensagem de erro amigável.
+ * @param {() => Promise<void>} action Ação.
+ * @returns {Promise<void>}
+ */
+async function runNotifyAction(action) {
+  if (state.notify.busy) return;
+  state.notify.busy = true;
+  renderNotify();
+  try {
+    await action();
+  } catch (error) {
+    if (!(error instanceof NotifyError)) console.warn('[notify] Falha na notificação.', error);
+    showNotifyState(error instanceof NotifyError ? error.message : 'Não deu para ativar a notificação agora. Tente de novo.', true);
+  } finally {
+    state.notify.busy = false;
+    renderNotify();
+  }
+}
+
+/**
+ * Ativa a notificação no horário escolhido (ou muda o horário).
+ * @returns {Promise<void>}
+ */
+function enableNotify() {
+  const time = state.notify.selectedTime;
+  return runNotifyAction(async () => {
+    // O pedido de permissão vem logo do toque: o iPhone e o Safari exigem isso.
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (permission !== 'granted') {
+      throw new NotifyError(permission === 'denied'
+        ? 'Notificações bloqueadas. Para receber, libere nas configurações do site e tente de novo.'
+        : 'Sem a permissão, a notificação não chega. Quando quiser, toque em ativar de novo.');
+    }
+    showNotifyState('Ativando…');
+    const subscription = await ensurePushSubscription(await notifyRegistration());
+    await registerNotify(subscription, time);
+    showNotifyState(`Pronto! Todo dia às ${formatNotifyTime(time)} chega o versículo do dia.`);
+  });
+}
+
+/**
+ * Desativa: avisa o servidor e cancela a inscrição do aparelho.
+ * @returns {Promise<void>}
+ */
+function disableNotify() {
+  return runNotifyAction(async () => {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('./');
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const { endpoint, keys } = subscription.toJSON();
+        try {
+          await callNotifyServer('cancelar', { endpoint, auth: keys?.auth });
+        } catch (error) {
+          // Sem servidor agora: cancelar no aparelho basta (o próximo aviso falha e o servidor apaga).
+          console.info('[notify] Cancelamento fica só no aparelho.', error.message);
+        }
+        await subscription.unsubscribe();
+      }
+    } finally {
+      saveNotifySettings({ ...state.notify.settings, enabled: false, endpoint: null, syncedAt: null });
+    }
+    showNotifyState('Notificação desativada. Dá para ativar de novo quando quiser.');
+  });
+}
+
+/**
+ * Mostra agora a mesma notificação que chega no horário (sem passar pelo servidor).
+ * @returns {Promise<void>}
+ */
+function testNotify() {
+  return runNotifyAction(async () => {
+    if (Notification.permission !== 'granted') throw new NotifyError('A permissão de notificação foi tirada. Ative de novo.');
+    const registration = await notifyRegistration();
+    registration.active?.postMessage({ type: 'notificacao-teste' });
+    showNotifyState('Teste enviado. Se não apareceu, confira se o celular está no silencioso ou em “Não perturbe”.');
+  });
+}
+
+/**
+ * Ao abrir o app: confere se a inscrição continua valendo e confirma com o servidor de vez em quando.
+ * @returns {Promise<void>}
+ */
+async function resyncNotify() {
+  const { settings } = state.notify;
+  if (!settings.enabled) return;
+  const support = currentNotifySupport();
+  if (support === 'unconfigured' || support === 'unsupported' || support === 'ios-install') return;
+  if (Notification.permission !== 'granted') {
+    // Permissão tirada nas configurações do aparelho: mostra desativada.
+    saveNotifySettings({ ...settings, enabled: false });
+    renderNotify();
+    return;
+  }
+  try {
+    const subscription = await ensurePushSubscription(await notifyRegistration());
+    if (needsResync(settings, subscription.endpoint, dateKey(new Date()))) {
+      await registerNotify(subscription, settings.time);
+    }
+  } catch (error) {
+    // Fica para a próxima abertura.
+    console.info('[notify] Confirmação da notificação adiada.', error.message);
+  }
+  renderNotify();
+}
+
+/**
+ * Notificação diária: liga botões e mostra o convite quando fizer sentido.
+ * @returns {void}
+ */
+function initializeNotify() {
+  state.notify.settings = readNotifySettings();
+  state.notify.selectedTime = state.notify.settings.time;
+  if (currentNotifySupport() === 'unconfigured') {
+    // Servidor ainda não configurado: nada da notificação aparece.
+    elements.notifyCard.hidden = true;
+    elements.streakNotify.hidden = true;
+    return;
+  }
+  // Lista "Outro horário": de 30 em 30 minutos.
+  elements.notifySelect.replaceChildren(...NOTIFY_TIMES.map((time) => {
+    const option = document.createElement('option');
+    option.value = time;
+    option.textContent = formatNotifyTime(time);
+    return option;
+  }));
+  for (const chip of document.querySelectorAll('.notify-chip')) {
+    chip.addEventListener('click', () => selectNotifyTime(chip.dataset.time));
+  }
+  elements.notifySelect.addEventListener('change', () => selectNotifyTime(elements.notifySelect.value));
+  elements.notifyCardOpen.addEventListener('click', openNotifySheet);
+  elements.streakNotifyButton.addEventListener('click', () => {
+    elements.streakDialog.close();
+    openNotifySheet();
+  });
+  elements.notifyCardDismiss.addEventListener('click', () => {
+    try {
+      localStorage.setItem(NOTIFY_DISMISS_KEY, String(Date.now()));
+    } catch {
+      // Sem armazenamento: só esconde agora.
+    }
+    elements.notifyCard.hidden = true;
+  });
+  document.querySelector('#close-notify').addEventListener('click', () => elements.notifyDialog.close());
+  elements.notifySave.addEventListener('click', enableNotify);
+  elements.notifyTest.addEventListener('click', testNotify);
+  elements.notifyDisable.addEventListener('click', disableNotify);
+  // Permissão mudada fora do app (configurações do navegador) ou instalação concluída.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') renderNotify();
+  });
+  renderNotify();
+  // Depois da primeira leitura, sem disputar a rede.
+  window.setTimeout(resyncNotify, 3000);
+}
+
+/**
+ * Endereço aberto pela notificação: ?versiculo=LIVRO.CAP.VERS.
+ * @returns {{bookId: string, chapter: number, verse: number}|null} Versículo pedido.
+ */
+function takeVerseLink() {
+  const link = parseVerseLink(globalThis.location?.search ?? '');
+  if (link) {
+    // Tira o parâmetro do endereço: atualizar a página volta à leitura normal.
+    try {
+      globalThis.history?.replaceState(null, '', `${location.pathname}${location.hash}`);
+    } catch {
+      // Sem histórico: o parâmetro fica, sem problema.
+    }
+  }
+  return link;
+}
+
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
@@ -4157,6 +4637,7 @@ initializeAsk();
 initializeStreak();
 initializeConnection();
 initializeInstall();
+initializeNotify();
 bindEvents();
 initializeDailyVerse();
 initializeApp();

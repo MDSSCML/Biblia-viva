@@ -1,0 +1,14 @@
+{
+  "name": "biblia-viva-notificacoes",
+  "private": true,
+  "description": "Servidor de notificações da Bíblia Viva (Cloudflare Worker)",
+  "scripts": {
+    "chaves": "node tools/gerar-chaves-vapid.mjs",
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

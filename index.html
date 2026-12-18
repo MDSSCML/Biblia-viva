@@ -122,6 +122,19 @@
             </button>
           </div>
 
+          <!-- Notificação diária: convite para quem já leu um capítulo; app.mjs decide quando mostrar. -->
+          <section id="notify-card" class="notify-card" aria-labelledby="notify-card-title" hidden>
+            <span class="notify-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg></span>
+            <div class="notify-card-copy">
+              <h2 id="notify-card-title">Uma notificação para ler todo dia</h2>
+              <p>Escolha um horário e receba o versículo do dia no celular, com som. Sem cadastro.</p>
+            </div>
+            <div class="notify-card-actions">
+              <button id="notify-card-dismiss" class="text-button" type="button">Agora não</button>
+              <button id="notify-card-open" class="primary-button" type="button" aria-haspopup="dialog" aria-controls="notify-dialog">Escolher horário</button>
+            </div>
+          </section>
+
           <section class="daily-verse" aria-labelledby="daily-verse-title">
             <div class="daily-verse-content">
               <div class="daily-verse-heading">
@@ -386,6 +399,14 @@
         </div>
         <p id="streak-freeze-text" class="streak-freeze-text"></p>
       </section>
+      <!-- Notificação diária: situação e atalho (só aparece com o servidor configurado). -->
+      <section id="streak-notify" class="streak-notify" aria-labelledby="streak-notify-title" hidden>
+        <div>
+          <h3 id="streak-notify-title">Notificação diária</h3>
+          <p id="streak-notify-text" class="streak-notify-text">Receba o versículo do dia no horário que escolher.</p>
+        </div>
+        <button id="streak-notify-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="notify-dialog">Ativar</button>
+      </section>
       <p id="streak-best" class="streak-best"></p>
       <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo novo no leitor ou conclui um dia do plano de leitura; capítulos já lidos em outro dia não contam de novo.</p>
     </dialog>
@@ -424,6 +445,54 @@
         </button>
       </form>
       <p class="ask-footnote">Respostas da IA com base só neste capítulo (BPM). Confira sempre no texto.</p>
+    </dialog>
+
+    <!-- Notificação diária: horário, ativar/desativar e teste (bottom sheet no celular).
+         Quem manda o aviso é o servidor de notificações (notificacoes/); o texto sai do sw.js. -->
+    <dialog id="notify-dialog" class="note-dialog mood-sheet notify-sheet" aria-labelledby="notify-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">NOTIFICAÇÃO DIÁRIA</p>
+          <h2 id="notify-title">Quando você quer ler?</h2>
+        </div>
+        <button id="close-notify" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <p id="notify-state" class="notify-state" role="status" aria-live="polite" hidden></p>
+
+      <!-- Aparelho que não dá para usar agora: iPhone sem instalar, permissão bloqueada, navegador sem suporte. -->
+      <p id="notify-help" class="notify-help" hidden></p>
+
+      <div id="notify-setup" class="notify-setup">
+        <div class="notify-chips" role="group" aria-label="Horários sugeridos">
+          <button class="notify-chip" type="button" data-time="06:00" aria-pressed="false">6:00</button>
+          <button class="notify-chip" type="button" data-time="07:00" aria-pressed="true">7:00</button>
+          <button class="notify-chip" type="button" data-time="12:00" aria-pressed="false">12:00</button>
+          <button class="notify-chip" type="button" data-time="21:00" aria-pressed="false">21:00</button>
+        </div>
+        <div class="notify-other">
+          <label for="notify-select">Outro horário</label>
+          <select id="notify-select" class="notify-select"></select>
+        </div>
+
+        <!-- Como a notificação aparece (exemplo). -->
+        <div class="notify-preview" aria-label="Exemplo da notificação">
+          <img class="notify-preview-icon" src="./assets/icons/icon-192.png" alt="" width="36" height="36">
+          <div>
+            <p class="notify-preview-app">Bíblia Viva · <span id="notify-preview-time">7:00</span></p>
+            <p class="notify-preview-title">Hora da Palavra</p>
+            <p class="notify-preview-body">“O SENHOR é o meu pastor; nada me faltará.” Salmos 23:1</p>
+          </div>
+        </div>
+
+        <button id="notify-save" class="primary-button notify-save" type="button">Ativar às 7:00</button>
+        <div id="notify-manage" class="notify-manage" hidden>
+          <button id="notify-test" class="secondary-button" type="button">Enviar um teste agora</button>
+          <button id="notify-disable" class="text-button notify-disable" type="button">Desativar</button>
+        </div>
+        <p class="notify-privacy">Para o aviso chegar, o servidor de notificações guarda só o endereço de notificação deste aparelho, o horário e o fuso. Nada de nome, e-mail ou leitura. O som é o de notificação do celular; no silencioso ou no “Não perturbe”, ela aparece sem som.</p>
+      </div>
     </dialog>
 
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">

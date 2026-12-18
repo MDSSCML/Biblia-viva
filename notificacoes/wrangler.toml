@@ -1,0 +1,30 @@
+# Servidor de notificações da Bíblia Viva (Cloudflare Worker, plano gratuito).
+# Passo a passo completo: notificacoes/README.md
+#
+# Aqui só vão valores PÚBLICOS. A chave PRIVADA VAPID é segredo e vai só com:
+#   npx wrangler secret put VAPID_PRIVATE_JWK
+name = "biblia-viva-notificacoes"
+main = "src/index.mjs"
+compatibility_date = "2025-06-01"
+
+# Roda a cada 30 minutos (nos minutos 00 e 30) e manda o aviso para quem escolheu aquele horário.
+[triggers]
+crons = ["*/30 * * * *"]
+
+# Onde ficam as inscrições. Troque o id pelo que aparecer em:
+#   npx wrangler kv namespace create SUBS
+[[kv_namespaces]]
+binding = "SUBS"
+id = "1a4a450237af41f59d67e9431901a6e6"
+
+[vars]
+# Sites que podem ativar a notificação (o GitHub Pages e o servidor local do app).
+ALLOWED_ORIGINS = "https://mdsscml.github.io,http://localhost:4173,http://127.0.0.1:4173"
+# Contato do servidor para os serviços de push (endereço do site; também aceita mailto:seu@email).
+VAPID_SUBJECT = "https://mdsscml.github.io/Biblia-viva/"
+# Chave PÚBLICA gerada por: node tools/gerar-chaves-vapid.mjs (a mesma de src/notify-config.mjs do app).
+VAPID_PUBLIC_KEY = "BHnJVa3q-IvOIKp_lk_qT7dSUEClrH86qHHqJ_QYVilk1kohBjDJalLTZIuLdSfP2NRPGS8smBvIh7lPdS3mL-E"
+
+# Mostra os registros de cada rodada no painel da Cloudflare (Workers > biblia-viva-notificacoes > Logs).
+[observability]
+enabled = true

@@ -70,6 +70,16 @@ O Bíblia Viva pode ser instalado na tela inicial do celular ou do computador e 
 - **Como funciona:** `manifest.webmanifest` (nome, cores e ícones em `assets/icons/`), `sw.js` (service worker, só em HTTPS ou `localhost`) e `src/offline-bible.mjs` (monta, a partir do arquivo BPM, as mesmas respostas da bible-api). O service worker não mexe em pedidos para fora do site (bible-api, Firebase) nem na IA local (`/api/`).
 - **Arquivo novo no app:** entra em `PUBLIC_FILES` (`src/study-server.mjs`) e em `APP_FILES` (`sw.js`). Há teste que confere as duas listas.
 
+## Notificação diária ("Hora da Palavra")
+
+A pessoa escolhe um horário e recebe todo dia, no celular ou no computador, uma notificação com o versículo do dia. Ela toca com o som de notificação do aparelho e, ao ser tocada, abre o app no versículo.
+
+- **Onde ativar:** no convite "Uma notificação para ler todo dia", que aparece na tela inicial depois do primeiro capítulo lido e quando o cartão de instalar não está na tela, ou na janela da ofensiva, em **Notificação diária**. A folha tem horários prontos (6:00, 7:00, 12:00 e 21:00), uma lista de 30 em 30 minutos, o botão **Enviar um teste agora** e o botão **Desativar**. "Agora não" esconde o convite por 30 dias.
+- **Aparelhos:** no Android funciona com o Chrome, e no computador com Chrome, Edge ou Firefox. No iPhone e no iPad, só com o app instalado na tela de início; antes disso, a folha explica como instalar. Se a permissão estiver bloqueada, a folha explica como liberar.
+- **Como funciona:** um servidor de notificações gratuito na Cloudflare (pasta `notificacoes/`) guarda o endereço de notificação do aparelho, o horário e o fuso. A cada 30 minutos ele manda um aviso sem conteúdo, e o `sw.js` mostra o versículo do dia a partir de `data/versiculos-notificacao.json`, que tem 69 versículos curtos com o texto exato da BPM. O mesmo versículo vale para todos no mesmo dia. Ao abrir, o app confirma a inscrição de vez em quando e refaz se ela tiver se perdido.
+- **Ligar:** siga o passo a passo em [notificacoes/README.md](notificacoes/README.md) e preencha `src/notify-config.mjs`. Enquanto esse arquivo estiver vazio, nada da notificação aparece no app.
+- **Trocar os versículos:** edite a lista em `tools/gerar-versiculos-notificacao.mjs` e rode `node tools\gerar-versiculos-notificacao.mjs`. O teste confere o texto com a BPM.
+
 ## Proteção contra ferramentas do desenvolvedor
 
 O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.
@@ -125,12 +135,14 @@ O cartão diário usa uma fotografia local de Denali, de Tim Rains / National Pa
 
 A leitura em voz alta de "Como você está hoje?" usa o sintetizador de voz do próprio navegador e do aparelho (Web Speech API): nada é enviado pelo app, a voz depende das vozes em português instaladas no dispositivo e o botão Ouvir não aparece em navegadores sem esse recurso. A curadoria fica em `src/emotions.mjs`; o texto bíblico é sempre lido do corpus BPM local.
 
+Na **notificação diária**, ao ativar, o servidor de notificações (Cloudflare Worker do próprio projeto) recebe o endereço de notificação criado pelo navegador, o código "auth" desse endereço, o horário e o fuso; nada mais. O serviço de notificações do aparelho (Google, Apple, Mozilla ou Microsoft) recebe só um aviso sem conteúdo, e o versículo é montado no próprio aparelho. **Desativar** apaga a inscrição no servidor e no aparelho. O que fica salvo neste navegador está na chave `biblia-viva:notify`.
+
 O cartão de versículo e o recorte opcional da foto são processados localmente no navegador, sem imagens externas. A foto escolhida só entra no PNG e a imagem ou o texto só é enviado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo; também é possível baixar o PNG para anexá-lo manualmente. Favoritos, anotações e demais dados locais não são incluídos.
 
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -143,5 +155,8 @@ node --check src\streak.mjs
 node --check src\reading-log.mjs
 node --check src\text-size.mjs
 node --check src\conversation.mjs
+node --check src\notify.mjs
+node --check sw.js
+node --check notificacoes\src\index.mjs
 node --check test\responsive-layout.test.mjs
 ```

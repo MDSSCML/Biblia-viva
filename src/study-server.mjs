@@ -38,6 +38,11 @@ const PUBLIC_FILES = new Map([
   // precisa estar em APP_FILES do sw.js (há teste conferindo), senão não abre sem internet.
   ['/src/offline-bible.mjs', ['./offline-bible.mjs', 'text/javascript; charset=utf-8']],
   ['/src/install.mjs', ['./install.mjs', 'text/javascript; charset=utf-8']],
+  // Notificação diária (o servidor de notificações fica na Cloudflare; veja notificacoes/).
+  ['/src/notify.mjs', ['./notify.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/notify-config.mjs', ['./notify-config.mjs', 'text/javascript; charset=utf-8']],
+  ['/data/versiculos-notificacao.json', ['../data/versiculos-notificacao.json', 'application/json; charset=utf-8']],
+  ['/assets/icons/badge-96.png', ['../assets/icons/badge-96.png', 'image/png']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],

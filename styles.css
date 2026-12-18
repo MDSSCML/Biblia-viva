@@ -3928,6 +3928,305 @@ h1 {
   }
 }
 
+/* ---------- Notificação diária ---------- */
+
+/* Convite na tela inicial (mesma família visual do cartão de instalar). */
+.notify-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 6px 18px rgba(41, 75, 59, 0.07);
+}
+
+.notify-card[hidden],
+.streak-notify[hidden],
+.notify-setup[hidden],
+.notify-manage[hidden],
+.notify-state[hidden],
+.notify-help[hidden],
+.notify-save[hidden] {
+  display: none;
+}
+
+.notify-card-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.notify-card-icon svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.notify-card-copy h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.notify-card-copy p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.notify-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notify-card-actions .primary-button {
+  min-height: 40px;
+  padding: 0 18px;
+}
+
+.notify-card-actions .text-button {
+  min-height: 40px;
+  color: #5f6a60;
+}
+
+/* Item na janela da ofensiva. */
+.streak-notify {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.streak-notify h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.streak-notify-text {
+  margin: 4px 0 0;
+  color: #5f6a60;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.streak-notify .secondary-button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+/* Folha (bottom sheet no celular, herda .mood-sheet). */
+.notify-state {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: #2f4a3c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.notify-state[data-tone="error"] {
+  background: #f7e7e5;
+  color: #7f3a33;
+}
+
+.notify-help {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #e9dbbd;
+  border-radius: 10px;
+  background: #f6efe1;
+  color: #5c4520;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.notify-setup {
+  margin-top: 16px;
+}
+
+.notify-chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.notify-chip {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: #3d4a40;
+  cursor: pointer;
+  font: inherit;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.notify-chip:hover {
+  border-color: #c9d3c8;
+}
+
+.notify-chip[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.notify-chip:focus-visible,
+.notify-select:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.notify-other {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  color: #5f6a60;
+  font-size: 14px;
+}
+
+.notify-select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Exemplo de como a notificação aparece. */
+.notify-preview {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f7f6f1;
+}
+
+.notify-preview-icon {
+  border-radius: 9px;
+}
+
+.notify-preview p {
+  margin: 0;
+}
+
+.notify-preview-app {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.notify-preview-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.notify-preview-body {
+  color: #4a554c;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.notify-save {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+.notify-save:disabled,
+.notify-manage button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.notify-manage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.notify-manage .secondary-button {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.notify-disable {
+  min-height: 44px;
+  color: #8a3f37;
+}
+
+.notify-privacy {
+  margin: 14px 0 0;
+  color: #6b7369;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .notify-card {
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    padding: 13px 14px;
+  }
+
+  .notify-card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .notify-card-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 380px) {
+  .notify-chips {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* ==========================================================================
    Modo noturno
    Ativado por data-theme="dark" na tag <html> (src/theme-boot.js e src/theme.mjs).
@@ -4834,4 +5133,79 @@ h1 {
 :root[data-theme="dark"] .install-copy p,
 :root[data-theme="dark"] .install-actions .text-button {
   color: var(--night-soft);
+}
+
+
+/* Notificação diária no modo noturno. */
+:root[data-theme="dark"] .notify-card,
+:root[data-theme="dark"] .streak-notify {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .notify-card-icon {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .notify-card-copy h2,
+:root[data-theme="dark"] .streak-notify h3,
+:root[data-theme="dark"] .notify-preview-title {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .notify-card-copy p,
+:root[data-theme="dark"] .notify-card-actions .text-button,
+:root[data-theme="dark"] .streak-notify-text,
+:root[data-theme="dark"] .notify-other,
+:root[data-theme="dark"] .notify-privacy,
+:root[data-theme="dark"] .notify-preview-app {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .notify-state {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .notify-state[data-tone="error"] {
+  background: #2c1f1d;
+  color: #f0b3aa;
+}
+
+:root[data-theme="dark"] .notify-help {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+  color: #ead3a3;
+}
+
+:root[data-theme="dark"] .notify-chip,
+:root[data-theme="dark"] .notify-select {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .notify-chip:hover {
+  border-color: #48534c;
+}
+
+:root[data-theme="dark"] .notify-chip[aria-pressed="true"] {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .notify-preview {
+  border-color: var(--night-border);
+  background: #161b18;
+}
+
+:root[data-theme="dark"] .notify-preview-body {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .notify-disable {
+  color: #f0a59b;
 }

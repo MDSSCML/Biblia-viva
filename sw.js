@@ -42,6 +42,10 @@ const APP_FILES = [
   './assets/paisagem-diaria.jpg',
   './src/offline-bible.mjs',
   './src/install.mjs',
+  './src/notify.mjs',
+  './src/notify-config.mjs',
+  './data/versiculos-notificacao.json',
+  './assets/icons/badge-96.png',
   './sw.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',
@@ -50,6 +54,78 @@ const APP_FILES = [
   './assets/icons/apple-touch-icon.png',
   './assets/icons/favicon-32.png',
 ];
+
+/* ---------- Notificação diária ----------
+ * O servidor de notificações (Cloudflare) manda um aviso SEM conteúdo na hora escolhida.
+ * Aqui o aviso vira a notificação "Hora da Palavra" com o versículo do dia, tirado de
+ * data/versiculos-notificacao.json (guardado no aparelho). Tocar abre o app no versículo.
+ */
+const NOTIFY_VERSES = './data/versiculos-notificacao.json';
+const NOTIFICATION_TITLE = 'Hora da Palavra';
+const NOTIFICATION_FALLBACK_BODY = 'Um tempo para a Palavra hoje? Toque para abrir a Bíblia Viva.';
+
+/** Versículo do dia: a mesma conta de pickDailyVerse em src/notify.mjs (há teste conferindo). */
+function pickDailyVerse(list, date) {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  return list[((day % list.length) + list.length) % list.length];
+}
+
+/** Lê a lista de versículos (da cópia do aparelho; sem ela, da rede). Falhou: null. */
+async function dailyVerse() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const response = (await cache.match(NOTIFY_VERSES, { ignoreSearch: true })) || (await fetch(NOTIFY_VERSES));
+    return pickDailyVerse(await response.json(), new Date());
+  } catch {
+    return null;
+  }
+}
+
+/** Mostra a notificação do dia. Toda mensagem de push PRECISA virar notificação visível. */
+async function showDailyNotification() {
+  const verse = await dailyVerse();
+  return self.registration.showNotification(NOTIFICATION_TITLE, {
+    body: verse ? `“${verse.text}” ${verse.reference}` : NOTIFICATION_FALLBACK_BODY,
+    icon: './assets/icons/icon-192.png',
+    badge: './assets/icons/badge-96.png',
+    lang: 'pt-BR',
+    // Uma por vez: a de hoje substitui a de ontem que ainda estiver na lista.
+    tag: 'leitura-diaria',
+    renotify: true,
+    data: { url: verse ? `./?versiculo=${verse.code}` : './' },
+  });
+}
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(showDailyNotification());
+});
+
+// "Enviar um teste" no app: mostra a mesma notificação na hora (sem passar pelo servidor).
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'notificacao-teste') event.waitUntil(showDailyNotification());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil(openApp(target));
+});
+
+/** Abre o app no versículo: usa a janela já aberta, se houver; senão, abre uma nova. */
+async function openApp(url) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const open = windows.find((client) => client.url.startsWith(self.registration.scope));
+  if (open) {
+    try {
+      const moved = await open.navigate(url);
+      return (moved || open).focus();
+    } catch {
+      return open.focus();
+    }
+  }
+  return self.clients.openWindow(url);
+}
 
 /** Arquivos grandes ou que quase não mudam: cópia primeiro. */
 function isLongLived(url) {
