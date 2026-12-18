@@ -109,7 +109,15 @@ export async function handleRequest(request, env) {
   const cors = corsHeaders(origin, env);
 
   if (request.method === 'GET' && url.pathname === '/') {
-    return json(200, { ok: true, servico: 'biblia-viva-notificacoes' });
+    // Página de conferência: abre o endereço do Worker no navegador e veja se as chaves estão certas.
+    // Mostra só "ok", "ausente" ou "invalida", nunca a chave.
+    let chaveVapid = 'ok';
+    try {
+      await importVapidKeys({ privateJwk: env.VAPID_PRIVATE_JWK, publicKey: env.VAPID_PUBLIC_KEY });
+    } catch {
+      chaveVapid = env.VAPID_PRIVATE_JWK ? 'invalida' : 'ausente';
+    }
+    return json(200, { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid });
   }
   if (!['/inscrever', '/cancelar'].includes(url.pathname)) return json(404, { error: 'Não encontrado.' });
   // Só o próprio app (origens da lista) pode inscrever ou cancelar.

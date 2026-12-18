@@ -7,7 +7,7 @@ import { NOTIFY_TIMES as APP_TIMES } from '../src/notify.mjs';
 import worker, { handleRequest, runSchedule, subscriptionKey } from '../notificacoes/src/index.mjs';
 import { dueSubscriptions, localSlot } from '../notificacoes/src/schedule.mjs';
 import { NOTIFY_TIMES, isAllowedEndpoint, isValidTimeZone, parseCancel, parseSubscribe } from '../notificacoes/src/validate.mjs';
-import { base64UrlDecode, base64UrlEncode, createVapidJwt, importVapidKeys, sendPush } from '../notificacoes/src/webpush.mjs';
+import { VAPID_ERRORS, base64UrlDecode, base64UrlEncode, createVapidJwt, importVapidKeys, readPrivateD, sendPush } from '../notificacoes/src/webpush.mjs';
 
 const ORIGIN = 'https://mdsscml.github.io';
 const FCM = 'https://fcm.googleapis.com/fcm/send/';
@@ -161,11 +161,65 @@ test('assina o token VAPID (ES256) que os serviços de push conferem', async () 
   assert.equal(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, base64UrlDecode(signature), new TextEncoder().encode(`${header}.${claims}`)), true);
 });
 
-test('recusa chave privada que não combina com a pública', async () => {
+test('aceita a chave privada colada de vários jeitos', async () => {
+  const keys = await vapidPair();
+  const { d } = JSON.parse(keys.privateJwk);
+  const pasted = [
+    keys.privateJwk, // linha inteira
+    keys.privateJwk.slice(1), // sem o { do começo (o erro "position 5" do painel)
+    keys.privateJwk.slice(0, -1), // sem o } do fim
+    keys.privateJwk.slice(1, -1), // sem os dois
+    `'${keys.privateJwk}'`, // entre aspas simples, como no .dev.vars
+    `  ${keys.privateJwk}\r\n`, // com espaços e quebra de linha
+    d, // só o "d" (formato novo do gerador)
+    `"${d}"`, // o "d" entre aspas
+    `"d":"${d}"`, // só o pedaço do "d"
+    JSON.parse(keys.privateJwk), // objeto
+  ];
+  for (const privateJwk of pasted) {
+    assert.equal(readPrivateD(privateJwk), d);
+    const vapid = await importVapidKeys({ privateJwk, publicKey: ` ${keys.publicKey} ` });
+    assert.equal(vapid.publicKey, keys.publicKey);
+  }
+});
+
+test('recusa chave errada com mensagem clara e sem mostrar o segredo', async () => {
   const one = await vapidPair();
   const other = await vapidPair();
-  await assert.rejects(importVapidKeys({ privateJwk: one.privateJwk, publicKey: other.publicKey }));
-  await assert.rejects(importVapidKeys({ privateJwk: 'não é json', publicKey: one.publicKey }));
+  const { d } = JSON.parse(one.privateJwk);
+  const noLeak = (expected) => (error) => {
+    assert.equal(error.message, expected);
+    assert.equal(error.message.includes(d.slice(0, 8)), false);
+    return true;
+  };
+  // Par trocado: assina, mas a assinatura não confere com a pública.
+  await assert.rejects(importVapidKeys({ privateJwk: one.privateJwk, publicKey: other.publicKey }), noLeak(VAPID_ERRORS.mismatch));
+  await assert.rejects(importVapidKeys({ privateJwk: d, publicKey: other.publicKey }), noLeak(VAPID_ERRORS.mismatch));
+  // Ilegível: pedaço do "d", texto qualquer, JSON quebrado.
+  for (const privateJwk of [d.slice(0, 40), `não é json ${d}`, `{"kty":"EC","d":"${d}`.slice(0, 30), '{"kty":"EC"}']) {
+    await assert.rejects(importVapidKeys({ privateJwk, publicKey: one.publicKey }), noLeak(VAPID_ERRORS.badPrivate));
+  }
+  await assert.rejects(importVapidKeys({ privateJwk: undefined, publicKey: one.publicKey }), noLeak(VAPID_ERRORS.missingPrivate));
+  await assert.rejects(importVapidKeys({ privateJwk: d, publicKey: 'COLE_AQUI_A_CHAVE_PUBLICA' }), noLeak(VAPID_ERRORS.badPublic));
+});
+
+test('o endereço do Worker mostra se a chave está certa, sem mostrar a chave', async () => {
+  const config = await env();
+  const check = async (overrides) => (await handleRequest(new Request('https://w.example/'), { ...config, ...overrides })).json();
+  assert.deepEqual(await check({}), { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid: 'ok' });
+  assert.equal((await check({ VAPID_PRIVATE_JWK: config.VAPID_PRIVATE_JWK.slice(1) })).chaveVapid, 'ok');
+  assert.equal((await check({ VAPID_PRIVATE_JWK: 'quebrada' })).chaveVapid, 'invalida');
+  assert.equal((await check({ VAPID_PRIVATE_JWK: undefined })).chaveVapid, 'ausente');
+});
+
+test('rodada com chave errada falha com a mensagem clara (aparece em Erros no painel)', async () => {
+  const config = await env();
+  await handleRequest(post('/inscrever', subscription()), config);
+  const broken = { ...config, VAPID_PRIVATE_JWK: 'quebrada' };
+  await assert.rejects(
+    runSchedule({ env: broken, scheduledTime: Date.parse('2026-12-18T10:00:00Z'), fetchImpl: async () => assert.fail('não devia enviar'), log: () => {} }),
+    { message: VAPID_ERRORS.badPrivate },
+  );
 });
 
 test('manda o aviso sem conteúdo, com TTL, urgência e um token por serviço', async () => {

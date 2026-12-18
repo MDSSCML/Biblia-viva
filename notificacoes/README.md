@@ -52,7 +52,7 @@ npm run chaves
 O comando mostra duas chaves:
 
 - **Chave PÚBLICA:** cole no `wrangler.toml`, no lugar de `COLE_AQUI_A_CHAVE_PUBLICA`. Ela também vai no app, no passo 6.
-- **Chave PRIVADA:** é uma linha `{"kty":"EC",...}` e é **segredo**. Guarde num gerenciador de senhas. Ela não entra no GitHub, no app nem no `wrangler.toml`.
+- **Chave PRIVADA:** são 43 caracteres (letras, números, `-` e `_`) e é **segredo**. Guarde num gerenciador de senhas. Ela não entra no GitHub, no app nem no `wrangler.toml`. Se você gerou as chaves numa versão anterior, a privada aparece como uma linha `{"kty":"EC",...}`; ela também funciona.
 
 Gere as chaves uma vez só. Se trocar, cada aparelho precisa se inscrever de novo. O app faz isso sozinho quando a pessoa abre, se a permissão continuar dada.
 
@@ -62,7 +62,7 @@ Gere as chaves uma vez só. Se trocar, cada aparelho precisa se inscrever de nov
 npx wrangler deploy
 ```
 
-Na primeira vez, a Cloudflare pode pedir um subdomínio `workers.dev`. No fim, aparece o endereço do Worker, por exemplo `https://biblia-viva-notificacoes.SEU-SUBDOMINIO.workers.dev`. Ao abrir esse endereço no navegador, deve aparecer `{"ok":true,"servico":"biblia-viva-notificacoes"}`.
+Na primeira vez, a Cloudflare pode pedir um subdomínio `workers.dev`. No fim, aparece o endereço do Worker, por exemplo `https://biblia-viva-notificacoes.SEU-SUBDOMINIO.workers.dev`. Ao abrir esse endereço no navegador, deve aparecer `{"ok":true,"servico":"biblia-viva-notificacoes","chaveVapid":"ausente"}`. O `ausente` é normal aqui: a chave privada entra no próximo passo.
 
 ### 5. Guardar a chave privada na Cloudflare
 
@@ -70,7 +70,12 @@ Na primeira vez, a Cloudflare pode pedir um subdomínio `workers.dev`. No fim, a
 npx wrangler secret put VAPID_PRIVATE_JWK
 ```
 
-Quando o comando pedir, cole a linha inteira da chave PRIVADA (`{"kty":"EC",...}`) e aperte Enter.
+Quando o comando pedir, cole a chave PRIVADA e aperte Enter. Depois abra de novo o endereço do Worker: agora deve aparecer `"chaveVapid":"ok"`.
+
+O endereço do Worker mostra só a situação da chave, nunca a chave:
+- **`ok`:** a privada e a pública são do mesmo par.
+- **`ausente`:** a chave privada não foi enviada.
+- **`invalida`:** a chave privada não dá para ler ou não é par da chave pública do `wrangler.toml`. Rode o `secret put` de novo e cole com cuidado. Se estiver na dúvida, cole só os 43 caracteres do valor de `"d"`.
 
 ### 6. Ligar no app
 
@@ -100,6 +105,12 @@ Depois envie o app para o GitHub. Enquanto esses dois valores estiverem vazios, 
 {"rodada":"2026-12-18T10:30:00.000Z","due":3,"sent":3,"gone":0,"failed":0,"skipped":0}
 ```
 
+## Problemas comuns
+
+- **`Unexpected non-whitespace character after JSON` ou `Chave VAPID privada ilegível` nos registros:** a chave privada foi colada com um pedaço faltando. Rode `npx wrangler secret put VAPID_PRIVATE_JWK` de novo e cole a chave inteira, ou só o valor de `"d"`. O Worker já aceita a linha sem o `{` do começo ou o `}` do fim.
+- **`A chave VAPID privada não é par da pública`:** a chave pública do `wrangler.toml` (e do app) é de outra geração. Use as duas que saíram juntas do `npm run chaves`.
+- **A notificação não chegou no horário:** abra o endereço do Worker e confira se aparece `"chaveVapid":"ok"`. Depois procure a rodada daquele horário em Observabilidade.
+
 ## Mudanças depois
 
 - **Novo site ou outro endereço:** inclua a origem em `ALLOWED_ORIGINS` no `wrangler.toml` e rode `npx wrangler deploy`.
@@ -111,7 +122,7 @@ Depois envie o app para o GitHub. Enquanto esses dois valores estiverem vazios, 
 Crie o arquivo `notificacoes/.dev.vars` com a chave privada entre aspas simples. Esse arquivo fica fora do Git, pelo `.gitignore`.
 
 ```text
-VAPID_PRIVATE_JWK='{"kty":"EC","crv":"P-256","d":"...","x":"...","y":"..."}'
+VAPID_PRIVATE_JWK=A_CHAVE_PRIVADA_DE_43_CARACTERES
 ```
 
 Depois rode:

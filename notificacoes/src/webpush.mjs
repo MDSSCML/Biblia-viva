@@ -36,27 +36,86 @@ export function base64UrlDecode(text) {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+/** Parte secreta "d" de uma chave P-256 em base64url: sempre 43 caracteres. */
+const PRIVATE_D = /^[A-Za-z0-9_-]{43}$/;
+/** Chave pública P-256 não comprimida em base64url: sempre 87 caracteres. */
+const PUBLIC_KEY = /^[A-Za-z0-9_-]{87}$/;
 /**
- * Lê as chaves VAPID dos segredos do Worker.
- * @param {{privateJwk: string|object, publicKey: string}} keys JWK privada (texto ou objeto) e chave pública base64url.
+ * Mensagens de erro: NUNCA incluem o texto do segredo (os registros ficam no painel da Cloudflare).
+ * Por isso o JSON.parse fica dentro de try/catch: a mensagem original dele pode mostrar um pedaço do texto.
+ */
+export const VAPID_ERRORS = Object.freeze({
+  missingPrivate: 'Falta a chave VAPID privada. Rode "npx wrangler secret put VAPID_PRIVATE_JWK" e cole a chave privada.',
+  badPrivate: 'Chave VAPID privada ilegível. Rode "npx wrangler secret put VAPID_PRIVATE_JWK" e cole de novo: a linha {"kty":"EC",...} inteira ou só o valor de "d" (43 caracteres).',
+  badPublic: 'Chave VAPID pública inválida no wrangler.toml (VAPID_PUBLIC_KEY): deve ter 87 caracteres e começar com B.',
+  mismatch: 'A chave VAPID privada não é par da pública (VAPID_PUBLIC_KEY). Use as duas geradas juntas.',
+});
+
+/**
+ * Tira do segredo a parte que importa ("d"), aceitando os jeitos comuns de colar:
+ * - a linha inteira {"kty":"EC","crv":"P-256","d":"...","x":"...","y":"..."};
+ * - a mesma linha sem o { do começo ou o } do fim (aconteceu ao colar no terminal);
+ * - entre aspas simples (como no .dev.vars);
+ * - só o valor de "d" (43 caracteres), com ou sem aspas.
+ * @param {unknown} secret Valor do segredo VAPID_PRIVATE_JWK (texto) ou um objeto JWK.
+ * @returns {string|null} O "d" em base64url, ou null se não der para ler.
+ */
+export function readPrivateD(secret) {
+  if (secret && typeof secret === 'object') return PRIVATE_D.test(secret.d ?? '') ? secret.d : null;
+  if (typeof secret !== 'string') return null;
+  // Tira espaços, quebras de linha e aspas em volta.
+  let text = secret.trim().replace(/^'([\s\S]*)'$/, '$1').trim();
+  const bare = text.replace(/^"([^"]*)"$/, '$1');
+  if (PRIVATE_D.test(bare)) return bare;
+  // Linha JSON, completando o { ou o } que faltar.
+  if (!text.startsWith('{')) text = `{${text}`;
+  if (!text.endsWith('}')) text = `${text}}`;
+  let jwk;
+  try {
+    jwk = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return jwk && typeof jwk.d === 'string' && PRIVATE_D.test(jwk.d) ? jwk.d : null;
+}
+
+/**
+ * Lê as chaves VAPID: a privada (segredo) e a pública (wrangler.toml).
+ * O x e o y da chave saem da pública; depois assina e confere um texto de teste para ter certeza
+ * de que as duas são do mesmo par (senão os serviços de push recusariam tudo, sem erro claro).
+ * @param {{privateJwk: unknown, publicKey: string}} keys Segredo VAPID_PRIVATE_JWK e chave pública base64url.
  * @returns {Promise<{privateKey: CryptoKey, publicKey: string}>} Chaves prontas para assinar.
  */
 export async function importVapidKeys({ privateJwk, publicKey }) {
-  const jwk = typeof privateJwk === 'string' ? JSON.parse(privateJwk) : privateJwk;
-  if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d) throw new Error('Chave VAPID privada inválida.');
-  const raw = base64UrlDecode(publicKey);
-  // A chave pública precisa ser a mesma da privada (x e y do mesmo ponto).
-  if (raw.length !== 65 || raw[0] !== 4 || base64UrlEncode(raw.slice(1, 33)) !== jwk.x || base64UrlEncode(raw.slice(33)) !== jwk.y) {
-    throw new Error('A chave VAPID pública não combina com a privada.');
+  const publicText = typeof publicKey === 'string' ? publicKey.trim() : '';
+  if (!PUBLIC_KEY.test(publicText)) throw new Error(VAPID_ERRORS.badPublic);
+  const raw = base64UrlDecode(publicText);
+  if (raw.length !== 65 || raw[0] !== 4) throw new Error(VAPID_ERRORS.badPublic);
+  if (privateJwk === undefined || privateJwk === null || privateJwk === '') throw new Error(VAPID_ERRORS.missingPrivate);
+  const d = readPrivateD(privateJwk);
+  if (!d) throw new Error(VAPID_ERRORS.badPrivate);
+
+  const curve = { name: 'ECDSA', namedCurve: 'P-256' };
+  let privateKey;
+  try {
+    privateKey = await crypto.subtle.importKey(
+      'jwk',
+      { kty: 'EC', crv: 'P-256', d, x: base64UrlEncode(raw.slice(1, 33)), y: base64UrlEncode(raw.slice(33)), ext: true },
+      curve,
+      false,
+      ['sign'],
+    );
+  } catch {
+    // Alguns ambientes já recusam aqui quando o "d" não é do mesmo par.
+    throw new Error(VAPID_ERRORS.mismatch);
   }
-  const privateKey = await crypto.subtle.importKey(
-    'jwk',
-    { kty: 'EC', crv: 'P-256', d: jwk.d, x: jwk.x, y: jwk.y, ext: true },
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    false,
-    ['sign'],
-  );
-  return { privateKey, publicKey };
+  // Teste do par: assina com a privada e confere com a pública.
+  const verifyKey = await crypto.subtle.importKey('raw', raw, curve, false, ['verify']);
+  const probe = new TextEncoder().encode('biblia-viva-notificacoes');
+  const algorithm = { name: 'ECDSA', hash: 'SHA-256' };
+  const signature = await crypto.subtle.sign(algorithm, privateKey, probe);
+  if (!(await crypto.subtle.verify(algorithm, verifyKey, signature, probe))) throw new Error(VAPID_ERRORS.mismatch);
+  return { privateKey, publicKey: publicText };
 }
 
 /**
