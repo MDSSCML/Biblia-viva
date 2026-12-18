@@ -1,2 +1,0 @@
-# Arquivos da agenda (lembrete diário): o padrão exige CRLF; o Git não deve converter.
-*.ics -text
