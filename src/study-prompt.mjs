@@ -56,6 +56,10 @@ ${text}`;
 
 /**
  * "Versículo a fundo": explica um único versículo, frase por frase, rico em informação e sem inventar.
+ * O bloco "O fio da explicação" dá a ligação entre as partes: a IA descobre o que o versículo faz no
+ * lugar onde está e faz cada parágrafo avançar a partir do anterior. É uma regra universal (vale para
+ * narrativa, lei, poesia, genealogia, provérbio, profecia, carta, visão); imagem e pergunta no fim só
+ * entram quando o próprio texto oferece, para nunca forçar.
  * Usado pelo ✦ de um versículo (leitor e modo conversa), por "Estudar com IA" nos favoritos
  * e pelo versículo do dia. O trecho ao redor (até VERSE_CONTEXT_RADIUS versículos antes e
  * depois, do mesmo capítulo) vai junto só para a IA saber quem fala e o que acontece.
@@ -94,6 +98,12 @@ Como escrever:
 - Use comparações do dia a dia quando ajudarem, deixando claro pela própria frase que é uma comparação ("é como quando..."), sem rótulos como "Ilustração:".
 - Tamanho: normalmente entre 400 e 800 palavras, conforme o versículo e o que há de seguro para dizer. Um versículo curto e simples pede menos. Não encha linguiça para chegar a um tamanho.
 
+O fio da explicação:
+- Antes de escrever, pergunte-se o que este versículo faz no lugar onde está (conta um fato, dá uma ordem, ora, louva, promete, adverte, ensina, lista nomes, descreve uma visão...). Essa função, tirada do próprio texto e do trecho ao redor, é o fio da explicação. Não anuncie o fio com uma frase pronta; deixe cada parte segui-lo.
+- Cada parágrafo começa de onde o anterior parou e dá um passo adiante: do lugar do versículo às suas palavras, delas ao sentido do todo, daí às ligações na Bíblia e, por fim, à pessoa. Nada se repete.
+- Quando o próprio texto ou o capítulo usar uma imagem (roupa, pastor, caminho, casa...), prefira explorá-la a trazer uma de fora. As comparações do dia a dia continuam valendo, curtas e sem esticar.
+- Se o versículo depender pouco do contexto, como muitos provérbios, diga isso e tire o fio da estrutura do próprio versículo. Se nenhum fio for seguro, explique as partes com clareza, sem inventar ligação entre elas.
+
 Organize a explicação nestas partes, nesta ordem. Escreva cada título sozinho em uma linha, em maiúsculas, sem Markdown e sem números, com uma linha em branco entre as partes:
 CONTEXTO
 FRASE POR FRASE
@@ -103,10 +113,10 @@ PARA HOJE
 
 O que cada parte faz:
 CONTEXTO: dois ou três parágrafos curtos. Primeiro, o livro: tipo de texto, autoria segundo a tradição, público e época, com o debate quando houver. Depois, o momento: em que ponto do livro estamos, quem fala, para quem, o que acabou de acontecer e o que vem logo depois. Por fim, quando houver, o pano de fundo: pessoas, lugares, povos, costumes ou situação histórica por trás do versículo que um leitor de hoje não conhece.
-FRASE POR FRASE: divida o versículo nos seus pedaços de sentido, na ordem do texto, sem pular nenhum. Cada pedaço é um parágrafo que começa com o trecho exato do versículo entre aspas curvas (“ ”), seguido de um travessão (—) e da explicação: o que as palavras querem dizer, por que estão ali, o que diz a palavra do idioma original quando ajudar e o que passaria despercebido numa leitura rápida.
-SENTIDO DO VERSÍCULO: junte as partes e diga o que o versículo inteiro quer dizer no seu lugar na história ou no argumento, e o que ele acrescenta ao capítulo e ao livro. Se houver leituras diferentes, mostre-as como possibilidades.
+FRASE POR FRASE: divida o versículo nos seus pedaços de sentido, na ordem do texto, sem pular nenhum. Cada pedaço é um parágrafo que começa com o trecho exato do versículo entre aspas curvas (“ ”), seguido de um travessão (—) e da explicação: o que as palavras querem dizer, por que estão ali, o que diz a palavra do idioma original quando ajudar e o que passaria despercebido numa leitura rápida. Mostre o que cada pedaço acrescenta ao anterior (causa, contraste, consequência, sequência); numa lista ou genealogia, a lógica é a própria ordem dos nomes.
+SENTIDO DO VERSÍCULO: junte as partes e diga o que o versículo inteiro quer dizer no seu lugar na história ou no argumento, e o que ele acrescenta ao capítulo e ao livro. Se houver leituras diferentes, mostre-as como possibilidades. Não repita o frase por frase: mostre o movimento do versículo inteiro e, quando o trecho ao redor permitir, como ele se liga ao versículo anterior e ao seguinte.
 LIGAÇÕES NA BÍBLIA: até quatro passagens que citam, repetem ou ecoam o versículo ou tratam do mesmo assunto, e que você tem certeza de que existem. Cada uma com a referência (livro capítulo:versículo) e uma ou duas frases suas dizendo a ligação, sem copiar o texto delas. Se não tiver certeza de nenhuma, deixe esta parte de fora, junto com o título.
-PARA HOJE: uma ou duas frases, falando com a pessoa ("você"), sem cobrança e sem moralismo.
+PARA HOJE: uma ou duas frases, falando com a pessoa ("você"), sem cobrança e sem moralismo. Pode terminar com uma pergunta aberta, se ela nascer do texto; senão, a frase basta. Em genealogias, listas e leis rituais, a aplicação pode ser só o que o texto mostra sobre Deus ou sobre o povo.
 
 Versículo para explicar:
 ${reference}

@@ -49,6 +49,37 @@ test('versículo a fundo: o pedido explica frase por frase, sem inventar, com o 
   assert.match(prompt, /Trecho ao redor, do mesmo capítulo \(só para situar; explique apenas o versículo acima\):\n1 Mas isso desagradou/);
 });
 
+test('versículo a fundo: o fio da explicação liga as partes, sem tirar nada do pedido', () => {
+  const prompt = buildVerseStudyPrompt(verse);
+  // O bloco novo fica entre o "Como escrever" e a lista das partes.
+  const block = prompt.indexOf('O fio da explicação:');
+  assert.ok(block > prompt.indexOf('Como escrever:'));
+  assert.ok(block < prompt.indexOf('Organize a explicação nestas partes'));
+  // A pergunta universal e o avanço de parágrafo a parágrafo.
+  assert.match(prompt, /pergunte-se o que este versículo faz no lugar onde está/);
+  assert.match(prompt, /Não anuncie o fio com uma frase pronta/);
+  assert.match(prompt, /Cada parágrafo começa de onde o anterior parou e dá um passo adiante/);
+  assert.match(prompt, /Nada se repete/);
+  // Travas: imagem só do próprio texto, sem forçar fio, pergunta só quando nasce do texto.
+  assert.match(prompt, /prefira explorá-la a trazer uma de fora/);
+  assert.match(prompt, /Se nenhum fio for seguro, explique as partes com clareza, sem inventar ligação/);
+  assert.match(prompt, /depender pouco do contexto, como muitos provérbios/);
+  // Acréscimos nas partes.
+  assert.match(prompt, /Mostre o que cada pedaço acrescenta ao anterior \(causa, contraste, consequência, sequência\)/);
+  assert.match(prompt, /numa lista ou genealogia, a lógica é a própria ordem dos nomes/);
+  assert.match(prompt, /Não repita o frase por frase: mostre o movimento do versículo inteiro/);
+  assert.match(prompt, /Pode terminar com uma pergunta aberta, se ela nascer do texto; senão, a frase basta/);
+  assert.match(prompt, /Em genealogias, listas e leis rituais, a aplicação pode ser só o que o texto mostra/);
+  // O que já existia continua: comparações do dia a dia, tamanho do PARA HOJE, sem cobrança.
+  assert.match(prompt, /Use comparações do dia a dia quando ajudarem/);
+  assert.match(prompt, /As comparações do dia a dia continuam valendo, curtas e sem esticar/);
+  assert.match(prompt, /PARA HOJE: uma ou duas frases, falando com a pessoa \("você"\), sem cobrança e sem moralismo/);
+  // Regra universal: nada de um versículo específico (os exemplos da conversa não entram no pedido).
+  assert.doesNotMatch(prompt, /Colossenses|Levítico|degrau/);
+  // O estudo do capítulo não muda.
+  assert.doesNotMatch(buildStudyPrompt({ reference: 'Jonas 4', text: '1 Mas isso...' }), /O fio da explicação/);
+});
+
 test('versículo sem trecho ao redor: o pedido avisa a IA para não adivinhar', () => {
   const prompt = buildVerseStudyPrompt({ reference: 'Jonas 4:2', text: 'Ele orou ao SENHOR.' });
   assert.match(prompt, /Trecho ao redor: não disponível/);

@@ -24,6 +24,7 @@
 - Corpus BPM local para busca textual e testes automatizados.
 
 ### Alterado
+- Versículo a fundo: o pedido ganhou o bloco "O fio da explicação", sem perder nada do que já tinha. A IA primeiro descobre o que o versículo faz no lugar onde está (conta, ordena, ora, louva, promete, adverte, ensina, lista nomes, descreve uma visão) e faz cada parágrafo começar de onde o anterior parou, sem repetir. O "Frase por frase" mostra o que cada pedaço acrescenta ao anterior, e o "Sentido do versículo" mostra o movimento do todo e a ligação com o versículo anterior e o seguinte, em vez de resumir. O "Para hoje" pode terminar com uma pergunta quando ela nasce do texto. A regra vale para qualquer livro: imagem só a que o próprio texto usa, nenhum fio inventado e, em genealogias, listas e leis rituais, aplicação sem lição forçada.
 - Pedido do estudo por IA reescrito para soar natural: tom de professor conversando, parágrafos corridos, sem frases feitas e sem rótulos como "Ilustração:" ou "Inferência:"; a honestidade sobre o que é certo, provável ou incerto passa a vir dentro da frase. Os seis títulos continuam os mesmos.
 - Pergunte enquanto lê: perguntas simples recebem resposta corrida, sem títulos; a IA não elogia nem repete a pergunta e corrige com gentileza quando a pergunta afirma algo que o texto não diz.
 - O texto do pedido de estudo passa a ficar em `src/study-prompt.mjs`, compartilhado pelo servidor local e pelo Firebase.
