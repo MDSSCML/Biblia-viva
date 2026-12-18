@@ -34,6 +34,17 @@ const PUBLIC_FILES = new Map([
   ['/src/emotions.mjs', ['./emotions.mjs', 'text/javascript; charset=utf-8']],
   ['/corpus/por-bpm.usfx.xml', ['../corpus/por-bpm.usfx.xml', 'application/xml; charset=utf-8']],
   ['/assets/paisagem-diaria.jpg', ['../assets/paisagem-diaria.jpg', 'image/jpeg']],
+  // Aplicativo instalável e leitura sem internet (PWA). Todo arquivo desta lista também
+  // precisa estar em APP_FILES do sw.js (há teste conferindo), senão não abre sem internet.
+  ['/src/offline-bible.mjs', ['./offline-bible.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/install.mjs', ['./install.mjs', 'text/javascript; charset=utf-8']],
+  ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
+  ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
+  ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],
+  ['/assets/icons/icon-512.png', ['../assets/icons/icon-512.png', 'image/png']],
+  ['/assets/icons/icon-maskable-512.png', ['../assets/icons/icon-maskable-512.png', 'image/png']],
+  ['/assets/icons/apple-touch-icon.png', ['../assets/icons/apple-touch-icon.png', 'image/png']],
+  ['/assets/icons/favicon-32.png', ['../assets/icons/favicon-32.png', 'image/png']],
 ]);
 
 export function checkRequest({ method, url, headers }, port) {

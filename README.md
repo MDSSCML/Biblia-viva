@@ -59,6 +59,17 @@ O modelo é `gemini-3.5-flash-lite` ([documentação oficial](https://aistudio.g
 - **"O estudo por IA ainda não foi ativado no projeto Firebase deste site.":** falta concluir **AI Services > AI Logic** no console do Firebase.
 - **"Não foi possível carregar o serviço de estudo.":** sem internet, ou um bloqueador impede o acesso ao CDN do Firebase (`www.gstatic.com`).
 
+## Instalar como aplicativo e ler sem internet (PWA)
+
+O Bíblia Viva pode ser instalado na tela inicial do celular ou do computador e abre como aplicativo, em tela cheia, até sem internet.
+
+- **Instalar:** no Android, no Chrome e no Edge, aparece o cartão "Tenha a Bíblia Viva na tela inicial" com o botão **Instalar** (e o item **Instalar app** no menu). No iPhone e no iPad, o cartão explica o caminho: **Compartilhar → Adicionar à Tela de Início**. "Agora não" esconde o cartão por 30 dias; o item do menu continua. Depois de instalado, nada disso aparece.
+- **Sem internet:** na primeira visita com internet, o navegador guarda o app e o arquivo da Bíblia BPM (cerca de 6 MB). Depois, sem internet, o app abre e lê qualquer capítulo de qualquer livro, com busca, favoritos, anotações, plano e ofensiva funcionando. Uma faixa no topo avisa "Sem internet"; o estudo e as perguntas com IA mostram um aviso e voltam quando a conexão voltar.
+- **Bíblia online fora do ar:** se a bible-api não responder (sem rede, demora, limite de pedidos ou erro do servidor), a leitura passa para a cópia do aparelho, com o aviso "A Bíblia online não respondeu agora". Um 404 (capítulo que não existe) continua sendo erro.
+- **Atualizações:** o código, a página e os estilos vêm sempre da rede quando há internet (a cópia só é usada sem rede ou com a rede lenta, depois de 4 s), então publicar uma versão nova não exige nada a mais. O arquivo da Bíblia e as imagens abrem da cópia e se atualizam em segundo plano.
+- **Como funciona:** `manifest.webmanifest` (nome, cores e ícones em `assets/icons/`), `sw.js` (service worker, só em HTTPS ou `localhost`) e `src/offline-bible.mjs` (monta, a partir do arquivo BPM, as mesmas respostas da bible-api). O service worker não mexe em pedidos para fora do site (bible-api, Firebase) nem na IA local (`/api/`).
+- **Arquivo novo no app:** entra em `PUBLIC_FILES` (`src/study-server.mjs`) e em `APP_FILES` (`sw.js`). Há teste que confere as duas listas.
+
 ## Proteção contra ferramentas do desenvolvedor
 
 O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.

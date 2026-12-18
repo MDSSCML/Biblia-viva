@@ -3817,6 +3817,117 @@ h1 {
   }
 }
 
+
+/* ---------- Aplicativo instalável e leitura sem internet (PWA) ---------- */
+
+/* Rótulo do topo (computador): ponto verde online; âmbar sem internet ou lendo do aparelho. */
+.online-label.is-offline .online-dot {
+  background: #c9963f;
+  box-shadow: 0 0 0 3px rgba(201, 150, 63, 0.16);
+}
+
+/* Faixa de aviso: aparece em qualquer tela quando a leitura vem do aparelho. */
+.connection-banner {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #e7d8b8;
+  border-radius: 8px;
+  background: #fff8e9;
+  color: #684f2c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Cartão "Tenha a Bíblia Viva na tela inicial". */
+.install-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 6px 18px rgba(41, 75, 59, 0.07);
+}
+
+.install-card[hidden] {
+  display: none;
+}
+
+.install-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+}
+
+.install-copy h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.install-copy p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.install-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.install-actions .primary-button {
+  min-height: 40px;
+  padding: 0 18px;
+}
+
+.install-actions .text-button {
+  min-height: 40px;
+  color: #5f6a60;
+}
+
+/* Item "Instalar app" do menu: é um botão com a aparência do link "Compartilhar Bíblia". */
+.install-nav {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+}
+
+.install-nav[hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .install-nav {
+    width: auto;
+  }
+
+  .install-card {
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    padding: 13px 14px;
+  }
+
+  .install-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  /* No celular, os botões vão para a linha de baixo, alinhados ao texto. */
+  .install-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
 /* ==========================================================================
    Modo noturno
    Ativado por data-theme="dark" na tag <html> (src/theme-boot.js e src/theme.mjs).
@@ -4701,4 +4812,26 @@ h1 {
 /* Trecho citado do "versículo a fundo" no modo noturno. */
 :root[data-theme="dark"] .study-quote {
   color: var(--night-green-text);
+}
+
+/* Aplicativo instalável e leitura sem internet no modo noturno. */
+:root[data-theme="dark"] .connection-banner {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+  color: #ead3a3;
+}
+
+:root[data-theme="dark"] .install-card {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .install-copy h2 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .install-copy p,
+:root[data-theme="dark"] .install-actions .text-button {
+  color: var(--night-soft);
 }

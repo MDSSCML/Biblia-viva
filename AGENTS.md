@@ -11,7 +11,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 ## Comandos
 - Rodar localmente: `node --env-file=.env server.mjs` (com estudo por IA) ou `node server.mjs` (sem IA). Não usar `python -m http.server` nem outro servidor estático: ele não atende a API de estudo e pode expor o `.env`.
 - Testar: `node --test test\*.test.mjs`
-- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check src\emotions.mjs`, `node --check src\theme.mjs`, `node --check src\theme-boot.js`, `node --check src\streak.mjs`, `node --check src\reading-log.mjs`, `node --check src\text-size.mjs`, `node --check src\conversation.mjs`, `node --check src\ask.mjs`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
+- Checar sintaxe: `node --check src\app.mjs`, `node --check src\share-card.mjs`, `node --check src\gemini-provider.mjs`, `node --check src\study-firebase.mjs`, `node --check src\devtools-guard.mjs`, `node --check src\emotions.mjs`, `node --check src\theme.mjs`, `node --check src\theme-boot.js`, `node --check src\streak.mjs`, `node --check src\reading-log.mjs`, `node --check src\text-size.mjs`, `node --check src\conversation.mjs`, `node --check src\ask.mjs`, `node --check src\offline-bible.mjs`, `node --check src\install.mjs`, `node --check sw.js`, `node --check server.mjs` e `node --check test\responsive-layout.test.mjs`
 - Lint: não configurado.
 
 ## Estrutura
@@ -40,6 +40,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - `.env`: guarda a `GEMINI_API_KEY`; nunca versionar, servir ou registrar em logs. O `.env.example` deve ficar sem chave.
 - `src\firebase-config.mjs`: só valores públicos do Firebase; nunca colocar ali a chave do Gemini. A `apiKey` dele precisa estar restrita no Google Cloud, sem a Generative Language API.
 - Todo módulo novo importado pelo app precisa entrar em `PUBLIC_FILES` de `src\study-server.mjs` (há teste que confere).
+- Todo arquivo de `PUBLIC_FILES` também precisa estar em `APP_FILES` do `sw.js`, senão não abre sem internet; se faltar algum arquivo na lista, a instalação do service worker inteira falha. Há teste que confere as duas listas e a existência de cada arquivo.
 - Manter alterações restritas a este app.
 
 ## Particularidades
@@ -47,6 +48,7 @@ Aplicativo web local de leitura bíblica em português. Ainda não é um serviç
 - A busca textual varre localmente os livros do corpus que também estão disponíveis na lista BPM da API; normaliza acentos e caixa e mostra até 50 resultados por página.
 - A busca por referência e o carregamento de capítulos continuam usando a API existente; a busca textual não envia a consulta a serviços externos.
 - Favoritos, anotações e progresso ficam somente no armazenamento deste navegador.
+- PWA: `sw.js` usa rede primeiro (4 s) para página, código e estilos, e cópia primeiro com atualização em segundo plano para `corpus/` e `assets/`; ignora outros sites e `/api/`. Trocar `CACHE_VERSION` apaga as cópias antigas. Os três pedidos de texto bíblico passam por `requestBible` em `src\app.mjs`: sem internet (`navigator.onLine === false`) vai direto ao arquivo BPM; com internet, tenta a bible-api e cai no arquivo só em falha de rede, demora, 429 ou 5xx (`canUseLocalCopy`), nunca em 404. `setBibleSource` liga a faixa `#connection-banner`. O cartão de instalar (`#install-card`) e o `#install-nav` são controlados por `installOffer` (`src\install.mjs`); o `#install-nav` não pode ter a classe `nav-item`, que troca de tela ao clicar. Ícones: gerados a partir do ✳ da marca (verde `#294b3b`, anel dourado, ✳ creme).
 - "Como você está hoje?": cada emoção tem de 12 a 14 trechos curtos (cada trecho em uma só emoção), 3 frases de acolhimento e 3 orações de 3 linhas; cada abertura sorteia 4 trechos como baralho (`drawPassages`), sem repetir os da vez anterior, com estado em `biblia-viva:mood-v1` (fora do backup); trechos de vários versículos são favoritados versículo a versículo. A leitura em voz alta usa a Web Speech API do navegador (sem rede) e para ao fechar a janela. Há teste que confere todas as referências no corpus.
 - O SDK do Firebase e o reCAPTCHA não devem ser carregados ao abrir a página, só depois do consentimento e do clique em Gerar estudo.
 - A proteção contra ferramentas do desenvolvedor é só um desestímulo; não tratá-la como segurança nem bloquear copiar, colar, imprimir ou o menu do botão direito nos campos de texto.

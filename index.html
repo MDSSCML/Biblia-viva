@@ -14,6 +14,14 @@
     <meta property="og:image:alt" content="Paisagem de montanhas sob o céu">
     <meta name="twitter:card" content="summary_large_image">
     <title>Bíblia Viva — leitura com calma</title>
+    <!-- Aplicativo instalável (PWA): manifesto, ícones e nome na tela inicial. -->
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Bíblia Viva">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <!-- Modo noturno: aplica o tema salvo (ou o do sistema) antes do CSS, sem piscar claro. -->
     <script src="./src/theme-boot.js"></script>
     <link rel="stylesheet" href="./styles.css">
@@ -55,6 +63,10 @@
           <a class="share-site-link" href="https://wa.me/?text=Conhe%C3%A7a%20a%20B%C3%ADblia%20Viva%3A%20https%3A%2F%2Fmdsscml.github.io%2FBiblia-viva%2F" target="_blank" rel="noopener noreferrer" aria-label="Compartilhar Bíblia no WhatsApp">
             <span aria-hidden="true">↗</span> Compartilhar Bíblia
           </a>
+          <!-- Instalar como aplicativo: só aparece quando dá para instalar (app.mjs decide). -->
+          <button id="install-nav" class="share-site-link install-nav" type="button" hidden>
+            <span aria-hidden="true">⤓</span> Instalar app
+          </button>
         </nav>
 
         <div class="sidebar-note">
@@ -72,10 +84,24 @@
             <input id="search-input" type="search" autocomplete="off" placeholder="Referência ou palavra em toda a Bíblia">
             <button type="submit">Buscar</button>
           </form>
-          <span class="online-label"><span class="online-dot"></span> Leitura online</span>
+          <span id="online-label" class="online-label"><span class="online-dot" aria-hidden="true"></span> <span id="online-label-text">Leitura online</span></span>
         </header>
 
         <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+        <!-- Sem internet (ou Bíblia online fora do ar): a leitura segue com o arquivo BPM do aparelho. -->
+        <p id="connection-banner" class="connection-banner" role="status" aria-live="polite" hidden></p>
+        <!-- Instalar como aplicativo (PWA): aparece quando o navegador permite ou no iPhone; app.mjs decide. -->
+        <section id="install-card" class="install-card" aria-labelledby="install-title" hidden>
+          <img class="install-icon" src="./assets/icons/icon-192.png" alt="" width="52" height="52">
+          <div class="install-copy">
+            <h2 id="install-title">Tenha a Bíblia Viva na tela inicial</h2>
+            <p id="install-text">Abra como aplicativo, com um toque, e leia mesmo sem internet.</p>
+          </div>
+          <div class="install-actions">
+            <button id="install-accept" class="primary-button" type="button">Instalar</button>
+            <button id="install-dismiss" class="text-button" type="button">Agora não</button>
+          </div>
+        </section>
 
         <section id="reader-view" class="view is-visible" aria-labelledby="reader-heading">
           <div class="welcome-row">

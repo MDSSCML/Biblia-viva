@@ -20,6 +20,9 @@ import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
 import { runStudy, splitStudySections } from './study-ui.mjs';
 import { VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
+// Aplicativo instalável e leitura sem internet (PWA).
+import { canUseLocalCopy, connectionNotice, localBibleResponse } from './offline-bible.mjs';
+import { INSTALL_DISMISS_KEY, installOffer, isIosDevice } from './install.mjs';
 import {
   drawPassages,
   emotions,
@@ -128,6 +131,14 @@ const readingPlan = [
 
 const elements = {
   status: document.querySelector('#status-message'),
+  onlineLabel: document.querySelector('#online-label'),
+  onlineLabelText: document.querySelector('#online-label-text'),
+  connectionBanner: document.querySelector('#connection-banner'),
+  installCard: document.querySelector('#install-card'),
+  installText: document.querySelector('#install-text'),
+  installAccept: document.querySelector('#install-accept'),
+  installDismiss: document.querySelector('#install-dismiss'),
+  installNav: document.querySelector('#install-nav'),
   bookSelect: document.querySelector('#book-select'),
   chapterSelect: document.querySelector('#chapter-select'),
   previous: document.querySelector('#previous-chapter'),
@@ -262,6 +273,10 @@ const elements = {
 };
 
 const state = {
+  // De onde veio o último texto bíblico: 'online' (bible-api) ou 'local' (arquivo BPM do aparelho).
+  bibleSource: 'online',
+  // Pedido de instalação guardado do navegador (beforeinstallprompt), quando ele oferece.
+  installPrompt: null,
   books: [],
   searchBooks: [],
   chaptersByBook: new Map(),
@@ -579,20 +594,60 @@ async function requestJson(url) {
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) {
-      throw new Error(`A fonte bíblica respondeu com erro (${response.status}).`);
+      // status: 429 e 5xx deixam ler do aparelho (canUseLocalCopy); 404 não.
+      throw Object.assign(new Error(`A fonte bíblica respondeu com erro (${response.status}).`), { status: response.status });
     }
     return await response.json();
   } catch (error) {
+    // offline: true marca falhas de rede, para a leitura seguir com a cópia do aparelho.
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new Error('A conexão demorou demais. Tente novamente.');
+      throw Object.assign(new Error('A conexão demorou demais. Tente novamente.'), { offline: true });
     }
     if (error instanceof TypeError) {
-      throw new Error('Não foi possível acessar a Bíblia online. Verifique sua conexão.');
+      throw Object.assign(new Error('Não foi possível acessar a Bíblia online. Verifique sua conexão.'), { offline: true });
     }
     throw error;
   } finally {
     window.clearTimeout(timeoutId);
   }
+}
+
+/**
+ * Texto bíblico: tenta a Bíblia online e, sem internet (ou com ela fora do ar), usa o arquivo
+ * BPM guardado no aparelho, no mesmo formato. Sem internet, nem tenta a rede (não espera 12 s).
+ * @param {string|null} [bookId] Livro (sem ele: lista de livros).
+ * @param {number|null} [chapter] Capítulo (sem ele: capítulos do livro).
+ * @returns {Promise<object>} Resposta no formato da bible-api.
+ */
+async function requestBible(bookId = null, chapter = null) {
+  let failure = null;
+  if (navigator.onLine !== false) {
+    const path = [bookId && encodeURIComponent(bookId), chapter].filter((part) => part !== null && part !== undefined && part !== '').join('/');
+    try {
+      const data = await requestJson(`${API_BASE}/data/${TRANSLATION}${path ? `/${path}` : ''}`);
+      setBibleSource('online');
+      return data;
+    } catch (error) {
+      if (!canUseLocalCopy(error)) throw error;
+      failure = error;
+      // Informação (não é erro do app): avisa só na primeira vez que passa a ler do aparelho.
+      if (state.bibleSource !== 'local') console.info('[bible] Bíblia online indisponível; lendo a cópia do aparelho.', error.message);
+    }
+  }
+  let books;
+  try {
+    books = await getLocalCorpus();
+  } catch (error) {
+    // Sem a cópia local (ex.: primeira visita já sem internet): vale o erro original.
+    console.error('[bible] Cópia do aparelho indisponível.', error);
+    throw failure ?? new Error('Sem internet e sem a Bíblia guardada no aparelho. Abra o app uma vez com internet.');
+  }
+  const data = localBibleResponse(books, bookId, chapter);
+  if (!data) {
+    throw new Error('Esse trecho não está na Bíblia guardada no aparelho.');
+  }
+  setBibleSource('local');
+  return data;
 }
 
 /**
@@ -602,14 +657,15 @@ async function requestJson(url) {
 async function initializeApp() {
   setReaderLoading(true);
   try {
-    const data = await requestJson(`${API_BASE}/data/${TRANSLATION}`);
+    const data = await requestBible();
     if (!data || !Array.isArray(data.books) || data.books.length === 0) {
       throw new Error('A fonte bíblica não retornou uma lista de livros válida.');
     }
 
     state.books = data.books;
     try {
-      state.searchBooks = await loadSearchCorpus(state.books);
+      // Lendo do aparelho, a cópia já está pronta: não lê o arquivo de novo.
+      state.searchBooks = state.bibleSource === 'local' ? await getLocalCorpus() : await loadSearchCorpus(state.books);
     } catch (error) {
       // A falha do corpus local não impede a leitura normal dos capítulos.
       console.error('[bible] Não foi possível preparar a busca local.', error);
@@ -784,7 +840,7 @@ async function getChapters(bookId) {
     return state.chaptersByBook.get(bookId);
   }
 
-  const data = await requestJson(`${API_BASE}/data/${TRANSLATION}/${encodeURIComponent(bookId)}`);
+  const data = await requestBible(bookId);
   if (!data || !Array.isArray(data.chapters)) {
     throw new Error('A fonte bíblica não retornou capítulos válidos para este livro.');
   }
@@ -822,7 +878,7 @@ async function loadChapter(bookId, chapter, options = {}) {
     if (!requestedChapter) {
       throw new Error('Esse capítulo não foi encontrado na tradução selecionada.');
     }
-    const data = await requestJson(`${API_BASE}/data/${TRANSLATION}/${encodeURIComponent(bookId)}/${requestedChapter.chapter}`);
+    const data = await requestBible(bookId, requestedChapter.chapter);
     if (requestVersion !== state.requestVersion
         || (options.searchRequestVersion !== undefined
           && options.searchRequestVersion !== state.searchRequestVersion)) {
@@ -1551,6 +1607,13 @@ async function sendAskQuestion(rawQuestion) {
     return;
   }
 
+  if (navigator.onLine === false) {
+    // Sem internet: a pergunta aparece com o aviso e o "Tentar de novo" (quando a conexão voltar).
+    state.ask.turns.push({ question, status: 'error', parsed: null, answerText: '', error: OFFLINE_AI_MESSAGE });
+    elements.askInput.value = '';
+    renderAskThread();
+    return;
+  }
   const chapterKey = state.ask.chapterKey;
   const history = buildAskHistory(state.ask.turns);
   const turn = { question, status: 'loading', parsed: null, answerText: '', error: '' };
@@ -1948,6 +2011,10 @@ function renderStudyResult(study) {
 async function generateStudy() {
   if (STUDY_MODE === 'unavailable') return;
   if (!state.studyTarget || elements.studyConsent.checked !== true || state.studyController) return;
+  if (navigator.onLine === false) {
+    elements.studyStatus.textContent = OFFLINE_AI_MESSAGE;
+    return;
+  }
   const version = ++state.studyVersion;
   const controller = new AbortController();
   state.studyController = controller;
@@ -3931,12 +3998,166 @@ async function moveChapter(direction) {
   return false;
 }
 
+/** Aviso dos recursos de IA quando não há internet. */
+const OFFLINE_AI_MESSAGE = 'Sem internet. O estudo e as perguntas com IA precisam de conexão; a leitura continua normalmente.';
+
+/**
+ * Guarda de onde veio o texto bíblico e atualiza o aviso de conexão.
+ * @param {'online'|'local'} source Bíblia online ou cópia do aparelho.
+ * @returns {void}
+ */
+function setBibleSource(source) {
+  if (state.bibleSource === source) return;
+  state.bibleSource = source;
+  renderConnection();
+}
+
+/**
+ * Aviso de conexão: rótulo do topo (computador) e faixa visível em qualquer tela.
+ * @returns {void}
+ */
+function renderConnection() {
+  const notice = connectionNotice({ online: navigator.onLine !== false, source: state.bibleSource });
+  elements.onlineLabelText.textContent = notice.label;
+  elements.onlineLabel.classList.toggle('is-offline', notice.offline);
+  elements.connectionBanner.textContent = notice.banner;
+  elements.connectionBanner.hidden = !notice.banner;
+}
+
+/**
+ * Acompanha a internet caindo e voltando. Quando volta, o capítulo seguinte já tenta a Bíblia online.
+ * @returns {void}
+ */
+function initializeConnection() {
+  window.addEventListener('offline', renderConnection);
+  window.addEventListener('online', () => {
+    // De volta à rede: o aviso some; a próxima leitura confirma (ou não) a Bíblia online.
+    if (state.bibleSource === 'local') state.bibleSource = 'online';
+    renderConnection();
+  });
+  renderConnection();
+}
+
+/**
+ * Registra o service worker (sw.js), que guarda o app e a Bíblia no aparelho para abrir sem internet.
+ * Só em HTTPS ou no servidor local; falhar aqui não atrapalha a leitura online.
+ * @returns {void}
+ */
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (location.protocol !== 'https:' && !local) return;
+  const register = () => navigator.serviceWorker.register('./sw.js').catch((error) => {
+    console.warn('[pwa] Não foi possível preparar a leitura sem internet.', error);
+  });
+  // Depois de a página carregar, para não disputar a rede com a primeira leitura.
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
+}
+
+/**
+ * Está aberto como aplicativo instalado (tela cheia, sem barra do navegador)?
+ * @returns {boolean} true quando instalado.
+ */
+function isRunningInstalled() {
+  return Boolean(window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
+}
+
+/**
+ * Mostra ou esconde o cartão "Tenha a Bíblia Viva na tela inicial" e o item "Instalar app" do menu.
+ * @returns {void}
+ */
+function renderInstallOffer() {
+  let dismissedAt = null;
+  try {
+    dismissedAt = Number(localStorage.getItem(INSTALL_DISMISS_KEY)) || null;
+  } catch {
+    // Armazenamento bloqueado: o cartão aparece normalmente.
+  }
+  const offer = installOffer({
+    standalone: isRunningInstalled(),
+    ios: isIosDevice({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }),
+    canPrompt: Boolean(state.installPrompt),
+    dismissedAt,
+  });
+  elements.installNav.hidden = !offer.mode;
+  elements.installCard.hidden = !offer.showCard;
+  elements.installCard.dataset.mode = offer.mode ?? '';
+  if (offer.mode === 'ios') {
+    elements.installText.textContent = 'No iPhone ou iPad: toque em Compartilhar (o quadrado com a seta para cima) e depois em “Adicionar à Tela de Início”. Depois é só abrir pelo ícone, até sem internet.';
+    elements.installAccept.hidden = true;
+    elements.installDismiss.textContent = 'Entendi';
+  } else {
+    elements.installText.textContent = 'Abra como aplicativo, com um toque, e leia mesmo sem internet.';
+    elements.installAccept.hidden = false;
+    elements.installDismiss.textContent = 'Agora não';
+  }
+}
+
+/**
+ * Instalar como aplicativo: guarda o convite do navegador, liga os botões e some depois de instalado.
+ * @returns {void}
+ */
+function initializeInstall() {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    // O navegador mostraria a própria faixa; o app oferece no lugar e na hora certos.
+    event.preventDefault();
+    state.installPrompt = event;
+    renderInstallOffer();
+  });
+  window.addEventListener('appinstalled', () => {
+    state.installPrompt = null;
+    renderInstallOffer();
+    showStatus('Bíblia Viva instalada. Abra pelo ícone na tela inicial, até sem internet.');
+  });
+  elements.installAccept.addEventListener('click', async () => {
+    const prompt = state.installPrompt;
+    if (!prompt) return;
+    // O convite só pode ser usado uma vez.
+    state.installPrompt = null;
+    try {
+      await prompt.prompt();
+      await prompt.userChoice;
+    } catch (error) {
+      console.warn('[pwa] O navegador não abriu a instalação.', error);
+    }
+    renderInstallOffer();
+  });
+  elements.installDismiss.addEventListener('click', () => {
+    try {
+      localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+    } catch {
+      // Sem armazenamento: só esconde agora.
+    }
+    elements.installCard.hidden = true;
+  });
+  elements.installNav.addEventListener('click', () => {
+    if (state.installPrompt) {
+      elements.installAccept.click();
+      return;
+    }
+    // iPhone: mostra de novo as instruções.
+    try {
+      localStorage.removeItem(INSTALL_DISMISS_KEY);
+    } catch {
+      // Sem armazenamento: segue assim mesmo.
+    }
+    renderInstallOffer();
+    // 'auto' respeita quem pediu menos movimento no sistema.
+    elements.installCard.scrollIntoView({ behavior: 'auto', block: 'center' });
+  });
+  renderInstallOffer();
+}
+
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
 initializeReadingMode();
 initializeAsk();
 initializeStreak();
+initializeConnection();
+initializeInstall();
 bindEvents();
 initializeDailyVerse();
 initializeApp();
+registerServiceWorker();

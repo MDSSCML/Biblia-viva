@@ -133,7 +133,8 @@ test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   // O modo automático consulta a rolagem CSS, que fica suave só sem redução de movimento.
   assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*html\s*\{\s*scroll-behavior:\s*smooth;/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*scroll-behavior:\s*auto\s*!important;/);
-  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 4);
+  // 5: passagens, temas, barra do leitor (2) e o cartão "Instalar app" (PWA).
+  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 5);
   assert.doesNotMatch(app, /scrollIntoView\(\{ behavior: 'smooth'/);
 });
 
