@@ -38,6 +38,8 @@ const PUBLIC_FILES = new Map([
   // precisa estar em APP_FILES do sw.js (há teste conferindo), senão não abre sem internet.
   ['/src/offline-bible.mjs', ['./offline-bible.mjs', 'text/javascript; charset=utf-8']],
   ['/src/install.mjs', ['./install.mjs', 'text/javascript; charset=utf-8']],
+  // Lembrete diário pela agenda do celular.
+  ['/src/reminder.mjs', ['./reminder.mjs', 'text/javascript; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],
@@ -46,6 +48,21 @@ const PUBLIC_FILES = new Map([
   ['/assets/icons/apple-touch-icon.png', ['../assets/icons/apple-touch-icon.png', 'image/png']],
   ['/assets/icons/favicon-32.png', ['../assets/icons/favicon-32.png', 'image/png']],
 ]);
+
+// Lembrete diário: arquivos .ics fixos, um por horário de 30 em 30 minutos (lembretes/lembrete-HHMM.ics).
+// Padrão fechado: só horas 00–23 e minutos 00 ou 30; nada de outros nomes nem subpastas.
+const REMINDER_FILE = /^\/lembretes\/lembrete-(?:[01]\d|2[0-3])(?:00|30)\.ics$/;
+
+/**
+ * Arquivo público de um caminho: da lista fechada ou um dos arquivos do lembrete.
+ * @param {string} path Caminho pedido (sem a query).
+ * @returns {[string, string]|undefined} [arquivo relativo a este módulo, tipo], ou nada.
+ */
+function publicFile(path) {
+  if (PUBLIC_FILES.has(path)) return PUBLIC_FILES.get(path);
+  if (REMINDER_FILE.test(path)) return [`..${path}`, 'text/calendar; charset=utf-8'];
+  return undefined;
+}
 
 export function checkRequest({ method, url, headers }, port) {
   const host = headers.host;
@@ -59,7 +76,7 @@ export function checkRequest({ method, url, headers }, port) {
         || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) return 403;
     return 200;
   }
-  if (!PUBLIC_FILES.has(path)) return 404;
+  if (!publicFile(path)) return 404;
   return method === 'GET' ? 200 : 405;
 }
 
@@ -94,7 +111,7 @@ export function createRequestListener({ port, generateStudy, generateAnswer }) {
     const path = request.url.split('?')[0];
     if (!API_PATHS.has(path)) {
       try {
-        const [file, type] = PUBLIC_FILES.get(path);
+        const [file, type] = publicFile(path);
         const contents = await readFile(new URL(file, import.meta.url));
         response.writeHead(200, { 'Content-Type': type });
         response.end(contents);

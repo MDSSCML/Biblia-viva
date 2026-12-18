@@ -122,6 +122,19 @@
             </button>
           </div>
 
+          <!-- Lembrete diário: convite para quem já leu algum capítulo; app.mjs decide quando mostrar. -->
+          <section id="reminder-card" class="reminder-card" aria-labelledby="reminder-card-title" hidden>
+            <span class="reminder-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg></span>
+            <div class="reminder-card-copy">
+              <h2 id="reminder-card-title">Um lembrete para ler todo dia</h2>
+              <p>Escolha um horário e a agenda do seu celular avisa você, todos os dias. Sem cadastro.</p>
+            </div>
+            <div class="reminder-card-actions">
+              <button id="reminder-card-dismiss" class="text-button" type="button">Agora não</button>
+              <button id="reminder-card-open" class="primary-button" type="button" aria-haspopup="dialog" aria-controls="reminder-dialog">Criar lembrete</button>
+            </div>
+          </section>
+
           <section class="daily-verse" aria-labelledby="daily-verse-title">
             <div class="daily-verse-content">
               <div class="daily-verse-heading">
@@ -386,6 +399,14 @@
         </div>
         <p id="streak-freeze-text" class="streak-freeze-text"></p>
       </section>
+      <!-- Lembrete diário: situação e atalho (textos preenchidos por app.mjs). -->
+      <section class="streak-reminder" aria-labelledby="streak-reminder-title">
+        <div>
+          <h3 id="streak-reminder-title">Lembrete diário</h3>
+          <p id="streak-reminder-text" class="streak-reminder-text">Receba um aviso da sua agenda todo dia, no horário que escolher.</p>
+        </div>
+        <button id="streak-reminder-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="reminder-dialog">Criar lembrete</button>
+      </section>
       <p id="streak-best" class="streak-best"></p>
       <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo novo no leitor ou conclui um dia do plano de leitura; capítulos já lidos em outro dia não contam de novo.</p>
     </dialog>
@@ -424,6 +445,68 @@
         </button>
       </form>
       <p class="ask-footnote">Respostas da IA com base só neste capítulo (BPM). Confira sempre no texto.</p>
+    </dialog>
+
+    <!-- Lembrete diário: escolher o horário, conferir na agenda e pronto (bottom sheet no celular).
+         Quem avisa é a agenda do aparelho: o app só monta o evento (src/reminder.mjs). -->
+    <dialog id="reminder-dialog" class="note-dialog mood-sheet reminder-sheet" aria-labelledby="reminder-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">LEMBRETE DIÁRIO</p>
+          <h2 id="reminder-title">Quando você quer ler?</h2>
+        </div>
+        <button id="close-reminder" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <!-- Passo 1: horário -->
+      <div id="reminder-step-choose" class="reminder-step">
+        <p id="reminder-existing" class="reminder-existing" hidden></p>
+        <div class="reminder-chips" role="group" aria-label="Horários sugeridos">
+          <button class="reminder-chip" type="button" data-time="06:00" aria-pressed="false">6:00</button>
+          <button class="reminder-chip" type="button" data-time="07:00" aria-pressed="true">7:00</button>
+          <button class="reminder-chip" type="button" data-time="12:00" aria-pressed="false">12:00</button>
+          <button class="reminder-chip" type="button" data-time="21:00" aria-pressed="false">21:00</button>
+        </div>
+        <div class="reminder-other">
+          <label for="reminder-select">Outro horário</label>
+          <select id="reminder-select" class="reminder-select"></select>
+        </div>
+        <div class="reminder-preview">
+          <p class="reminder-preview-label">ASSIM FICA NA SUA AGENDA</p>
+          <p class="reminder-preview-title">Hora da Palavra · Bíblia Viva</p>
+          <ul class="reminder-preview-list">
+            <li id="reminder-preview-when">Todo dia às 7:00, por 10 minutos</li>
+            <li>Aviso no celular na hora</li>
+            <li>Com o link para abrir a Bíblia Viva</li>
+          </ul>
+        </div>
+        <p id="reminder-device" class="reminder-device" aria-live="polite"></p>
+        <a id="reminder-primary" class="primary-button reminder-primary" href="./" target="_blank" rel="noopener">Me lembre todo dia às 7:00</a>
+        <a id="reminder-secondary" class="text-button reminder-secondary" href="./" hidden>Baixar o arquivo da agenda (.ics)</a>
+        <p class="reminder-footnote">Para mudar o horário ou parar, edite ou apague o evento na agenda.</p>
+      </div>
+
+      <!-- Passo 2: conferir (o app não tem como saber se a pessoa salvou na agenda) -->
+      <div id="reminder-step-confirm" class="reminder-step" hidden>
+        <p id="reminder-confirm-text" class="reminder-confirm-text"></p>
+        <div class="reminder-actions">
+          <button id="reminder-not-opened" class="text-button" type="button">Não abriu</button>
+          <button id="reminder-saved" class="primary-button" type="button">Salvei na agenda</button>
+        </div>
+        <div id="reminder-fallback" class="reminder-fallback" hidden>
+          <p id="reminder-fallback-text"></p>
+          <a id="reminder-fallback-link" class="secondary-button reminder-fallback-link" href="./" target="_blank" rel="noopener"></a>
+          <button id="reminder-back" class="text-button" type="button">Escolher outro horário</button>
+        </div>
+      </div>
+
+      <!-- Passo 3: pronto -->
+      <div id="reminder-step-done" class="reminder-step" hidden>
+        <p id="reminder-done-text" class="reminder-done-text"></p>
+        <p class="reminder-footnote">Para mudar o horário ou parar, edite ou apague o evento “Hora da Palavra” na agenda.</p>
+        <button id="reminder-done-close" class="primary-button reminder-done-close" type="button">Fechar</button>
+      </div>
     </dialog>
 
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">

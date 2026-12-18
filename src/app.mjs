@@ -23,6 +23,21 @@ import { VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
 // Aplicativo instalável e leitura sem internet (PWA).
 import { canUseLocalCopy, connectionNotice, localBibleResponse } from './offline-bible.mjs';
 import { INSTALL_DISMISS_KEY, installOffer, isIosDevice } from './install.mjs';
+// Lembrete diário pela agenda do celular.
+import {
+  DEFAULT_REMINDER_TIME,
+  detectReminderPlatform,
+  formatReminderTime,
+  googleCalendarUrl,
+  normalizeReminderTime,
+  parseSavedReminder,
+  REMINDER_DISMISS_KEY,
+  REMINDER_DURATION_MINUTES,
+  REMINDER_STORAGE_KEY,
+  REMINDER_TIMES,
+  reminderFilePath,
+  shouldOfferReminder,
+} from './reminder.mjs';
 import {
   drawPassages,
   emotions,
@@ -139,6 +154,33 @@ const elements = {
   installAccept: document.querySelector('#install-accept'),
   installDismiss: document.querySelector('#install-dismiss'),
   installNav: document.querySelector('#install-nav'),
+  reminderCard: document.querySelector('#reminder-card'),
+  reminderCardOpen: document.querySelector('#reminder-card-open'),
+  reminderCardDismiss: document.querySelector('#reminder-card-dismiss'),
+  reminderDialog: document.querySelector('#reminder-dialog'),
+  reminderTitle: document.querySelector('#reminder-title'),
+  closeReminder: document.querySelector('#close-reminder'),
+  reminderStepChoose: document.querySelector('#reminder-step-choose'),
+  reminderStepConfirm: document.querySelector('#reminder-step-confirm'),
+  reminderStepDone: document.querySelector('#reminder-step-done'),
+  reminderExisting: document.querySelector('#reminder-existing'),
+  reminderChips: document.querySelectorAll('.reminder-chip'),
+  reminderSelect: document.querySelector('#reminder-select'),
+  reminderPreviewWhen: document.querySelector('#reminder-preview-when'),
+  reminderDevice: document.querySelector('#reminder-device'),
+  reminderPrimary: document.querySelector('#reminder-primary'),
+  reminderSecondary: document.querySelector('#reminder-secondary'),
+  reminderConfirmText: document.querySelector('#reminder-confirm-text'),
+  reminderSaved: document.querySelector('#reminder-saved'),
+  reminderNotOpened: document.querySelector('#reminder-not-opened'),
+  reminderFallback: document.querySelector('#reminder-fallback'),
+  reminderFallbackText: document.querySelector('#reminder-fallback-text'),
+  reminderFallbackLink: document.querySelector('#reminder-fallback-link'),
+  reminderBack: document.querySelector('#reminder-back'),
+  reminderDoneText: document.querySelector('#reminder-done-text'),
+  reminderDoneClose: document.querySelector('#reminder-done-close'),
+  streakReminderText: document.querySelector('#streak-reminder-text'),
+  streakReminderButton: document.querySelector('#streak-reminder-button'),
   bookSelect: document.querySelector('#book-select'),
   chapterSelect: document.querySelector('#chapter-select'),
   previous: document.querySelector('#previous-chapter'),
@@ -277,6 +319,8 @@ const state = {
   bibleSource: 'online',
   // Pedido de instalação guardado do navegador (beforeinstallprompt), quando ele oferece.
   installPrompt: null,
+  // Lembrete diário: horário escolhido, passo da janela (choose | confirm | done) e plataforma.
+  reminder: { time: DEFAULT_REMINDER_TIME, step: 'choose', fallback: false, platform: 'other', timer: null },
   books: [],
   searchBooks: [],
   chaptersByBook: new Map(),
@@ -3379,6 +3423,7 @@ function maybeCountChapterReading() {
   state.readingLog = marked.log;
   saveReadingLog();
   markChapterOption(bookId, Number(chapter));
+  renderReminderCard();
   // Capítulo já lido em outro dia não conta de novo para a ofensiva.
   if (!marked.countsForStreak) {
     return;
@@ -4082,6 +4127,8 @@ function renderInstallOffer() {
   });
   elements.installNav.hidden = !offer.mode;
   elements.installCard.hidden = !offer.showCard;
+  // Um convite por vez: o de lembrete só aparece quando o de instalar não está na tela.
+  renderReminderCard();
   elements.installCard.dataset.mode = offer.mode ?? '';
   if (offer.mode === 'ios') {
     elements.installText.textContent = 'No iPhone ou iPad: toque em Compartilhar (o quadrado com a seta para cima) e depois em “Adicionar à Tela de Início”. Depois é só abrir pelo ícone, até sem internet.';
@@ -4149,6 +4196,270 @@ function initializeInstall() {
   renderInstallOffer();
 }
 
+/**
+ * Lembrete confirmado pela pessoa (guardado só neste aparelho).
+ * @returns {{time: string, savedAt: string}|null} Lembrete ou null.
+ */
+function readSavedReminder() {
+  try {
+    return parseSavedReminder(JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || 'null'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mostra o convite "Um lembrete para ler todo dia" só para quem já leu algum capítulo,
+ * ainda não criou o lembrete, não dispensou nos últimos 30 dias e não está vendo o convite de instalar.
+ * @returns {void}
+ */
+function renderReminderCard() {
+  if (!elements.reminderCard) return;
+  let dismissedAt = null;
+  try {
+    dismissedAt = Number(localStorage.getItem(REMINDER_DISMISS_KEY)) || null;
+  } catch {
+    // Sem armazenamento: o convite segue as outras regras.
+  }
+  elements.reminderCard.hidden = !shouldOfferReminder({
+    saved: readSavedReminder(),
+    dismissedAt,
+    hasRead: Object.keys(getReadingLog().chapters).length > 0,
+    installCardVisible: !elements.installCard.hidden,
+  });
+}
+
+/**
+ * Situação do lembrete na janela da ofensiva.
+ * @returns {void}
+ */
+function renderStreakReminder() {
+  const saved = readSavedReminder();
+  elements.streakReminderText.textContent = saved
+    ? `Na sua agenda: todo dia às ${formatReminderTime(saved.time)}.`
+    : 'Receba um aviso da sua agenda todo dia, no horário que escolher.';
+  elements.streakReminderButton.textContent = saved ? 'Trocar horário' : 'Criar lembrete';
+}
+
+/**
+ * Endereço que abre o evento: Google Agenda (com o horário de hoje/amanhã) ou o arquivo .ics fixo.
+ * @param {'google'|'file'} kind Tipo de link.
+ * @returns {string} Endereço.
+ */
+function reminderLink(kind) {
+  if (kind === 'file') return reminderFilePath(state.reminder.time);
+  let timeZone;
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // Sem o fuso, o Google Agenda usa o da própria agenda.
+  }
+  return googleCalendarUrl({ time: state.reminder.time, now: new Date(), timeZone });
+}
+
+/**
+ * Prepara um link para abrir o evento: Google Agenda numa nova aba, ou o arquivo .ics.
+ * No iPhone o arquivo abre direto (sem "download"), para o Calendário oferecer "Adicionar";
+ * nos outros, o arquivo é baixado para a pessoa abrir com o app de agenda.
+ * @param {HTMLAnchorElement} link Link a preparar.
+ * @param {'google'|'file'} kind Tipo de link.
+ * @returns {void}
+ */
+function setReminderLink(link, kind) {
+  link.href = reminderLink(kind);
+  link.dataset.kind = kind;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  if (kind === 'file' && state.reminder.platform !== 'ios') {
+    link.setAttribute('download', `lembrete-biblia-viva-${state.reminder.time.replace(':', 'h')}.ics`);
+  } else {
+    link.removeAttribute('download');
+  }
+}
+
+/**
+ * Desenha a janela do lembrete no passo atual.
+ * @returns {void}
+ */
+function renderReminderSheet() {
+  const { time, step, fallback, platform } = state.reminder;
+  const label = formatReminderTime(time);
+  elements.reminderTitle.textContent = step === 'choose' ? 'Quando você quer ler?'
+    : step === 'confirm' ? 'A agenda abriu?' : 'Lembrete criado';
+  elements.reminderStepChoose.hidden = step !== 'choose';
+  elements.reminderStepConfirm.hidden = step !== 'confirm';
+  elements.reminderStepDone.hidden = step !== 'done';
+
+  // Passo 1: horário, prévia e o caminho de cada aparelho.
+  const saved = readSavedReminder();
+  elements.reminderExisting.hidden = !saved;
+  if (saved) {
+    elements.reminderExisting.textContent = `Você já tem um lembrete às ${formatReminderTime(saved.time)}. Se criar outro horário, apague o antigo na agenda para não receber dois avisos.`;
+  }
+  for (const chip of elements.reminderChips) {
+    chip.setAttribute('aria-pressed', String(chip.dataset.time === time));
+  }
+  elements.reminderSelect.value = time;
+  elements.reminderPreviewWhen.textContent = `Todo dia às ${label}, por ${REMINDER_DURATION_MINUTES} minutos`;
+  elements.reminderDevice.textContent = platform === 'ios'
+    ? 'O iPhone abre o evento para você adicionar ao Calendário. Se o Safari mostrar um download, toque nele para abrir.'
+    : platform === 'android'
+      ? 'Vai abrir o Google Agenda com o evento pronto. Confira e toque em Salvar.'
+      : 'Abre o Google Agenda numa nova aba. Usa outra agenda (Outlook, Calendário do Mac)? Baixe o arquivo.';
+  setReminderLink(elements.reminderPrimary, platform === 'ios' ? 'file' : 'google');
+  elements.reminderPrimary.textContent = `Me lembre todo dia às ${label}`;
+  elements.reminderSecondary.hidden = platform !== 'other';
+  if (platform === 'other') setReminderLink(elements.reminderSecondary, 'file');
+
+  // Passo 2: conferir e, se não abriu, o outro caminho.
+  elements.reminderConfirmText.textContent = `Confira o evento “Hora da Palavra · Bíblia Viva”, todo dia às ${label}, e toque em ${platform === 'ios' ? 'Adicionar' : 'Salvar'}. Já salvou?`;
+  elements.reminderFallback.hidden = !fallback;
+  if (platform === 'ios') {
+    elements.reminderFallbackText.textContent = 'Usa o Google Agenda no iPhone? Abra o evento por lá.';
+    elements.reminderFallbackLink.textContent = 'Abrir no Google Agenda';
+    setReminderLink(elements.reminderFallbackLink, 'google');
+  } else {
+    elements.reminderFallbackText.textContent = 'Sua agenda não é a do Google, ou ela não abriu? Baixe o arquivo do evento e abra com o app de agenda.';
+    elements.reminderFallbackLink.textContent = 'Baixar o arquivo da agenda';
+    setReminderLink(elements.reminderFallbackLink, 'file');
+  }
+
+  // Passo 3: pronto.
+  elements.reminderDoneText.textContent = `Pronto! Todo dia às ${label} a sua agenda vai lembrar você da leitura.`;
+}
+
+/**
+ * Abre a janela do lembrete (do convite ou da janela da ofensiva).
+ * @returns {void}
+ */
+function openReminder() {
+  const saved = readSavedReminder();
+  window.clearTimeout(state.reminder.timer);
+  state.reminder.time = saved?.time ?? state.reminder.time;
+  state.reminder.step = 'choose';
+  state.reminder.fallback = false;
+  renderReminderSheet();
+  if (!elements.reminderDialog.open) elements.reminderDialog.showModal();
+}
+
+/**
+ * Troca o horário escolhido (só horários da lista, de 30 em 30 minutos).
+ * @param {string} value Horário "HH:MM".
+ * @returns {void}
+ */
+function setReminderTime(value) {
+  const time = normalizeReminderTime(value);
+  if (!time) return;
+  state.reminder.time = time;
+  renderReminderSheet();
+}
+
+/**
+ * Toque em "Me lembre…" ou em um link do plano B: abre a agenda e, logo depois, pergunta se deu certo.
+ * Sem internet, não abre nada e explica.
+ * @param {MouseEvent} event Clique no link.
+ * @returns {void}
+ */
+function handleReminderLink(event) {
+  const link = event.currentTarget;
+  if (navigator.onLine === false) {
+    event.preventDefault();
+    elements.reminderDevice.textContent = 'Sem internet agora. A agenda precisa de conexão para receber o evento; tente de novo quando voltar.';
+    return;
+  }
+  // Atualiza o link na hora do toque (o "hoje ou amanhã" do Google Agenda depende do relógio).
+  setReminderLink(link, link.dataset.kind || 'google');
+  window.clearTimeout(state.reminder.timer);
+  state.reminder.timer = window.setTimeout(() => {
+    state.reminder.step = 'confirm';
+    renderReminderSheet();
+  }, 400);
+}
+
+/**
+ * "Salvei na agenda": guarda o horário neste aparelho e mostra o "pronto".
+ * @returns {void}
+ */
+function confirmReminderSaved() {
+  try {
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify({ time: state.reminder.time, savedAt: dateKey(new Date()) }));
+  } catch {
+    // Sem armazenamento: o lembrete existe na agenda do mesmo jeito; só o app não lembra.
+  }
+  state.reminder.step = 'done';
+  renderReminderSheet();
+  renderReminderCard();
+  renderStreakReminder();
+  elements.reminderDoneClose.focus();
+}
+
+/**
+ * Liga o convite, a janela em três passos e o atalho na janela da ofensiva.
+ * @returns {void}
+ */
+function initializeReminder() {
+  state.reminder.platform = detectReminderPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints });
+  // "Outro horário": todos os horários de 30 em 30 minutos (há um arquivo .ics para cada).
+  elements.reminderSelect.replaceChildren(...REMINDER_TIMES.map((time) => {
+    const option = document.createElement('option');
+    option.value = time;
+    option.textContent = formatReminderTime(time);
+    return option;
+  }));
+  for (const chip of elements.reminderChips) {
+    chip.addEventListener('click', () => setReminderTime(chip.dataset.time));
+  }
+  elements.reminderSelect.addEventListener('change', () => setReminderTime(elements.reminderSelect.value));
+  for (const link of [elements.reminderPrimary, elements.reminderSecondary, elements.reminderFallbackLink]) {
+    link.addEventListener('click', handleReminderLink);
+  }
+  elements.reminderNotOpened.addEventListener('click', () => {
+    state.reminder.fallback = true;
+    renderReminderSheet();
+    elements.reminderFallbackLink.focus();
+  });
+  elements.reminderBack.addEventListener('click', () => {
+    state.reminder.step = 'choose';
+    state.reminder.fallback = false;
+    renderReminderSheet();
+  });
+  elements.reminderSaved.addEventListener('click', confirmReminderSaved);
+  elements.reminderDoneClose.addEventListener('click', () => elements.reminderDialog.close());
+  elements.closeReminder.addEventListener('click', () => elements.reminderDialog.close());
+  elements.reminderDialog.addEventListener('close', () => window.clearTimeout(state.reminder.timer));
+  // Toque fora da janela fecha (como nas outras janelas do app).
+  elements.reminderDialog.addEventListener('click', (event) => {
+    if (event.target !== elements.reminderDialog) return;
+    const box = elements.reminderDialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      elements.reminderDialog.close();
+    }
+  });
+  elements.reminderCardOpen.addEventListener('click', openReminder);
+  elements.reminderCardDismiss.addEventListener('click', () => {
+    try {
+      localStorage.setItem(REMINDER_DISMISS_KEY, String(Date.now()));
+    } catch {
+      // Sem armazenamento: só esconde agora.
+    }
+    elements.reminderCard.hidden = true;
+  });
+  elements.streakReminderButton.addEventListener('click', () => {
+    // Uma janela de cada vez: fecha a da ofensiva e abre a do lembrete.
+    if (elements.streakDialog.open) elements.streakDialog.close();
+    openReminder();
+  });
+  // Outra aba criou ou dispensou o lembrete: atualiza esta também.
+  window.addEventListener('storage', (event) => {
+    if (event.key === REMINDER_STORAGE_KEY || event.key === REMINDER_DISMISS_KEY) {
+      renderReminderCard();
+      renderStreakReminder();
+    }
+  });
+  renderStreakReminder();
+  renderReminderCard();
+}
+
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
@@ -4156,6 +4467,7 @@ initializeReadingMode();
 initializeAsk();
 initializeStreak();
 initializeConnection();
+initializeReminder();
 initializeInstall();
 bindEvents();
 initializeDailyVerse();

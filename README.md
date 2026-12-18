@@ -70,6 +70,19 @@ O Bíblia Viva pode ser instalado na tela inicial do celular ou do computador e 
 - **Como funciona:** `manifest.webmanifest` (nome, cores e ícones em `assets/icons/`), `sw.js` (service worker, só em HTTPS ou `localhost`) e `src/offline-bible.mjs` (monta, a partir do arquivo BPM, as mesmas respostas da bible-api). O service worker não mexe em pedidos para fora do site (bible-api, Firebase) nem na IA local (`/api/`).
 - **Arquivo novo no app:** entra em `PUBLIC_FILES` (`src/study-server.mjs`) e em `APP_FILES` (`sw.js`). Há teste que confere as duas listas.
 
+## Lembrete diário (pela agenda do celular)
+
+O app não manda notificações (isso exigiria um servidor). Em vez disso, ele cria um evento que se repete todo dia na agenda da pessoa, e quem avisa é a agenda do celular, mesmo com o app fechado e sem internet. Não há cadastro e nada sobre a pessoa é enviado.
+
+- **Onde aparece:** o cartão "Um lembrete para ler todo dia" na tela inicial, só para quem já terminou algum capítulo, ainda não criou o lembrete e não está vendo o convite de instalar (um convite por vez). "Agora não" esconde o cartão por 30 dias. A janela da ofensiva tem sempre o atalho **Criar lembrete** (ou **Trocar horário**).
+- **Como funciona:** a pessoa escolhe o horário (6:00, 7:00, 12:00, 21:00 ou outro, de 30 em 30 minutos) e toca em "Me lembre todo dia às…". O evento "Hora da Palavra · Bíblia Viva" tem 10 minutos, repete todo dia e traz o link do app. Depois o app pergunta se deu certo: **Salvei na agenda** guarda o horário neste aparelho; **Não abriu** mostra o outro caminho.
+- **Android:** abre o Google Agenda com o evento preenchido (link com `recur=RRULE:FREQ=DAILY`). O aviso segue o padrão de notificação da agenda da pessoa. Plano B: baixar o arquivo .ics e abrir com o app de agenda.
+- **iPhone e iPad:** abre o arquivo fixo `lembretes/lembrete-HHMM.ics`, que o site serve como `text/calendar`; o Calendário oferece "Adicionar", com alerta na hora. Arquivo de verdade porque o iPhone recusa com frequência um .ics gerado na hora pelo navegador, sobretudo no app instalado. Plano B: Google Agenda.
+- **Computador:** Google Agenda numa nova aba, ou o arquivo .ics para Outlook, Calendário do Mac e outros.
+- **Mudar ou parar:** é na agenda (editar ou apagar o evento). O app não consegue mexer no evento depois de criado.
+- **Arquivos .ics:** 48, um por horário, gerados por `node tools/gerar-lembretes.mjs` a partir de `src/reminder.mjs`. Se mudar o título, o texto, a duração ou o endereço do app, rode o comando de novo (um teste avisa se os arquivos ficaram diferentes). O `.gitattributes` mantém o CRLF que o formato exige.
+- **Sem internet:** o botão não abre nada e avisa que a agenda precisa de conexão.
+
 ## Proteção contra ferramentas do desenvolvedor
 
 O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.

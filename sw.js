@@ -6,7 +6,8 @@
  *   "preso" numa versão velha); sem internet ou com a rede lenta (4 s), a cópia guardada.
  * - Arquivo da Bíblia, imagem e ícones: CÓPIA PRIMEIRO. Abre na hora e atualiza a cópia em
  *   segundo plano (o arquivo da Bíblia tem 5,8 MB e quase nunca muda).
- * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
+ * - Fora do site (bible-api, Firebase/IA), a IA local (/api/) e os arquivos .ics do lembrete:
+ *   o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *
  * APP_FILES precisa ter os mesmos arquivos de PUBLIC_FILES (src/study-server.mjs); há teste conferindo.
@@ -42,6 +43,7 @@ const APP_FILES = [
   './assets/paisagem-diaria.jpg',
   './src/offline-bible.mjs',
   './src/install.mjs',
+  './src/reminder.mjs',
   './sw.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',
@@ -81,6 +83,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
+  // Arquivos da agenda (lembrete diário) vão direto da rede para o Calendário, sem cópia.
+  if (url.pathname.endsWith('.ics')) return;
   event.respondWith(isLongLived(url) ? cacheFirst(event) : networkFirst(request));
 });
 
