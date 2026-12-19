@@ -47,6 +47,7 @@ import {
   daysBetween,
   emptyPlanState,
   findPlan,
+  idealStart,
   isPlanAvailable,
   leavePlan,
   markPlanReading,
@@ -60,11 +61,12 @@ import {
   planStatus,
   readingContext,
   restartPlan,
+  seasonWindow,
   startPlan,
   yearPlanHighlight,
 } from './plans.mjs';
 import { readPlanDb, readPlanMirror, writePlanState } from './plan-store.mjs';
-import { createPlanDoneCard, formatPlanDate } from './plan-card.mjs';
+import { createPlanDoneCard, formatPlanDate, formatPlanDayMonth } from './plan-card.mjs';
 import {
   drawPassages,
   emotions,
@@ -286,6 +288,8 @@ const elements = {
   planDetailStart: document.querySelector('#plan-detail-start'),
   planDetailInvite: document.querySelector('#plan-detail-invite'),
   planDetailRestart: document.querySelector('#plan-detail-restart'),
+  planDetailNow: document.querySelector('#plan-detail-now'),
+  planDetailSeason: document.querySelector('#plan-detail-season'),
   planDetailLeave: document.querySelector('#plan-detail-leave'),
   planDaysTitle: document.querySelector('#plan-days-title'),
   planDaysList: document.querySelector('#plan-days-list'),
@@ -4691,6 +4695,11 @@ const PLAN_ICONS = {
   estrela: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z'],
   caminho: ['M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M16 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8'],
   calendario: ['M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M3 10h18M8 3v4M16 3v4'],
+  // Planos de época.
+  ampulheta: ['M6 3h12M6 21h12', 'M7 3c0 4 4 6 5 9 1-3 5-5 5-9', 'M7 21c0-4 4-6 5-9 1 3 5 5 5 9'],
+  cruz: ['M12 3v18M7 8h10'],
+  chama: ['M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z'],
+  coracao: ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
   // Seta das linhas do catálogo.
   chevron: ['M9 6l6 6-6 6'],
 };
@@ -4709,6 +4718,28 @@ function planToday() {
  */
 function appBaseUrl() {
   return `${location.origin}${location.pathname}`;
+}
+
+/**
+ * Soma dias a uma data AAAA-MM-DD (calendário local).
+ * @param {string} key Data.
+ * @param {number} amount Dias.
+ * @returns {string} Nova data.
+ */
+function addPlanDays(key, amount) {
+  return shiftDay(key, amount);
+}
+
+/**
+ * Texto da linha do catálogo: quando começar (planos de época antes do dia ideal) ou o resumo.
+ * @param {object} plan Plano.
+ * @param {string} today Hoje.
+ * @returns {string} Texto.
+ */
+function planRowMeta(plan, today) {
+  const ideal = idealStart(plan, today);
+  if (ideal) return `Comece em ${formatPlanDayMonth(ideal.date)}${ideal.name ? ` · ${ideal.name}` : ''}`;
+  return `${plan.summary} · ${plan.minutesPerDay} min por dia`;
 }
 
 /**
@@ -4956,6 +4987,8 @@ function renderPlansCatalog() {
   for (const group of PLAN_GROUPS) {
     const plans = list.filter((plan) => plan.group === group.id && isPlanAvailable(plan, today, data));
     if (!plans.length) continue;
+    // Planos de época: o mais próximo da data primeiro.
+    if (group.id === 'epoca') plans.sort((a, b) => (seasonWindow(a, today)?.anchor ?? '').localeCompare(seasonWindow(b, today)?.anchor ?? ''));
     const section = planElement('section', 'plans-group');
     const heading = planElement('h2', 'plans-group-title', group.title);
     heading.id = `plans-group-${group.id}`;
@@ -4968,7 +5001,7 @@ function renderPlansCatalog() {
       const icon = planElement('span', `plan-icon is-${plan.tint}`);
       icon.append(createPlanIcon(plan.icon));
       const copy = planElement('span', 'plan-row-copy');
-      copy.append(planElement('span', 'plan-row-title', plan.title), planElement('span', 'plan-row-meta', `${plan.summary} · ${plan.minutesPerDay} min por dia`));
+      copy.append(planElement('span', 'plan-row-title', plan.title), planElement('span', 'plan-row-meta', planRowMeta(plan, today)));
       row.append(icon, copy);
       const isActive = status?.plan.id === plan.id && !status.finished;
       if (isActive) row.append(planElement('span', 'plan-row-badge', status.waiting ? 'Marcado' : 'Lendo'));
@@ -5027,6 +5060,16 @@ function renderPlanDetail(plan) {
   elements.planDetailEyebrow.textContent = plan.eyebrow.toUpperCase();
   elements.planDetailTitle.textContent = plan.title;
   elements.planDetailDescription.textContent = plan.description;
+  const season = seasonWindow(plan, today);
+  const ideal = idealStart(plan, today);
+  elements.planDetailSeason.hidden = !season;
+  if (season) {
+    const start = ideal ? ideal.date : today;
+    const lastDay = addPlanDays(start, total - 1);
+    elements.planDetailSeason.textContent = ideal
+      ? `${season.anchorName} em ${formatPlanDayMonth(season.anchor)}. Começando em ${formatPlanDayMonth(ideal.date)}${ideal.name ? ` (${ideal.name})` : ''}, o último dia cai em ${formatPlanDayMonth(lastDay)}.`
+      : `${season.anchorName} em ${formatPlanDayMonth(season.anchor)}. Começando hoje, o último dia cai em ${formatPlanDayMonth(lastDay)}.`;
+  }
   elements.planStatDays.textContent = String(total);
   elements.planStatMinutes.textContent = `${plan.minutesPerDay} min`;
   elements.planStatChapters.textContent = plan.chapters.toLocaleString('pt-BR');
@@ -5043,7 +5086,11 @@ function renderPlanDetail(plan) {
 
   // Botão principal conforme a situação.
   const button = elements.planDetailStart;
-  if (finished) button.textContent = 'Ler de novo do Dia 1';
+  // Plano de época ainda não começado: marcar para o dia ideal, com a opção de começar já.
+  const canSchedule = Boolean(ideal) && (!progress || finished) && !isActive;
+  elements.planDetailNow.hidden = !canSchedule;
+  if (canSchedule) button.textContent = `Começar em ${formatPlanDayMonth(ideal.date)}`;
+  else if (finished) button.textContent = 'Ler de novo do Dia 1';
   else if (isActive && status.waiting) button.textContent = 'Começar agora, sem esperar';
   else if (isActive) button.textContent = status.doneToday ? `Adiantar o Dia ${status.dayNumber}` : `Continuar no Dia ${status.dayNumber}`;
   else if (progress && progress.done > 0) button.textContent = `Retomar no Dia ${progress.done + 1}`;
@@ -5125,11 +5172,20 @@ function confirmPlanSwitch(planId) {
  * Botão principal da página do plano: começar, continuar, retomar ou ler de novo.
  * @returns {Promise<void>}
  */
-async function startPlanFromDetail() {
+async function startPlanFromDetail({ now = false } = {}) {
   const plan = findPlan(state.plans.list, state.plans.detailId);
   if (!plan || !confirmPlanSwitch(plan.id)) return;
   const today = planToday();
   const progress = state.plans.data.progress[plan.id];
+  // Plano de época antes do dia ideal: fica marcado para começar nesse dia.
+  const ideal = idealStart(plan, today);
+  const isActive = state.plans.data.activeId === plan.id;
+  if (!now && ideal && (!progress || progress.done >= plan.days.length) && !isActive) {
+    await savePlans(startPlan(state.plans.data, state.plans.list, plan.id, today, { startsOn: ideal.date }));
+    showStatus(`Combinado! "${plan.title}" começa em ${formatPlanDayMonth(ideal.date)}.`);
+    showPlansCatalog();
+    return;
+  }
   let next = state.plans.data;
   if (progress && (progress.done >= plan.days.length || (progress.startsOn && daysBetween(today, progress.startsOn) > 0))) {
     next = restartPlan(next, state.plans.list, plan.id, today);
@@ -5411,7 +5467,8 @@ function renderNotifyContent() {
  */
 function bindPlanEvents() {
   elements.planBack.addEventListener('click', showPlansCatalog);
-  elements.planDetailStart.addEventListener('click', startPlanFromDetail);
+  elements.planDetailStart.addEventListener('click', () => startPlanFromDetail());
+  elements.planDetailNow.addEventListener('click', () => startPlanFromDetail({ now: true }));
   elements.planDetailRestart.addEventListener('click', async () => {
     const plan = findPlan(state.plans.list, state.plans.detailId);
     if (!plan || !window.confirm(`Recomeçar "${plan.title}" do Dia 1?`)) return;

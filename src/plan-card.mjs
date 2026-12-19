@@ -46,6 +46,17 @@ export function formatPlanDate(key) {
 }
 
 /**
+ * Dia e mês por extenso, sem o ano ("21 de março"; o dia 1 vira "1º").
+ * @param {string} key Dia AAAA-MM-DD.
+ * @returns {string} Data.
+ */
+export function formatPlanDayMonth(key) {
+  const [year, month, day] = key.split('-').map(Number);
+  const text = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(new Date(year, month - 1, day, 12));
+  return day === 1 ? text.replace(/^1 /, '1º ') : text;
+}
+
+/**
  * Desenha o cartão.
  * @param {{title: string, days: number, chapters: number, date: string, site: string}} info Plano concluído.
  *   title: nome do plano; date: AAAA-MM-DD; site: endereço curto do app (ex.: mdsscml.github.io/Biblia-viva).

@@ -4522,6 +4522,22 @@ h1 {
   color: #5f6a60;
 }
 
+/* Planos de época: data deste ano e dia ideal para começar. */
+.plan-detail-season {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #ead9b9;
+  border-radius: 12px;
+  background: #f6eedf;
+  color: #5c4520;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.plan-detail-season[hidden] {
+  display: none;
+}
+
 .plan-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -6026,7 +6042,8 @@ h1 {
 :root[data-theme="dark"] .plan-icon.is-lilas { background: #24212f; color: #b9b0e3; }
 :root[data-theme="dark"] .plan-icon.is-rosa { background: #2e1f1d; color: #e8a59b; }
 
-:root[data-theme="dark"] .plan-invite-note {
+:root[data-theme="dark"] .plan-invite-note,
+:root[data-theme="dark"] .plan-detail-season {
   border-color: var(--night-warm-line);
   background: var(--night-warm-bg);
   color: #ead3a3;

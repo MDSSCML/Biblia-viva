@@ -82,13 +82,16 @@ A pessoa escolhe um horário e recebe todo dia, no celular ou no computador, uma
 
 ## Planos de leitura
 
-Na seção **Planos de leitura**, a pessoa escolhe um plano e lê poucos minutos por dia. São 8 planos em três grupos:
+Na seção **Planos de leitura**, a pessoa escolhe um plano e lê poucos minutos por dia. São 13 planos em quatro grupos:
 
 | Grupo | Planos |
 |---|---|
+| Para esta época (só perto da data) | Quaresma em 40 dias, Semana Santa em 8 dias, Pentecostes em 7 dias, Dia das Mães em 7 dias, Dia dos Pais em 7 dias, Natal em 7 dias |
 | Para começar | Marcos em 16 dias, Salmos em 30 dias, Provérbios em 31 dias |
-| Para o seu momento | Ansiedade em 7 dias, Sete dias de esperança, Natal em 7 dias (só aparece em dezembro) |
+| Para o seu momento | Ansiedade em 7 dias, Sete dias de esperança |
 | Para ir mais longe | Novo Testamento em 90 dias, Bíblia em 1 ano |
+
+- **Planos de época:** o app calcula as datas de cada ano (a Páscoa pelo cálculo gregoriano; Dia das Mães e dos Pais no 2º domingo de maio e de agosto; Natal em 25/12) e mostra cada plano só perto da data. Antes do dia ideal, o catálogo diz "Comece em 21 de março · Domingo de Ramos" e a página do plano oferece **Começar em 21 de março** (fica marcado e a notificação só traz o plano a partir desse dia) ou **Prefiro começar hoje**. Começando no dia ideal, o último dia cai na data: a Quaresma (40 dias) vai da Quarta-feira de Cinzas ao Domingo de Ramos; a Semana Santa (8 dias), do Domingo de Ramos à Páscoa; o Pentecostes, a semana até o domingo de Pentecostes; o Dia das Mães e o dos Pais, a semana até o domingo; o Natal, de 18 a 24 de dezembro. Quem começou continua vendo o plano depois da época.
 
 - **Sem culpa, por sequência:** o plano anda pelo dia seguinte ao último lido, não pela data. Quem para alguns dias vê "Seu plano está esperando você" e continua de onde parou; nada de "atrasado".
 - **Na tela inicial:** um cartão mostra a leitura de hoje ("Hoje: Marcos 5 · cerca de 4 min"), a barrinha dos dias e o botão para continuar. Depois de ler, mostra a leitura de amanhã.
@@ -98,7 +101,7 @@ Na seção **Planos de leitura**, a pessoa escolhe um plano e lê poucos minutos
 - **Bíblia no Ano Novo:** em dezembro, o catálogo destaca "Bíblia em (ano seguinte)", que pode ser marcada para começar em 1º de janeiro; em janeiro, para começar já.
 - **Notificação:** com um plano em andamento, a notificação diária traz a leitura do dia ("Dia 5 de 16 · Marcos em 16 dias") e abre direto nela (`?leitura=ID`). Se a pessoa já concluiu um dia do plano hoje, ou escolheu "Sempre o versículo do dia" na folha da notificação, chega o versículo do dia. Quem decide é o próprio celular (`sw.js`); o servidor de notificações não fica sabendo do plano.
 - **Tempos de leitura:** vêm da contagem de palavras da BPM, a 200 palavras por minuto. Os planos de livros inteiros dividem os capítulos em dias de tamanho parecido, sem cortar capítulo.
-- **Mudar os planos:** edite `PLANOS` em `tools/gerar-planos.mjs` e rode `node tools\gerar-planos.mjs`; ele gera `data/planos.json`. O teste confere tudo com a BPM.
+- **Mudar os planos:** edite `PLANOS` em `tools/gerar-planos.mjs` e rode `node tools\gerar-planos.mjs`; ele gera `data/planos.json`. O teste confere tudo com a BPM. Para um plano de época, use `temporada` com a âncora (`pascoa`, `maes`, `pais` ou `natal`), os dias em que ele aparece (`de`, `ate`) e o dia ideal para começar (`inicio`, com `nomeInicio` opcional).
 - O antigo plano de 7 dias virou "Sete dias de esperança"; quem já tinha dias concluídos continua de onde estava.
 
 ## Proteção contra ferramentas do desenvolvedor

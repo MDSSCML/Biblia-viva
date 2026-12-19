@@ -32,6 +32,8 @@ export const PLAN_STATE_VERSION = 1;
 export const NOTIFY_MODES = Object.freeze(['plan', 'verse']);
 /** Grupos do catálogo, na ordem da tela. */
 export const PLAN_GROUPS = Object.freeze([
+  // Planos de época (Quaresma, Semana Santa, Pentecostes, Dia das Mães e dos Pais, Natal): só aparecem perto da data.
+  { id: 'epoca', eyebrow: 'PARA ESTA ÉPOCA', title: 'Datas especiais' },
   { id: 'comecar', eyebrow: 'PARA COMEÇAR', title: 'Curtos, para criar o hábito' },
   { id: 'momento', eyebrow: 'PARA O SEU MOMENTO', title: 'Uma semana com um tema' },
   { id: 'longe', eyebrow: 'PARA IR MAIS LONGE', title: 'Para quem já tem o hábito' },
@@ -349,7 +351,105 @@ export function planNotification(state, plans, today) {
 }
 
 /**
- * O plano aparece no catálogo hoje? Planos de época (Natal) só na época; fora dela, só para quem já começou.
+ * Data AAAA-MM-DD a partir de ano, mês e dia (meio-dia, para não sofrer com horário de verão).
+ * @param {number} year Ano.
+ * @param {number} month Mês (1 a 12).
+ * @param {number} day Dia.
+ * @returns {string} Data.
+ */
+function makeDate(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day, 12));
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Soma dias a uma data AAAA-MM-DD.
+ * @param {string} key Data.
+ * @param {number} amount Dias (negativo volta).
+ * @returns {string} Nova data.
+ */
+export function addDays(key, amount) {
+  const [year, month, day] = key.split('-').map(Number);
+  return makeDate(year, month, day + amount);
+}
+
+/**
+ * Domingo de Páscoa (calendário gregoriano, cálculo de Meeus/Jones/Butcher).
+ * @param {number} year Ano.
+ * @returns {string} Data AAAA-MM-DD.
+ */
+export function easterDate(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return makeDate(year, month, day);
+}
+
+/**
+ * N-ésimo domingo de um mês (Dia das Mães: 2º domingo de maio; Dia dos Pais: 2º domingo de agosto).
+ * @param {number} year Ano.
+ * @param {number} month Mês (1 a 12).
+ * @param {number} n Qual domingo (1 = primeiro).
+ * @returns {string} Data AAAA-MM-DD.
+ */
+export function nthSunday(year, month, n) {
+  const firstWeekday = new Date(Date.UTC(year, month - 1, 1, 12)).getUTCDay();
+  const firstSunday = 1 + ((7 - firstWeekday) % 7);
+  return makeDate(year, month, firstSunday + 7 * (n - 1));
+}
+
+/** Datas que servem de âncora para os planos de época, com o nome usado na tela. */
+export const SEASON_ANCHORS = Object.freeze({
+  pascoa: { name: 'Páscoa', date: (year) => easterDate(year) },
+  maes: { name: 'Dia das Mães', date: (year) => nthSunday(year, 5, 2) },
+  pais: { name: 'Dia dos Pais', date: (year) => nthSunday(year, 8, 2) },
+  natal: { name: 'Natal', date: (year) => makeDate(year, 12, 25) },
+});
+
+/**
+ * Janela de um plano de época que vale para hoje: a deste ano, se hoje está dentro dela; senão, a próxima.
+ * season = { anchor, from, to, start, startName }: dias em relação à data âncora (from/to: quando aparece
+ * no catálogo; start: o dia ideal para começar, para terminar junto com a data).
+ * @param {object} plan Plano.
+ * @param {string} today Hoje.
+ * @returns {null|{from: string, to: string, start: string, anchor: string, anchorName: string, active: boolean}} Janela.
+ */
+export function seasonWindow(plan, today) {
+  const season = plan?.season;
+  const anchor = season && SEASON_ANCHORS[season.anchor];
+  if (!anchor) return null;
+  const year = Number(today.slice(0, 4));
+  for (const candidate of [year - 1, year, year + 1]) {
+    const date = anchor.date(candidate);
+    const from = addDays(date, season.from);
+    const to = addDays(date, season.to);
+    if (today <= to) {
+      return {
+        from,
+        to,
+        start: addDays(date, season.start ?? season.from),
+        anchor: date,
+        anchorName: anchor.name,
+        active: today >= from,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * O plano aparece no catálogo hoje? Planos de época só na época; fora dela, só para quem já começou.
  * @param {object} plan Plano.
  * @param {string} today Hoje.
  * @param {object} [state] Estado (quem já começou sempre vê).
@@ -358,9 +458,19 @@ export function planNotification(state, plans, today) {
 export function isPlanAvailable(plan, today, state = null) {
   if (state?.progress?.[plan.id]) return true;
   if (!plan.season) return true;
-  const monthDay = today.slice(5);
-  const { from, to } = plan.season;
-  return from <= to ? monthDay >= from && monthDay <= to : monthDay >= from || monthDay <= to;
+  return Boolean(seasonWindow(plan, today)?.active);
+}
+
+/**
+ * Dia ideal para começar um plano de época, se ainda está por vir (para terminar junto com a data).
+ * @param {object} plan Plano.
+ * @param {string} today Hoje.
+ * @returns {null|{date: string, name: string|null}} Começo ideal no futuro, ou null (já dá para começar hoje).
+ */
+export function idealStart(plan, today) {
+  const season = seasonWindow(plan, today);
+  if (!season || season.start <= today) return null;
+  return { date: season.start, name: plan.season.startName ?? null };
 }
 
 /**

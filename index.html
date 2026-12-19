@@ -369,6 +369,8 @@
               <p id="plan-detail-eyebrow" class="eyebrow"></p>
               <h1 id="plan-detail-title" tabindex="-1"></h1>
               <p id="plan-detail-description" class="intro-copy"></p>
+              <!-- Planos de época: a data deste ano e o dia ideal para começar. -->
+              <p id="plan-detail-season" class="plan-detail-season" hidden></p>
             </div>
             <dl class="plan-stats">
               <div><dt>dias</dt><dd id="plan-stat-days"></dd></div>
@@ -387,6 +389,7 @@
               </a>
               <p class="plan-detail-note">Sem cadastro. O andamento fica neste aparelho e conta para a sua ofensiva.</p>
               <div class="plan-detail-more">
+                <button id="plan-detail-now" class="text-button" type="button" hidden>Prefiro começar hoje</button>
                 <button id="plan-detail-restart" class="text-button" type="button" hidden>Recomeçar do Dia 1</button>
                 <button id="plan-detail-leave" class="text-button" type="button" hidden>Parar de seguir este plano</button>
               </div>

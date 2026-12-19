@@ -3,6 +3,670 @@
  "wordsPerMinute": 200,
  "plans": [
   {
+   "id": "quaresma-40",
+   "title": "Quaresma em 40 dias",
+   "short": "Quaresma",
+   "group": "epoca",
+   "icon": "ampulheta",
+   "tint": "lilas",
+   "eyebrow": "Quaresma · um capítulo por dia",
+   "summary": "Das Cinzas ao Domingo de Ramos",
+   "description": "40 dias de leitura, começando na Quarta-feira de Cinzas: o deserto, o arrependimento, a oração e o jejum, o caminho da cruz e o amor que vai até o fim.",
+   "season": {
+    "anchor": "pascoa",
+    "from": -53,
+    "to": -8,
+    "start": -46,
+    "startName": "Quarta-feira de Cinzas"
+   },
+   "chapters": 40,
+   "minutesPerDay": 3,
+   "totalMinutes": 117,
+   "days": [
+    {
+     "readings": [
+      "MAT.4"
+     ],
+     "label": "Mateus 4",
+     "minutes": 2,
+     "about": "Jesus no deserto por 40 dias"
+    },
+    {
+     "readings": [
+      "DEU.8"
+     ],
+     "label": "Deuteronômio 8",
+     "minutes": 3,
+     "about": "Não só de pão: os 40 anos no deserto"
+    },
+    {
+     "readings": [
+      "EXO.34"
+     ],
+     "label": "Êxodo 34",
+     "minutes": 5,
+     "about": "Moisés 40 dias no monte"
+    },
+    {
+     "readings": [
+      "1KI.19"
+     ],
+     "label": "1 Reis 19",
+     "minutes": 3,
+     "about": "Elias caminha 40 dias até o Horebe"
+    },
+    {
+     "readings": [
+      "PSA.91"
+     ],
+     "label": "Salmos 91",
+     "minutes": 1,
+     "about": "O salmo citado na tentação"
+    },
+    {
+     "readings": [
+      "LUK.4"
+     ],
+     "label": "Lucas 4",
+     "minutes": 4,
+     "about": "A tentação, segundo Lucas"
+    },
+    {
+     "readings": [
+      "HEB.4"
+     ],
+     "label": "Hebreus 4",
+     "minutes": 2,
+     "about": "Tentado como nós, mas sem pecado"
+    },
+    {
+     "readings": [
+      "JAS.1"
+     ],
+     "label": "Tiago 1",
+     "minutes": 3,
+     "about": "A prova que gera perseverança"
+    },
+    {
+     "readings": [
+      "2SA.12"
+     ],
+     "label": "2 Samuel 12",
+     "minutes": 5,
+     "about": "Natã confronta Davi"
+    },
+    {
+     "readings": [
+      "PSA.51"
+     ],
+     "label": "Salmos 51",
+     "minutes": 2,
+     "about": "A oração de Davi pedindo perdão"
+    },
+    {
+     "readings": [
+      "PSA.32"
+     ],
+     "label": "Salmos 32",
+     "minutes": 1,
+     "about": "Feliz quem é perdoado"
+    },
+    {
+     "readings": [
+      "JOL.2"
+     ],
+     "label": "Joel 2",
+     "minutes": 4,
+     "about": "Rasguem o coração"
+    },
+    {
+     "readings": [
+      "JON.3"
+     ],
+     "label": "Jonas 3",
+     "minutes": 1,
+     "about": "Nínive se arrepende"
+    },
+    {
+     "readings": [
+      "ISA.55"
+     ],
+     "label": "Isaías 55",
+     "minutes": 2,
+     "about": "Busquem o SENHOR enquanto pode ser achado"
+    },
+    {
+     "readings": [
+      "LUK.15"
+     ],
+     "label": "Lucas 15",
+     "minutes": 3,
+     "about": "O pai que espera o filho voltar"
+    },
+    {
+     "readings": [
+      "LUK.18"
+     ],
+     "label": "Lucas 18",
+     "minutes": 4,
+     "about": "O fariseu e o publicano"
+    },
+    {
+     "readings": [
+      "MAT.6"
+     ],
+     "label": "Mateus 6",
+     "minutes": 4,
+     "about": "Orar, jejuar e dar em secreto"
+    },
+    {
+     "readings": [
+      "ISA.58"
+     ],
+     "label": "Isaías 58",
+     "minutes": 2,
+     "about": "O jejum que agrada a Deus"
+    },
+    {
+     "readings": [
+      "NEH.1"
+     ],
+     "label": "Neemias 1",
+     "minutes": 2,
+     "about": "Neemias ora e jejua"
+    },
+    {
+     "readings": [
+      "DAN.9"
+     ],
+     "label": "Daniel 9",
+     "minutes": 5,
+     "about": "Daniel busca a Deus com jejum"
+    },
+    {
+     "readings": [
+      "EST.4"
+     ],
+     "label": "Ester 4",
+     "minutes": 2,
+     "about": "Ester pede três dias de jejum"
+    },
+    {
+     "readings": [
+      "LUK.11"
+     ],
+     "label": "Lucas 11",
+     "minutes": 6,
+     "about": "Senhor, ensina-nos a orar"
+    },
+    {
+     "readings": [
+      "PSA.63"
+     ],
+     "label": "Salmos 63",
+     "minutes": 1,
+     "about": "A minha alma tem sede de ti"
+    },
+    {
+     "readings": [
+      "PSA.42"
+     ],
+     "label": "Salmos 42",
+     "minutes": 1,
+     "about": "Como a corça anseia pelas águas"
+    },
+    {
+     "readings": [
+      "ISA.53"
+     ],
+     "label": "Isaías 53",
+     "minutes": 2,
+     "about": "O servo que sofre"
+    },
+    {
+     "readings": [
+      "PSA.22"
+     ],
+     "label": "Salmos 22",
+     "minutes": 3,
+     "about": "O salmo que Jesus orou na cruz"
+    },
+    {
+     "readings": [
+      "MRK.8"
+     ],
+     "label": "Marcos 8",
+     "minutes": 4,
+     "about": "Tome a sua cruz e siga-me"
+    },
+    {
+     "readings": [
+      "MRK.10"
+     ],
+     "label": "Marcos 10",
+     "minutes": 5,
+     "about": "Veio para servir e dar a sua vida"
+    },
+    {
+     "readings": [
+      "JHN.10"
+     ],
+     "label": "João 10",
+     "minutes": 4,
+     "about": "O bom pastor dá a vida pelas ovelhas"
+    },
+    {
+     "readings": [
+      "JHN.12"
+     ],
+     "label": "João 12",
+     "minutes": 5,
+     "about": "O grão de trigo que morre"
+    },
+    {
+     "readings": [
+      "PHP.2"
+     ],
+     "label": "Filipenses 2",
+     "minutes": 3,
+     "about": "Humilhou-se até a morte de cruz"
+    },
+    {
+     "readings": [
+      "HEB.12"
+     ],
+     "label": "Hebreus 12",
+     "minutes": 3,
+     "about": "Olhando para Jesus"
+    },
+    {
+     "readings": [
+      "ROM.5"
+     ],
+     "label": "Romanos 5",
+     "minutes": 3,
+     "about": "Deus prova o seu amor"
+    },
+    {
+     "readings": [
+      "ROM.8"
+     ],
+     "label": "Romanos 8",
+     "minutes": 4,
+     "about": "Nada nos separa do amor de Deus"
+    },
+    {
+     "readings": [
+      "1JN.4"
+     ],
+     "label": "1 João 4",
+     "minutes": 2,
+     "about": "Deus é amor"
+    },
+    {
+     "readings": [
+      "JHN.15"
+     ],
+     "label": "João 15",
+     "minutes": 3,
+     "about": "Ninguém tem maior amor"
+    },
+    {
+     "readings": [
+      "2CO.5"
+     ],
+     "label": "2 Coríntios 5",
+     "minutes": 2,
+     "about": "Reconciliados com Deus"
+    },
+    {
+     "readings": [
+      "EPH.2"
+     ],
+     "label": "Efésios 2",
+     "minutes": 2,
+     "about": "Salvos pela graça"
+    },
+    {
+     "readings": [
+      "ZEC.9"
+     ],
+     "label": "Zacarias 9",
+     "minutes": 2,
+     "about": "O rei humilde, montado num jumento"
+    },
+    {
+     "readings": [
+      "PSA.118"
+     ],
+     "label": "Salmos 118",
+     "minutes": 2,
+     "about": "Bendito o que vem em nome do SENHOR"
+    }
+   ]
+  },
+  {
+   "id": "semana-santa-8",
+   "title": "Semana Santa em 8 dias",
+   "short": "Semana Santa",
+   "group": "epoca",
+   "icon": "cruz",
+   "tint": "rosa",
+   "eyebrow": "Semana Santa · um capítulo por dia",
+   "summary": "Do Domingo de Ramos à Páscoa",
+   "description": "Um capítulo para cada dia da última semana de Jesus em Jerusalém: a entrada na cidade, o templo, a ceia, a cruz, o silêncio do sábado e o túmulo vazio.",
+   "season": {
+    "anchor": "pascoa",
+    "from": -14,
+    "to": 0,
+    "start": -7,
+    "startName": "Domingo de Ramos"
+   },
+   "chapters": 8,
+   "minutesPerDay": 4,
+   "totalMinutes": 34,
+   "days": [
+    {
+     "readings": [
+      "LUK.19"
+     ],
+     "label": "Lucas 19",
+     "minutes": 4,
+     "about": "A entrada em Jerusalém"
+    },
+    {
+     "readings": [
+      "MRK.11"
+     ],
+     "label": "Marcos 11",
+     "minutes": 3,
+     "about": "O templo purificado"
+    },
+    {
+     "readings": [
+      "MRK.12"
+     ],
+     "label": "Marcos 12",
+     "minutes": 5,
+     "about": "Ensinos no templo"
+    },
+    {
+     "readings": [
+      "MRK.14"
+     ],
+     "label": "Marcos 14",
+     "minutes": 7,
+     "about": "A unção, a traição e a ceia"
+    },
+    {
+     "readings": [
+      "JHN.13"
+     ],
+     "label": "João 13",
+     "minutes": 4,
+     "about": "Jesus lava os pés dos discípulos"
+    },
+    {
+     "readings": [
+      "JHN.19"
+     ],
+     "label": "João 19",
+     "minutes": 5,
+     "about": "A crucificação"
+    },
+    {
+     "readings": [
+      "PSA.22"
+     ],
+     "label": "Salmos 22",
+     "minutes": 3,
+     "about": "O salmo que Jesus orou na cruz"
+    },
+    {
+     "readings": [
+      "JHN.20"
+     ],
+     "label": "João 20",
+     "minutes": 3,
+     "about": "O túmulo vazio"
+    }
+   ]
+  },
+  {
+   "id": "pentecostes-7",
+   "title": "Pentecostes em 7 dias",
+   "short": "Pentecostes",
+   "group": "epoca",
+   "icon": "chama",
+   "tint": "dourado",
+   "eyebrow": "Pentecostes · a promessa do Espírito",
+   "summary": "A semana antes do Pentecostes",
+   "description": "A promessa do Espírito Santo, das palavras dos profetas às de Jesus, até o dia de Pentecostes em Atos 2.",
+   "season": {
+    "anchor": "pascoa",
+    "from": 36,
+    "to": 49,
+    "start": 43
+   },
+   "chapters": 7,
+   "minutesPerDay": 4,
+   "totalMinutes": 25,
+   "days": [
+    {
+     "readings": [
+      "JHN.14"
+     ],
+     "label": "João 14",
+     "minutes": 3,
+     "about": "O Consolador prometido"
+    },
+    {
+     "readings": [
+      "JHN.16"
+     ],
+     "label": "João 16",
+     "minutes": 4,
+     "about": "É bom para vocês que eu vá"
+    },
+    {
+     "readings": [
+      "EZK.37"
+     ],
+     "label": "Ezequiel 37",
+     "minutes": 4,
+     "about": "O sopro de vida nos ossos secos"
+    },
+    {
+     "readings": [
+      "JOL.2"
+     ],
+     "label": "Joel 2",
+     "minutes": 4,
+     "about": "Derramarei o meu Espírito"
+    },
+    {
+     "readings": [
+      "ACT.1"
+     ],
+     "label": "Atos 1",
+     "minutes": 3,
+     "about": "Vocês receberão poder"
+    },
+    {
+     "readings": [
+      "GAL.5"
+     ],
+     "label": "Gálatas 5",
+     "minutes": 2,
+     "about": "O fruto do Espírito"
+    },
+    {
+     "readings": [
+      "ACT.2"
+     ],
+     "label": "Atos 2",
+     "minutes": 5,
+     "about": "O dia de Pentecostes"
+    }
+   ]
+  },
+  {
+   "id": "maes-7",
+   "title": "Dia das Mães em 7 dias",
+   "short": "Dia das Mães",
+   "group": "epoca",
+   "icon": "coracao",
+   "tint": "rosa",
+   "eyebrow": "Tema · mães na Bíblia",
+   "summary": "Mães na Bíblia",
+   "description": "Sete histórias de mães na Bíblia: Sara e Agar, a mãe de Moisés, Ana, Noemi, a mulher virtuosa, Maria e Isabel e a fé que passou de Loide a Eunice.",
+   "season": {
+    "anchor": "maes",
+    "from": -13,
+    "to": 0,
+    "start": -6
+   },
+   "chapters": 7,
+   "minutesPerDay": 3,
+   "totalMinutes": 24,
+   "days": [
+    {
+     "readings": [
+      "GEN.21"
+     ],
+     "label": "Gênesis 21",
+     "minutes": 3,
+     "about": "Sara, Agar e os filhos"
+    },
+    {
+     "readings": [
+      "EXO.2"
+     ],
+     "label": "Êxodo 2",
+     "minutes": 3,
+     "about": "A mãe de Moisés e o cesto no rio"
+    },
+    {
+     "readings": [
+      "1SA.1"
+     ],
+     "label": "1 Samuel 1",
+     "minutes": 4,
+     "about": "Ana pede um filho"
+    },
+    {
+     "readings": [
+      "RUT.1"
+     ],
+     "label": "Rute 1",
+     "minutes": 3,
+     "about": "Noemi e Rute"
+    },
+    {
+     "readings": [
+      "PRO.31"
+     ],
+     "label": "Provérbios 31",
+     "minutes": 2,
+     "about": "A mulher virtuosa"
+    },
+    {
+     "readings": [
+      "LUK.1"
+     ],
+     "label": "Lucas 1",
+     "minutes": 7,
+     "about": "Maria e Isabel"
+    },
+    {
+     "readings": [
+      "2TI.1"
+     ],
+     "label": "2 Timóteo 1",
+     "minutes": 2,
+     "about": "A fé de Loide e Eunice"
+    }
+   ]
+  },
+  {
+   "id": "pais-7",
+   "title": "Dia dos Pais em 7 dias",
+   "short": "Dia dos Pais",
+   "group": "epoca",
+   "icon": "coracao",
+   "tint": "azul",
+   "eyebrow": "Tema · pais na Bíblia",
+   "summary": "Pais na Bíblia",
+   "description": "Sete textos sobre pais na Bíblia: Abraão, Jacó, Davi, os conselhos de um pai, José de Nazaré, o pai que corre ao encontro do filho e a compaixão de Deus como Pai.",
+   "season": {
+    "anchor": "pais",
+    "from": -13,
+    "to": 0,
+    "start": -6
+   },
+   "chapters": 7,
+   "minutesPerDay": 3,
+   "totalMinutes": 19,
+   "days": [
+    {
+     "readings": [
+      "GEN.22"
+     ],
+     "label": "Gênesis 22",
+     "minutes": 3,
+     "about": "Abraão e Isaque no monte"
+    },
+    {
+     "readings": [
+      "GEN.45"
+     ],
+     "label": "Gênesis 45",
+     "minutes": 3,
+     "about": "Meu pai ainda vive?"
+    },
+    {
+     "readings": [
+      "1CH.28"
+     ],
+     "label": "1 Crônicas 28",
+     "minutes": 4,
+     "about": "Davi aconselha o filho Salomão"
+    },
+    {
+     "readings": [
+      "PRO.4"
+     ],
+     "label": "Provérbios 4",
+     "minutes": 2,
+     "about": "A instrução de um pai"
+    },
+    {
+     "readings": [
+      "MAT.1"
+     ],
+     "label": "Mateus 1",
+     "minutes": 2,
+     "about": "José, o pai que acolheu"
+    },
+    {
+     "readings": [
+      "LUK.15"
+     ],
+     "label": "Lucas 15",
+     "minutes": 3,
+     "about": "O pai que corre ao encontro do filho"
+    },
+    {
+     "readings": [
+      "PSA.103"
+     ],
+     "label": "Salmos 103",
+     "minutes": 2,
+     "about": "Como um pai tem compaixão"
+    }
+   ]
+  },
+  {
    "id": "marcos-16",
    "title": "Marcos em 16 dias",
    "short": "Marcos",
@@ -873,15 +1537,17 @@
    "id": "natal-7",
    "title": "Natal em 7 dias",
    "short": "Natal",
-   "group": "momento",
+   "group": "epoca",
    "icon": "estrela",
    "tint": "rosa",
    "eyebrow": "Tema · a história do Natal",
    "summary": "A história do Natal",
    "description": "A história do Natal em sete dias: das promessas dos profetas ao nascimento em Belém, aos magos do Oriente e ao Verbo que se fez carne.",
    "season": {
-    "from": "12-01",
-    "to": "12-31"
+    "anchor": "natal",
+    "from": -24,
+    "to": 6,
+    "start": -7
    },
    "chapters": 7,
    "minutesPerDay": 4,

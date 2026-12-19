@@ -7,15 +7,19 @@ import test from 'node:test';
 import {
   LEGACY_PLAN_ID,
   PLAN_GROUPS,
+  addDays,
   completeDay,
   daysBetween,
+  easterDate,
   emptyPlanState,
+  idealStart,
   isPlanAvailable,
   leavePlan,
   markPlanReading,
   migrateLegacyProgress,
   newestPlanState,
   normalizePlanState,
+  nthSunday,
   parsePlanLink,
   planInviteLink,
   planInviteMessage,
@@ -23,6 +27,7 @@ import {
   planStatus,
   readingContext,
   restartPlan,
+  seasonWindow,
   startPlan,
   yearPlanHighlight,
 } from '../src/plans.mjs';
@@ -37,7 +42,7 @@ import {
   writePlanState,
 } from '../src/plan-store.mjs';
 import { createBackup, validateBackup } from '../src/bible-core.mjs';
-import { formatPlanDate } from '../src/plan-card.mjs';
+import { formatPlanDate, formatPlanDayMonth } from '../src/plan-card.mjs';
 import { fakeIndexedDB } from './fake-indexeddb.mjs';
 import { readBpmCorpus } from './usfx-corpus.mjs';
 
@@ -295,4 +300,66 @@ test('backup: leva os planos; backup antigo (sem planos) continua valendo', () =
 test('cartão de conclusão: data por extenso', () => {
   assert.equal(formatPlanDate('2026-12-18'), '18 de dezembro de 2026');
   assert.equal(formatPlanDate('2027-01-01'), '1º de janeiro de 2027');
+});
+
+test('datas que mudam todo ano: Páscoa e segundo domingo do mês', () => {
+  assert.deepEqual([2024, 2025, 2026, 2027, 2028, 2030].map(easterDate), ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2028-04-16', '2030-04-21']);
+  assert.equal(nthSunday(2026, 5, 2), '2026-05-10');
+  assert.equal(nthSunday(2027, 5, 2), '2027-05-09');
+  assert.equal(nthSunday(2026, 8, 2), '2026-08-09');
+  assert.equal(nthSunday(2027, 8, 2), '2027-08-08');
+  assert.equal(addDays('2027-03-28', -46), '2027-02-10');
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+});
+
+test('planos de época: aparecem perto da data e terminam junto com ela', () => {
+  const easter = easterDate(2027);
+  const cases = [
+    // [plano, primeiro dia no catálogo, último dia no catálogo, começo ideal, último dia de leitura]
+    ['quaresma-40', '2027-02-03', '2027-03-20', '2027-02-10', addDays(easter, -7)],
+    ['semana-santa-8', '2027-03-14', '2027-03-28', '2027-03-21', easter],
+    ['pentecostes-7', '2027-05-03', '2027-05-16', '2027-05-10', addDays(easter, 49)],
+    ['maes-7', '2027-04-26', '2027-05-09', '2027-05-03', '2027-05-09'],
+    ['pais-7', '2027-07-26', '2027-08-08', '2027-08-02', '2027-08-08'],
+    ['natal-7', '2027-12-01', '2027-12-31', '2027-12-18', '2027-12-24'],
+  ];
+  for (const [id, from, to, start, lastDay] of cases) {
+    const item = plan(id);
+    assert.equal(item.group, 'epoca', id);
+    assert.equal(isPlanAvailable(item, addDays(from, -1)), false, `${id}: antes`);
+    assert.equal(isPlanAvailable(item, from), true, `${id}: primeiro dia`);
+    assert.equal(isPlanAvailable(item, to), true, `${id}: último dia`);
+    assert.equal(isPlanAvailable(item, addDays(to, 1)), false, `${id}: depois`);
+    const window = seasonWindow(item, from);
+    assert.equal(window.start, start, `${id}: começo ideal`);
+    // Começando no dia ideal, o último dia do plano cai na data certa.
+    assert.equal(addDays(start, item.days.length - 1), lastDay, `${id}: último dia`);
+    assert.deepEqual(idealStart(item, from), { date: start, name: item.season.startName ?? null });
+    assert.equal(idealStart(item, start), null, `${id}: no dia ideal, começa hoje`);
+  }
+  assert.equal(seasonWindow(plan('quaresma-40'), '2027-02-03').anchorName, 'Páscoa');
+  assert.equal(plan('quaresma-40').season.startName, 'Quarta-feira de Cinzas');
+  assert.equal(plan('semana-santa-8').season.startName, 'Domingo de Ramos');
+  // Fora da época, a janela é a do ano seguinte (ainda não ativa).
+  const next = seasonWindow(plan('natal-7'), '2027-01-05');
+  assert.equal(next.from, '2027-12-01');
+  assert.equal(next.active, false);
+  // Quem já começou continua vendo o plano depois da época.
+  const started = startPlan(emptyPlanState(), plans, 'semana-santa-8', '2027-03-21');
+  assert.equal(isPlanAvailable(plan('semana-santa-8'), '2027-04-10', started), true);
+  // Planos que não são de época aparecem sempre.
+  assert.equal(seasonWindow(plan('marcos-16'), '2027-04-10'), null);
+  assert.equal(formatPlanDayMonth('2027-03-21'), '21 de março');
+  assert.equal(formatPlanDayMonth('2027-01-01'), '1º de janeiro');
+});
+
+test('plano de época marcado para o dia ideal: espera e depois começa no Dia 1', () => {
+  const state = startPlan(emptyPlanState(), plans, 'semana-santa-8', '2027-03-15', { startsOn: '2027-03-21' });
+  assert.equal(planStatus(state, plans, '2027-03-15').mood, 'waiting');
+  assert.equal(planNotification(state, plans, '2027-03-20'), null);
+  assert.deepEqual(planNotification(state, plans, '2027-03-21'), {
+    title: 'Dia 1 de 8 · Semana Santa em 8 dias',
+    body: 'Lucas 19 · 4 min. A entrada em Jerusalém.',
+    url: './?leitura=semana-santa-8',
+  });
 });
