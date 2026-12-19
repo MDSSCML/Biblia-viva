@@ -58,7 +58,7 @@
             <span id="favorite-count" class="nav-count">0</span>
           </button>
           <button class="nav-item" type="button" data-view="plan">
-            <span aria-hidden="true">◷</span> Plano de leitura
+            <span aria-hidden="true">◷</span> Planos de leitura
           </button>
           <a class="share-site-link" href="https://wa.me/?text=Conhe%C3%A7a%20a%20B%C3%ADblia%20Viva%3A%20https%3A%2F%2Fmdsscml.github.io%2FBiblia-viva%2F" target="_blank" rel="noopener noreferrer" aria-label="Compartilhar Bíblia no WhatsApp">
             <span aria-hidden="true">↗</span> Compartilhar Bíblia
@@ -135,6 +135,9 @@
             </div>
           </section>
 
+          <!-- Plano em andamento: leitura de hoje, já lida ou "seu plano está esperando" (app.mjs). -->
+          <section id="plan-home" class="plan-status-card plan-home" aria-label="Seu plano de leitura" hidden></section>
+
           <section class="daily-verse" aria-labelledby="daily-verse-title">
             <div class="daily-verse-content">
               <div class="daily-verse-heading">
@@ -202,6 +205,16 @@
               </div>
             </div>
 
+            <!-- Barra do plano: aparece quando o capítulo aberto é a leitura de hoje do plano. -->
+            <div id="plan-reading-bar" class="plan-reading-bar" hidden>
+              <button id="plan-reading-name" class="plan-reading-name" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg>
+                <span id="plan-reading-title"></span>
+              </button>
+              <span id="plan-reading-day" class="plan-reading-day"></span>
+              <div id="plan-reading-progress" class="plan-progress-bar is-thin" role="progressbar" aria-label="Progresso do plano" aria-valuemin="0"><span></span></div>
+            </div>
+
             <div class="chapter-heading">
               <div>
                 <p id="translation-label" class="eyebrow">BÍBLIA PORTUGUESA MUNDIAL</p>
@@ -244,6 +257,16 @@
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
             </div>
             <div id="verse-list" class="verse-list" aria-live="polite"></div>
+            <!-- Fim da leitura do plano: concluir o dia, próximo capítulo do dia e o que vem amanhã. -->
+            <div id="plan-day-end" class="plan-day-end" role="region" aria-labelledby="plan-day-end-title" hidden>
+              <span id="plan-day-end-icon" class="plan-day-end-icon" aria-hidden="true"></span>
+              <h3 id="plan-day-end-title"></h3>
+              <p id="plan-day-end-text" class="plan-day-end-text"></p>
+              <button id="plan-day-end-action" class="primary-button plan-main-button" type="button"></button>
+              <button id="plan-day-end-secondary" class="text-button" type="button" hidden></button>
+              <p id="plan-day-end-deep" class="plan-day-end-deep">Quer ir mais fundo? Toque no ✦ de um versículo de hoje para entender o contexto, as palavras e as ligações dele.</p>
+              <p id="plan-day-end-tomorrow" class="plan-day-end-tomorrow" hidden></p>
+            </div>
             <div class="reader-bottom-nav" aria-label="Navegação da leitura">
               <button id="back-to-top" class="text-button" type="button">↑ Voltar ao topo</button>
               <div class="chapter-arrows" aria-label="Navegar capítulos">
@@ -308,22 +331,72 @@
           <div id="favorites-list" class="saved-list"></div>
         </section>
 
+        <!-- Planos de leitura: catálogo e página de cada plano. Os planos vêm de data/planos.json
+             (tools/gerar-planos.mjs) e o andamento fica no IndexedDB (src/plan-store.mjs). -->
         <section id="plan-view" class="view" aria-labelledby="plan-heading" hidden>
-          <div class="page-heading">
-            <p class="eyebrow">UM PASSO DE CADA VEZ</p>
-            <h1 id="plan-heading">Sete dias de esperança</h1>
-            <p class="intro-copy">Uma jornada curta para criar espaço para a leitura diária.</p>
-          </div>
-          <div class="plan-progress">
-            <div class="progress-copy">
-              <span>Seu progresso</span>
-              <strong id="plan-progress-label">0 de 7 dias</strong>
+          <div id="plans-catalog" class="plans-catalog">
+            <div class="page-heading">
+              <p class="eyebrow">UM PASSO DE CADA VEZ</p>
+              <h1 id="plan-heading">Planos de leitura</h1>
+              <p class="intro-copy">Poucos minutos por dia, no seu ritmo. Se parar, você continua de onde parou.</p>
             </div>
-            <div class="progress-track" role="progressbar" aria-label="Progresso do plano" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0">
-              <span id="plan-progress-fill"></span>
-            </div>
+            <!-- Plano em andamento (preenchido por app.mjs). -->
+            <section id="plans-current" class="plan-status-card" aria-label="Seu plano" hidden></section>
+            <!-- Destaque de fim de ano: Bíblia em 1 ano começando em 1º de janeiro. -->
+            <section id="plans-year" class="plans-year" aria-labelledby="plans-year-title" hidden>
+              <p id="plans-year-eyebrow" class="plans-year-eyebrow">COMEÇA EM 1º DE JANEIRO</p>
+              <h2 id="plans-year-title">Bíblia em 1 ano</h2>
+              <p id="plans-year-text" class="plans-year-text"></p>
+              <div id="plans-year-chips" class="plans-year-chips"></div>
+              <button id="plans-year-start" class="plans-year-button" type="button">Quero começar em 1º de janeiro</button>
+            </section>
+            <p id="plans-loading" class="empty-state">Preparando os planos...</p>
+            <div id="plans-groups" class="plans-groups"></div>
           </div>
-          <div id="plan-list" class="plan-list"></div>
+
+          <div id="plan-detail" class="plan-detail" hidden>
+            <button id="plan-back" class="plan-back" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+              Planos
+            </button>
+            <!-- Aberto por um link de convite (?plano=...). -->
+            <p id="plan-invite-note" class="plan-invite-note" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+              <span>Alguém compartilhou este plano com você. Comecem juntos e leiam o mesmo trecho no mesmo dia.</span>
+            </p>
+            <div class="plan-hero">
+              <span id="plan-detail-icon" class="plan-icon is-large" aria-hidden="true"></span>
+              <p id="plan-detail-eyebrow" class="eyebrow"></p>
+              <h1 id="plan-detail-title" tabindex="-1"></h1>
+              <p id="plan-detail-description" class="intro-copy"></p>
+            </div>
+            <dl class="plan-stats">
+              <div><dt>dias</dt><dd id="plan-stat-days"></dd></div>
+              <div><dt>por dia</dt><dd id="plan-stat-minutes"></dd></div>
+              <div><dt>capítulos</dt><dd id="plan-stat-chapters"></dd></div>
+            </dl>
+            <div id="plan-detail-progress" class="plan-detail-progress" hidden>
+              <p id="plan-detail-progress-text" class="plan-detail-progress-text"></p>
+              <div id="plan-detail-bar" class="plan-progress-bar" role="progressbar" aria-label="Progresso do plano" aria-valuemin="0"><span></span></div>
+            </div>
+            <div class="plan-detail-actions">
+              <button id="plan-detail-start" class="primary-button plan-main-button" type="button">Começar hoje</button>
+              <a id="plan-detail-invite" class="plan-invite-button" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
+                Convidar pelo WhatsApp
+              </a>
+              <p class="plan-detail-note">Sem cadastro. O andamento fica neste aparelho e conta para a sua ofensiva.</p>
+              <div class="plan-detail-more">
+                <button id="plan-detail-restart" class="text-button" type="button" hidden>Recomeçar do Dia 1</button>
+                <button id="plan-detail-leave" class="text-button" type="button" hidden>Parar de seguir este plano</button>
+              </div>
+            </div>
+            <section class="plan-days" aria-labelledby="plan-days-title">
+              <h2 id="plan-days-title" class="plan-days-title">Os dias</h2>
+              <ol id="plan-days-list" class="plan-days-list"></ol>
+              <button id="plan-days-more" class="text-button plan-days-more" type="button" hidden></button>
+            </section>
+          </div>
         </section>
 
         <footer class="main-footer">
@@ -491,8 +564,43 @@
           <button id="notify-test" class="secondary-button" type="button">Enviar um teste agora</button>
           <button id="notify-disable" class="text-button notify-disable" type="button">Desativar</button>
         </div>
+        <fieldset class="notify-content">
+          <legend>O que a notificação traz</legend>
+          <label class="notify-content-option">
+            <input type="radio" name="notify-content" value="plan" checked>
+            <span><b>Leitura do plano, quando houver</b><small>Se você já leu o dia, chega o versículo do dia.</small></span>
+          </label>
+          <label class="notify-content-option">
+            <input type="radio" name="notify-content" value="verse">
+            <span><b>Sempre o versículo do dia</b></span>
+          </label>
+        </fieldset>
         <p class="notify-privacy">Para o aviso chegar, o servidor de notificações guarda só o endereço de notificação deste aparelho, o horário e o fuso. Nada de nome, e-mail ou leitura. O som é o de notificação do celular; no silencioso ou no “Não perturbe”, ela aparece sem som.</p>
       </div>
+    </dialog>
+
+    <!-- Plano concluído: cartão para compartilhar e próximos planos (app.mjs + src/plan-card.mjs). -->
+    <dialog id="plan-done-dialog" class="note-dialog mood-sheet plan-done-sheet" aria-labelledby="plan-done-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">PLANO CONCLUÍDO</p>
+          <h2 id="plan-done-title"></h2>
+        </div>
+        <button id="close-plan-done" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p id="plan-done-text" class="plan-done-text"></p>
+      <img id="plan-done-card" class="plan-done-card" alt="" hidden>
+      <div class="plan-done-actions">
+        <button id="plan-done-share" class="primary-button plan-main-button" type="button" hidden>Compartilhar imagem</button>
+        <a id="plan-done-whatsapp" class="plan-invite-button" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
+          Contar no WhatsApp
+        </a>
+        <button id="plan-done-download" class="secondary-button" type="button" hidden>Baixar imagem</button>
+      </div>
+      <h3 class="plan-done-next-title">E agora?</h3>
+      <div id="plan-done-next" class="plan-done-next"></div>
     </dialog>
 
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">

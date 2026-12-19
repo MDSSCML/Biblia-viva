@@ -512,6 +512,8 @@ export function validateBackup(value, availableBookIds = null) {
     notes: checkedNotes,
     completedDays: [...checkedDays].sort((a, b) => a - b),
     position: checkedPosition,
+    // Planos de leitura (backups novos). A conferência detalhada é de src/plans.mjs (normalizePlanState).
+    ...(value.plans && typeof value.plans === 'object' && !Array.isArray(value.plans) ? { plans: value.plans } : {}),
   };
 }
 
@@ -529,6 +531,7 @@ export function createBackup(data, exportedAt = new Date().toISOString()) {
     notes: { ...data.notes },
     completedDays: [...data.completedDays],
     position: data.position ? { ...data.position } : null,
+    ...(data.plans ? { plans: JSON.parse(JSON.stringify(data.plans)) } : {}),
   };
 }
 

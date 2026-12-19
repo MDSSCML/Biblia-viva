@@ -217,7 +217,7 @@ test('mostra o contador na tela inicial e a janela de detalhes com textos seguro
   // Conta no fim do capítulo (com tempo mínimo) e ao concluir um dia do plano; nunca usa innerHTML.
   assert.match(app, /const MIN_CHAPTER_READ_MS = 15000;/);
   assert.match(app, /renderChapter\(\);\s*startChapterReading\(\);/);
-  assert.match(app, /if \(completed\.has\(dayNumber\)\) \{\s*registerStreakReading\(\);/);
+  assert.match(app, /if \(result\.completedDay\) \{\s*\/\/[^\n]*\n\s*registerStreakReading\(\);/);
   assert.match(app, /const STREAK_STORAGE_KEY = 'biblia-viva:streak-v1';/);
   assert.doesNotMatch(app, /streak\w*\.innerHTML/i);
   assert.match(server, /'\/src\/streak\.mjs'/);

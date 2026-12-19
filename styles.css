@@ -777,8 +777,6 @@ h1 {
 .reference-link,
 .saved-verse,
 .saved-note,
-.plan-title,
-.plan-reference,
 .source-caption {
   overflow-wrap: anywhere;
 }
@@ -842,14 +840,12 @@ h1 {
   display: none;
 }
 
-.saved-list,
-.plan-list {
+.saved-list {
   display: grid;
   gap: 12px;
 }
 
-.saved-card,
-.plan-card {
+.saved-card {
   border: 1px solid rgba(94, 103, 87, 0.1);
   border-radius: 10px;
   background: var(--paper);
@@ -860,8 +856,7 @@ h1 {
   padding: 19px 22px;
 }
 
-.saved-card-top,
-.plan-card-top {
+.saved-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -921,89 +916,6 @@ h1 {
 
 .text-button:hover {
   background: #f3f4ef;
-}
-
-.plan-progress {
-  margin-bottom: 17px;
-  padding: 18px 21px;
-  border: 1px solid rgba(94, 103, 87, 0.1);
-  border-radius: 10px;
-  background: var(--paper);
-}
-
-.progress-copy {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 11px;
-  color: #7c8279;
-  font-size: 14px;
-}
-
-.progress-copy strong {
-  color: #456351;
-  font-weight: 650;
-}
-
-.progress-track {
-  overflow: hidden;
-  height: 6px;
-  border-radius: 4px;
-  background: #e9ece5;
-}
-
-.progress-track span {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: #729277;
-  transition: width 180ms ease;
-}
-
-.plan-card {
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  padding: 17px 20px;
-}
-
-.plan-day {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f2f0e8;
-  color: #8f7a58;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 13px;
-}
-
-.plan-card.is-complete .plan-day {
-  background: #e5eee5;
-  color: #456b50;
-}
-
-.plan-title {
-  margin: 0;
-  color: #35493b;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 18px;
-  font-weight: 400;
-}
-
-.plan-reference {
-  margin: 5px 0 0;
-  color: #91958b;
-  font-size: 14px;
-}
-
-.plan-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
 }
 
 .secondary-button {
@@ -1753,13 +1665,11 @@ h1 {
     width: 44px;
   }
 
-  .saved-card-top,
-  .plan-card-top {
+  .saved-card-top {
     flex-wrap: wrap;
   }
 
-  .saved-card-top > *,
-  .plan-card-top > * {
+  .saved-card-top > * {
     min-width: 0;
   }
 
@@ -1767,23 +1677,6 @@ h1 {
     flex-direction: column;
     gap: 6px;
     margin-top: 28px;
-  }
-
-  .plan-card {
-    grid-template-columns: 38px minmax(0, 1fr);
-    gap: 11px;
-    padding: 14px;
-  }
-
-  .plan-day {
-    width: 36px;
-    height: 36px;
-  }
-
-  .plan-actions {
-    grid-column: 2;
-    justify-content: flex-start;
-    flex-wrap: wrap;
   }
 
   .dialog-actions > button,
@@ -4227,6 +4120,841 @@ h1 {
   }
 }
 
+/* ---------- Planos de leitura ----------
+   Catálogo, página do plano, cartão na tela inicial, barra e fim do dia no leitor, plano concluído.
+   Marcação em index.html; montagem em app.mjs (renderPlansView, renderPlanStatusCard, renderPlanReading). */
+
+.plan-status-card[hidden],
+.plans-year[hidden],
+.plan-detail[hidden],
+.plans-catalog[hidden],
+.plan-invite-note[hidden],
+.plan-detail-progress[hidden],
+.plan-reading-bar[hidden],
+.plan-day-end[hidden],
+.plan-day-end-tomorrow[hidden],
+.plan-done-card[hidden],
+.plan-days-more[hidden],
+.plans-loading[hidden],
+#plans-loading[hidden] {
+  display: none;
+}
+
+/* Botão principal grande (começar, continuar, concluir). */
+.plan-main-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+/* Cartão do plano em andamento: tela inicial e topo do catálogo. */
+.plan-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 24px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.plan-status-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.plan-status-eyebrow {
+  margin: 0;
+  color: #6f6a5a;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+}
+
+.plan-status-day {
+  margin: 0;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.plan-status-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.plan-status-text {
+  margin: 0;
+  color: #5f6a60;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.plan-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.plan-status-actions .text-button {
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* Barrinha de progresso: um traço por dia, ou barra contínua nos planos longos. */
+.plan-segments {
+  display: flex;
+  gap: 3px;
+}
+
+.plan-segment {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.plan-segment.is-done {
+  background: var(--green);
+}
+
+.plan-segment.is-today {
+  background: var(--gold);
+}
+
+.plan-progress-bar {
+  overflow: hidden;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.plan-progress-bar.is-thin {
+  height: 5px;
+}
+
+.plan-progress-bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 180ms ease;
+}
+
+/* Destaque de Ano Novo. */
+.plans-year {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 30px;
+  padding: 24px 22px;
+  border-radius: 18px;
+  background: #2b4a3b;
+  color: #fff;
+}
+
+.plans-year-eyebrow {
+  margin: 0;
+  color: #e2c08d;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+}
+
+.plans-year h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 28px;
+}
+
+.plans-year-text {
+  max-width: 60ch;
+  margin: 0;
+  color: #dfe8e1;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.plans-year-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plans-year-chips span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 13px;
+}
+
+.plans-year-button {
+  align-self: flex-start;
+  min-height: 46px;
+  margin-top: 4px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #e9f0e9;
+  color: #294b3b;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.plans-year-button:hover {
+  background: #fffefa;
+}
+
+/* Grupos do catálogo. */
+.plans-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.plans-group-eyebrow {
+  margin: 0 0 6px;
+  color: #6f6a5a;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+}
+
+.plans-group-title {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: 22px;
+}
+
+.plans-group-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+}
+
+/* Linha de plano (catálogo e "E agora?"). */
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 74px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.plan-row:hover {
+  border-color: #cfd8cc;
+}
+
+.plan-row > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #8a918a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-row-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.plan-row-title {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.plan-row-meta {
+  color: #5f6a60;
+  font-size: 14px;
+}
+
+.plan-row-badge {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.plan-row-badge.is-done {
+  background: #f6eedf;
+  color: #8a5d22;
+}
+
+/* Ícone do plano, em quadradinho colorido. */
+.plan-icon {
+  display: grid;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 12px;
+  background: #e9f0e9;
+  color: #355d4b;
+}
+
+.plan-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-icon.is-large {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+}
+
+.plan-icon.is-large svg {
+  width: 27px;
+  height: 27px;
+}
+
+.plan-icon.is-dourado { background: #f6eedf; color: #8a5d22; }
+.plan-icon.is-azul { background: #e6eef5; color: #3e6283; }
+.plan-icon.is-lilas { background: #eeebf6; color: #5e5591; }
+.plan-icon.is-rosa { background: #f6e7e4; color: #a44f47; }
+
+/* Página do plano. */
+.plan-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 720px;
+}
+
+.plan-back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.plan-back svg,
+.plan-invite-note svg,
+.plan-invite-button svg,
+.plan-reading-name svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-invite-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #ead9b9;
+  border-radius: 12px;
+  background: #f6eedf;
+  color: #5c4520;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.plan-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-hero .eyebrow {
+  margin: 6px 0 0;
+}
+
+.plan-hero h1:focus {
+  outline: none;
+}
+
+.plan-hero .intro-copy {
+  margin: 0;
+  color: #5f6a60;
+}
+
+.plan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.plan-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.plan-stats dt {
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+.plan-stats dd {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+}
+
+.plan-detail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-detail-progress-text {
+  margin: 0;
+  color: #4a554c;
+  font-size: 15px;
+}
+
+.plan-detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-detail-actions .plan-main-button {
+  width: 100%;
+  min-height: 50px;
+  font-size: 16px;
+}
+
+.plan-invite-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1px solid #cfd8cc;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.plan-invite-button:hover {
+  background: var(--green-soft);
+}
+
+.plan-detail-note {
+  margin: 2px 0 0;
+  color: #5f6a60;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.plan-detail-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.plan-detail-more .text-button {
+  min-height: 44px;
+}
+
+.plan-days-title {
+  margin: 0 0 10px;
+  color: #6f6a5a;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.plan-days-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-day-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-day-open:hover {
+  border-color: #cfd8cc;
+}
+
+.plan-day-number {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1eee5;
+  color: #4a554c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+}
+
+.plan-day-item.is-done .plan-day-number {
+  background: var(--green-soft);
+  color: var(--green);
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.plan-day-item.is-next .plan-day-open {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.plan-day-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.plan-day-label {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.plan-day-about {
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+.plan-day-minutes {
+  flex: none;
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+.plan-days-more {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--green);
+  font-weight: 650;
+}
+
+/* Barra do plano no leitor. */
+.plan-reading-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--green-soft);
+}
+
+.plan-reading-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-reading-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-reading-day {
+  color: #4a554c;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plan-reading-bar .plan-progress-bar {
+  grid-column: 1 / -1;
+  background: rgba(53, 93, 75, 0.15);
+}
+
+/* Fim da leitura de hoje, depois dos versículos. */
+.plan-day-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 0 6px;
+  padding: 24px 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.plan-day-end-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--green-soft);
+}
+
+/* Livro aberto (no dia por concluir) ou ✓ (dia concluído), desenhados por máscara. */
+.plan-day-end-icon::before {
+  width: 22px;
+  height: 22px;
+  background: var(--green);
+  content: "";
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z'/%3E%3Cpath d='M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z'/%3E%3Cpath d='M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.plan-day-end.is-done .plan-day-end-icon::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+.plan-day-end h3 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.plan-day-end-text {
+  max-width: 46ch;
+  margin: 0;
+  color: #5f6a60;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.plan-day-end .plan-main-button {
+  width: min(100%, 360px);
+}
+
+.plan-day-end .text-button {
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 600;
+}
+
+.plan-day-end-deep,
+.plan-day-end-tomorrow {
+  max-width: 50ch;
+  margin: 0;
+  color: #5f6a60;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.plan-day-end-tomorrow {
+  padding-top: 12px;
+  border-top: 1px dashed #d8d3c4;
+  color: #4a554c;
+}
+
+/* Plano concluído. */
+.plan-done-text {
+  margin: 14px 0 0;
+  color: #5f6a60;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.plan-done-card {
+  display: block;
+  width: min(100%, 360px);
+  margin: 16px auto 0;
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(41, 75, 59, 0.18);
+}
+
+.plan-done-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.plan-done-actions .plan-main-button,
+.plan-done-actions .secondary-button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.plan-done-next-title {
+  margin: 22px 0 10px;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.plan-done-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Notificação: escolha do que ela traz. */
+.notify-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.notify-content legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: #4a554c;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.notify-content-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.notify-content-option input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+}
+
+.notify-content-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.notify-content-option b {
+  font-weight: 600;
+}
+
+.notify-content-option small {
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .plan-status-card {
+    padding: 18px;
+  }
+
+  .plan-status-actions .plan-main-button {
+    flex: 1 1 100%;
+  }
+
+  .plans-year {
+    padding: 22px 20px;
+  }
+
+  .plans-year-button {
+    align-self: stretch;
+  }
+
+  .plan-day-end {
+    margin: 22px 0 4px;
+    padding: 22px 18px;
+  }
+}
+
 /* ==========================================================================
    Modo noturno
    Ativado por data-theme="dark" na tag <html> (src/theme-boot.js e src/theme.mjs).
@@ -4445,9 +5173,7 @@ h1 {
 
 /* ---------- Favoritos e plano de leitura ---------- */
 
-:root[data-theme="dark"] .saved-card,
-:root[data-theme="dark"] .plan-card,
-:root[data-theme="dark"] .plan-progress {
+:root[data-theme="dark"] .saved-card {
   border-color: rgba(255, 255, 255, 0.06);
   box-shadow: none;
 }
@@ -4478,40 +5204,6 @@ h1 {
 :root[data-theme="dark"] .delete-button,
 :root[data-theme="dark"] .share-photo-picker .text-button {
   color: var(--rose);
-}
-
-:root[data-theme="dark"] .progress-copy {
-  color: var(--night-soft);
-}
-
-:root[data-theme="dark"] .progress-copy strong {
-  color: var(--night-green-text);
-}
-
-:root[data-theme="dark"] .progress-track {
-  background: #29312c;
-}
-
-:root[data-theme="dark"] .progress-track span {
-  background: var(--green);
-}
-
-:root[data-theme="dark"] .plan-day {
-  background: #262b25;
-  color: #cdb284;
-}
-
-:root[data-theme="dark"] .plan-card.is-complete .plan-day {
-  background: #1f3128;
-  color: #9fd0ae;
-}
-
-:root[data-theme="dark"] .plan-title {
-  color: #e3e1d6;
-}
-
-:root[data-theme="dark"] .plan-reference {
-  color: var(--night-faint);
 }
 
 :root[data-theme="dark"] .secondary-button {
@@ -5208,4 +5900,155 @@ h1 {
 
 :root[data-theme="dark"] .notify-disable {
   color: #f0a59b;
+}
+
+/* Planos de leitura no modo noturno. */
+:root[data-theme="dark"] .plan-status-card,
+:root[data-theme="dark"] .plan-row,
+:root[data-theme="dark"] .plan-stats > div,
+:root[data-theme="dark"] .plan-day-open,
+:root[data-theme="dark"] .plan-day-end,
+:root[data-theme="dark"] .plan-invite-button,
+:root[data-theme="dark"] .notify-content-option {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .plan-row:hover,
+:root[data-theme="dark"] .plan-day-open:hover,
+:root[data-theme="dark"] .plan-invite-button:hover {
+  border-color: #48534c;
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .plan-status-eyebrow,
+:root[data-theme="dark"] .plans-group-eyebrow,
+:root[data-theme="dark"] .plan-days-title {
+  color: #b3ab95;
+}
+
+:root[data-theme="dark"] .plan-status-title,
+:root[data-theme="dark"] .plans-group-title,
+:root[data-theme="dark"] .plan-day-end h3,
+:root[data-theme="dark"] .plan-done-next-title,
+:root[data-theme="dark"] .plan-stats dd {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .plan-status-text,
+:root[data-theme="dark"] .plan-row-meta,
+:root[data-theme="dark"] .plan-stats dt,
+:root[data-theme="dark"] .plan-day-about,
+:root[data-theme="dark"] .plan-day-minutes,
+:root[data-theme="dark"] .plan-detail-note,
+:root[data-theme="dark"] .plan-day-end-text,
+:root[data-theme="dark"] .plan-day-end-deep,
+:root[data-theme="dark"] .plan-done-text,
+:root[data-theme="dark"] .plan-hero .intro-copy,
+:root[data-theme="dark"] .notify-content-option small {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .plan-detail-progress-text,
+:root[data-theme="dark"] .plan-day-end-tomorrow,
+:root[data-theme="dark"] .plan-reading-day,
+:root[data-theme="dark"] .notify-content legend,
+:root[data-theme="dark"] .plan-row-title,
+:root[data-theme="dark"] .plan-day-label {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .plan-day-end-tomorrow {
+  border-top-color: var(--night-border);
+}
+
+:root[data-theme="dark"] .plan-status-day,
+:root[data-theme="dark"] .plan-status-actions .text-button,
+:root[data-theme="dark"] .plan-back,
+:root[data-theme="dark"] .plan-reading-name,
+:root[data-theme="dark"] .plan-invite-button,
+:root[data-theme="dark"] .plan-days-more,
+:root[data-theme="dark"] .plan-day-end .text-button {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .plan-main-button {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .plan-main-button:hover {
+  background: var(--night-fill-hover);
+}
+
+:root[data-theme="dark"] .plan-segment,
+:root[data-theme="dark"] .plan-progress-bar {
+  background: #29312c;
+}
+
+:root[data-theme="dark"] .plan-segment.is-done,
+:root[data-theme="dark"] .plan-progress-bar span {
+  background: var(--night-fill-hover);
+}
+
+:root[data-theme="dark"] .plan-segment.is-today {
+  background: var(--gold);
+}
+
+:root[data-theme="dark"] .plans-year {
+  background: #1f3128;
+}
+
+:root[data-theme="dark"] .plan-row-badge,
+:root[data-theme="dark"] .plan-day-item.is-done .plan-day-number {
+  background: #1f3128;
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .plan-row-badge.is-done {
+  background: var(--night-warm-bg);
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .plan-day-number {
+  background: #262b25;
+  color: #cdb284;
+}
+
+:root[data-theme="dark"] .plan-icon {
+  background: #1f3128;
+  color: #9fd0ae;
+}
+
+:root[data-theme="dark"] .plan-icon.is-dourado { background: #2c2619; color: #d8b37a; }
+:root[data-theme="dark"] .plan-icon.is-azul { background: #1c2630; color: #9dbbd6; }
+:root[data-theme="dark"] .plan-icon.is-lilas { background: #24212f; color: #b9b0e3; }
+:root[data-theme="dark"] .plan-icon.is-rosa { background: #2e1f1d; color: #e8a59b; }
+
+:root[data-theme="dark"] .plan-invite-note {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+  color: #ead3a3;
+}
+
+:root[data-theme="dark"] .plan-reading-bar {
+  border-color: var(--night-border);
+  background: #1b2620;
+}
+
+:root[data-theme="dark"] .plan-reading-bar .plan-progress-bar {
+  background: #29312c;
+}
+
+:root[data-theme="dark"] .plan-day-end-icon {
+  background: #1f3128;
+}
+
+:root[data-theme="dark"] .plan-day-end-icon::before {
+  background: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .notify-content-option span {
+  color: var(--night-text);
 }

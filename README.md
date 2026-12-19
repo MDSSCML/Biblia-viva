@@ -80,6 +80,27 @@ A pessoa escolhe um horário e recebe todo dia, no celular ou no computador, uma
 - **Ligar:** siga o passo a passo em [notificacoes/README.md](notificacoes/README.md) e preencha `src/notify-config.mjs`. Enquanto esse arquivo estiver vazio, nada da notificação aparece no app.
 - **Trocar os versículos:** edite a lista em `tools/gerar-versiculos-notificacao.mjs` e rode `node tools\gerar-versiculos-notificacao.mjs`. O teste confere o texto com a BPM.
 
+## Planos de leitura
+
+Na seção **Planos de leitura**, a pessoa escolhe um plano e lê poucos minutos por dia. São 8 planos em três grupos:
+
+| Grupo | Planos |
+|---|---|
+| Para começar | Marcos em 16 dias, Salmos em 30 dias, Provérbios em 31 dias |
+| Para o seu momento | Ansiedade em 7 dias, Sete dias de esperança, Natal em 7 dias (só aparece em dezembro) |
+| Para ir mais longe | Novo Testamento em 90 dias, Bíblia em 1 ano |
+
+- **Sem culpa, por sequência:** o plano anda pelo dia seguinte ao último lido, não pela data. Quem para alguns dias vê "Seu plano está esperando você" e continua de onde parou; nada de "atrasado".
+- **Na tela inicial:** um cartão mostra a leitura de hoje ("Hoje: Marcos 5 · cerca de 4 min"), a barrinha dos dias e o botão para continuar. Depois de ler, mostra a leitura de amanhã.
+- **No leitor:** quando o capítulo aberto é a leitura do plano, aparece a barra do plano em cima e, no fim, o cartão "Fim da leitura de hoje". Chegando ao fim do capítulo (aberto há pelo menos 15 s), o dia é marcado sozinho; o botão "Concluir o dia" marca na hora. Dias com vários capítulos levam ao próximo capítulo do dia. Concluir um dia conta para a ofensiva.
+- **Página do plano:** descrição, dias, minutos por dia e capítulos; começar, continuar, retomar, recomeçar ou parar; a lista de dias (os planos longos mostram os dias em volta de onde a pessoa está) e **Convidar pelo WhatsApp**, que manda o link `?plano=ID`. Quem abre o link cai na página do plano com o aviso do convite.
+- **Plano concluído:** uma janela comemora, gera um cartão PNG (1080 × 1080) para compartilhar ou baixar e sugere os próximos planos.
+- **Bíblia no Ano Novo:** em dezembro, o catálogo destaca "Bíblia em (ano seguinte)", que pode ser marcada para começar em 1º de janeiro; em janeiro, para começar já.
+- **Notificação:** com um plano em andamento, a notificação diária traz a leitura do dia ("Dia 5 de 16 · Marcos em 16 dias") e abre direto nela (`?leitura=ID`). Se a pessoa já concluiu um dia do plano hoje, ou escolheu "Sempre o versículo do dia" na folha da notificação, chega o versículo do dia. Quem decide é o próprio celular (`sw.js`); o servidor de notificações não fica sabendo do plano.
+- **Tempos de leitura:** vêm da contagem de palavras da BPM, a 200 palavras por minuto. Os planos de livros inteiros dividem os capítulos em dias de tamanho parecido, sem cortar capítulo.
+- **Mudar os planos:** edite `PLANOS` em `tools/gerar-planos.mjs` e rode `node tools\gerar-planos.mjs`; ele gera `data/planos.json`. O teste confere tudo com a BPM.
+- O antigo plano de 7 dias virou "Sete dias de esperança"; quem já tinha dias concluídos continua de onde estava.
+
 ## Proteção contra ferramentas do desenvolvedor
 
 O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.
@@ -110,9 +131,9 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - Estudo opcional por IA do capítulo completo ("Estudar capítulo com IA"), organizado em contexto, sentido, lições, aplicação, reflexão e oração, mediante consentimento para cada envio.
 - **Versículo a fundo.** O ✦ de um versículo (no leitor e no modo conversa), o "Estudar com IA" dos favoritos e o do versículo do dia não geram o estudo do capítulo: a IA explica aquele versículo parte por parte, em cinco cartões (Contexto, Frase por frase, Sentido do versículo, Ligações na Bíblia e Para hoje). Em "Frase por frase", cada trecho do versículo aparece em destaque, seguido da explicação. Para a IA saber quem fala e o que está acontecendo, vão junto até 5 versículos antes e 5 depois, só do mesmo capítulo (do capítulo na tela ou, se for outro, do arquivo BPM local). O pedido proíbe inventar: palavra em hebraico ou grego só quando há certeza, nenhuma citação de estudiosos, passagens relacionadas só quando há certeza (senão a parte fica de fora) e leituras diferentes apresentadas sem escolher um lado. Para a explicação fluir, o pedido também dá um fio: a IA descobre o que o versículo faz no lugar onde está e faz cada parágrafo avançar a partir do anterior, sem repetir. Imagens, só as que o próprio texto usa; pergunta no fim, só quando nasce do texto; em versículo sem fio seguro, como uma genealogia, as partes são explicadas com clareza, sem ligação inventada. Também é preciso autorizar cada envio.
 - **Pergunte enquanto lê.** No fim da tela do leitor fica o campo "Pergunte sobre {livro} {capítulo}…". Ele abre um painel (bottom sheet no celular) onde a pessoa digita uma pergunta simples ou toca numa sugestão. Antes da primeira pergunta aparecem três perguntas fixas, iguais em todo capítulo: "Explique este capítulo em poucas palavras", "Quem são as pessoas aqui?" e "O que isso significa hoje?". Depois de cada resposta, a própria IA manda até três novas sugestões na mesma resposta, sem pedido extra. Uma pergunta simples recebe de 2 a 4 frases corridas, sem títulos; só respostas com duas partes de verdade ganham títulos curtos ("No texto", "Contexto", "Para pensar"). A IA fala como quem explica a um amigo, sem elogiar a pergunta, e corrige com gentileza quando a pergunta afirma algo que o texto não diz. Cada resposta tem no máximo 120 palavras, e os versículos citados viram botões (4:2) que fecham o painel e levam até o versículo. A IA recebe só o capítulo aberto (texto da BPM), a pergunta e as duas últimas perguntas e respostas da conversa; não busca no livro todo. Trocar de capítulo começa uma conversa nova. A chave **Perguntas com IA**, ao lado de "Estudar capítulo com IA", liga e desliga o recurso: desligada, o campo some e nada é enviado; a escolha fica salva (chave `biblia-viva:ask-enabled`) e vale em todas as abas. A chave e o campo não aparecem quando a IA não está configurada.
-- Plano de leitura inicial de sete dias, com progresso local.
+- Planos de leitura com andamento local (veja "Planos de leitura", acima).
 - Retoma o último livro e capítulo lidos após recarregar a página.
-- Exporta e importa um arquivo JSON com favoritos, anotações, progresso do plano e posição de leitura. A importação valida o arquivo e pede confirmação antes de substituir os dados atuais.
+- Exporta e importa um arquivo JSON com favoritos, anotações, andamento dos planos e posição de leitura. A importação valida o arquivo e pede confirmação antes de substituir os dados atuais.
 - Interface responsiva para celulares, tablets e desktops, com navegação móvel rolável, foco visível, controles acessíveis ao toque e diálogos adaptados a telas baixas.
 
 ## Texto e privacidade
@@ -135,6 +156,8 @@ O cartão diário usa uma fotografia local de Denali, de Tim Rains / National Pa
 
 A leitura em voz alta de "Como você está hoje?" usa o sintetizador de voz do próprio navegador e do aparelho (Web Speech API): nada é enviado pelo app, a voz depende das vozes em português instaladas no dispositivo e o botão Ouvir não aparece em navegadores sem esse recurso. A curadoria fica em `src/emotions.mjs`; o texto bíblico é sempre lido do corpus BPM local.
 
+Nos **planos de leitura**, o andamento fica só neste navegador: no IndexedDB (banco `biblia-viva`, tabela `estado`, chave `planos`), que a notificação lê no próprio aparelho, e numa cópia no `localStorage` (chave `biblia-viva:planos-v1`). Nada do plano é enviado a servidor algum; o backup inclui os planos.
+
 Na **notificação diária**, ao ativar, o servidor de notificações (Cloudflare Worker do próprio projeto) recebe o endereço de notificação criado pelo navegador, o código "auth" desse endereço, o horário e o fuso; nada mais. O serviço de notificações do aparelho (Google, Apple, Mozilla ou Microsoft) recebe só um aviso sem conteúdo, e o versículo é montado no próprio aparelho. **Desativar** apaga a inscrição no servidor e no aparelho. O que fica salvo neste navegador está na chave `biblia-viva:notify`.
 
 O cartão de versículo e o recorte opcional da foto são processados localmente no navegador, sem imagens externas. A foto escolhida só entra no PNG e a imagem ou o texto só é enviado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo; também é possível baixar o PNG para anexá-lo manualmente. Favoritos, anotações e demais dados locais não são incluídos.
@@ -142,7 +165,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -158,5 +181,8 @@ node --check src\conversation.mjs
 node --check src\notify.mjs
 node --check sw.js
 node --check notificacoes\src\index.mjs
+node --check src\plans.mjs
+node --check src\plan-store.mjs
+node --check src\plan-card.mjs
 node --check test\responsive-layout.test.mjs
 ```

@@ -40,6 +40,32 @@ import {
 } from './notify.mjs';
 import { notifyConfig } from './notify-config.mjs';
 import {
+  NOTIFY_MODES,
+  PLAN_GROUPS,
+  YEAR_PLAN_ID,
+  completeDay,
+  daysBetween,
+  emptyPlanState,
+  findPlan,
+  isPlanAvailable,
+  leavePlan,
+  markPlanReading,
+  migrateLegacyProgress,
+  newestPlanState,
+  normalizePlanState,
+  parsePlanLink,
+  planInviteLink,
+  planInviteMessage,
+  planNotification,
+  planStatus,
+  readingContext,
+  restartPlan,
+  startPlan,
+  yearPlanHighlight,
+} from './plans.mjs';
+import { readPlanDb, readPlanMirror, writePlanState } from './plan-store.mjs';
+import { createPlanDoneCard, formatPlanDate } from './plan-card.mjs';
+import {
   drawPassages,
   emotions,
   formatPassageReference,
@@ -57,6 +83,7 @@ import {
   normalizeStreak,
   registerReading,
   settleStreak,
+  shiftDay,
   summarizeStreak,
 } from './streak.mjs';
 import {
@@ -134,16 +161,6 @@ const speech = typeof globalThis.speechSynthesis === 'object'
   : null;
 // Velocidade e tom um pouco abaixo do normal deixam a voz mais calma.
 const CALM_SPEECH = { rate: 0.85, pitch: 0.95 };
-
-const readingPlan = [
-  { title: 'Um novo começo', bookId: 'JHN', chapter: 1, reference: 'João 1' },
-  { title: 'O amor que transforma', bookId: 'JHN', chapter: 3, reference: 'João 3' },
-  { title: 'Uma oração de confiança', bookId: 'PSA', chapter: 23, reference: 'Salmos 23' },
-  { title: 'A paz em meio à espera', bookId: 'ISA', chapter: 40, reference: 'Isaías 40' },
-  { title: 'Coragem para seguir', bookId: 'JOS', chapter: 1, reference: 'Josué 1' },
-  { title: 'O caminho do amor', bookId: '1CO', chapter: 13, reference: '1 Coríntios 13' },
-  { title: 'Uma nova esperança', bookId: 'ROM', chapter: 8, reference: 'Romanos 8' },
-];
 
 const elements = {
   status: document.querySelector('#status-message'),
@@ -241,10 +258,58 @@ const elements = {
   generateStudy: document.querySelector('#generate-study'),
   favoriteCount: document.querySelector('#favorite-count'),
   favoritesList: document.querySelector('#favorites-list'),
-  planList: document.querySelector('#plan-list'),
-  planProgressLabel: document.querySelector('#plan-progress-label'),
-  planProgress: document.querySelector('.progress-track'),
-  planProgressFill: document.querySelector('#plan-progress-fill'),
+  // Planos de leitura.
+  planHome: document.querySelector('#plan-home'),
+  plansCatalog: document.querySelector('#plans-catalog'),
+  plansCurrent: document.querySelector('#plans-current'),
+  plansLoading: document.querySelector('#plans-loading'),
+  plansGroups: document.querySelector('#plans-groups'),
+  plansYear: document.querySelector('#plans-year'),
+  plansYearEyebrow: document.querySelector('#plans-year-eyebrow'),
+  plansYearTitle: document.querySelector('#plans-year-title'),
+  plansYearText: document.querySelector('#plans-year-text'),
+  plansYearChips: document.querySelector('#plans-year-chips'),
+  plansYearStart: document.querySelector('#plans-year-start'),
+  planDetail: document.querySelector('#plan-detail'),
+  planBack: document.querySelector('#plan-back'),
+  planInviteNote: document.querySelector('#plan-invite-note'),
+  planDetailIcon: document.querySelector('#plan-detail-icon'),
+  planDetailEyebrow: document.querySelector('#plan-detail-eyebrow'),
+  planDetailTitle: document.querySelector('#plan-detail-title'),
+  planDetailDescription: document.querySelector('#plan-detail-description'),
+  planStatDays: document.querySelector('#plan-stat-days'),
+  planStatMinutes: document.querySelector('#plan-stat-minutes'),
+  planStatChapters: document.querySelector('#plan-stat-chapters'),
+  planDetailProgress: document.querySelector('#plan-detail-progress'),
+  planDetailProgressText: document.querySelector('#plan-detail-progress-text'),
+  planDetailBar: document.querySelector('#plan-detail-bar'),
+  planDetailStart: document.querySelector('#plan-detail-start'),
+  planDetailInvite: document.querySelector('#plan-detail-invite'),
+  planDetailRestart: document.querySelector('#plan-detail-restart'),
+  planDetailLeave: document.querySelector('#plan-detail-leave'),
+  planDaysTitle: document.querySelector('#plan-days-title'),
+  planDaysList: document.querySelector('#plan-days-list'),
+  planDaysMore: document.querySelector('#plan-days-more'),
+  planReadingBar: document.querySelector('#plan-reading-bar'),
+  planReadingName: document.querySelector('#plan-reading-name'),
+  planReadingTitle: document.querySelector('#plan-reading-title'),
+  planReadingDay: document.querySelector('#plan-reading-day'),
+  planReadingProgress: document.querySelector('#plan-reading-progress'),
+  planDayEnd: document.querySelector('#plan-day-end'),
+  planDayEndTitle: document.querySelector('#plan-day-end-title'),
+  planDayEndText: document.querySelector('#plan-day-end-text'),
+  planDayEndAction: document.querySelector('#plan-day-end-action'),
+  planDayEndSecondary: document.querySelector('#plan-day-end-secondary'),
+  planDayEndTomorrow: document.querySelector('#plan-day-end-tomorrow'),
+  planDoneDialog: document.querySelector('#plan-done-dialog'),
+  planDoneTitle: document.querySelector('#plan-done-title'),
+  planDoneText: document.querySelector('#plan-done-text'),
+  planDoneCard: document.querySelector('#plan-done-card'),
+  planDoneShare: document.querySelector('#plan-done-share'),
+  planDoneWhatsapp: document.querySelector('#plan-done-whatsapp'),
+  planDoneDownload: document.querySelector('#plan-done-download'),
+  planDoneNext: document.querySelector('#plan-done-next'),
+  closePlanDone: document.querySelector('#close-plan-done'),
   exportBackup: document.querySelector('#export-backup'),
   importBackup: document.querySelector('#import-backup'),
   importFile: document.querySelector('#import-file'),
@@ -337,7 +402,20 @@ const state = {
   shareImageUrl: null,
   favorites: readStoredArray(STORAGE_KEYS.favorites),
   notes: readStoredObject(STORAGE_KEYS.notes),
+  // Progresso do plano antigo de 7 dias: só para levar ao plano "Sete dias de esperança" e ao backup.
   completedDays: readStoredArray(STORAGE_KEYS.progress),
+  // Planos de leitura: lista (data/planos.json), andamento, plano aberto na página e cartão de conclusão.
+  plans: {
+    list: [],
+    loaded: false,
+    ready: null,
+    data: emptyPlanState(),
+    detailId: null,
+    inviteId: null,
+    daysExpanded: false,
+    doneFile: null,
+    doneUrl: null,
+  },
   position: readStoredPosition(),
   requestVersion: 0,
   searchRequestVersion: 0,
@@ -710,10 +788,24 @@ async function initializeApp() {
     const savedPosition = state.position;
     const canRestorePosition = savedPosition
       && state.books.some((book) => book.id === savedPosition.bookId);
-    // Aberto pela notificação (?versiculo=...): vai direto ao versículo do dia.
+    // Aberto pela notificação (?versiculo=... ou, com plano, ?leitura=...) ou por um convite (?plano=...).
     const link = takeVerseLink();
+    const params = new URLSearchParams(globalThis.location?.search ?? '');
+    const planLink = params.has('plano') || params.has('leitura') ? (await state.plans.ready, takePlanLink()) : null;
     let loaded = false;
-    if (link && state.books.some((book) => book.id === link.bookId)) {
+    if (planLink?.kind === 'reading') {
+      const status = planStatus(state.plans.data, state.plans.list, planToday());
+      const reference = status?.plan.id === planLink.planId && status.day
+        ? status.day.readings.find((ref) => !status.progress.partial.includes(ref)) ?? status.day.readings[0]
+        : null;
+      const [bookId, chapter] = reference ? reference.split('.') : [];
+      if (bookId && state.books.some((book) => book.id === bookId)) {
+        state.currentBookId = bookId;
+        populateBookSelect();
+        loaded = await loadChapter(bookId, Number(chapter));
+      }
+    }
+    if (!loaded && link && state.books.some((book) => book.id === link.bookId)) {
       state.currentBookId = link.bookId;
       populateBookSelect();
       loaded = await loadChapter(link.bookId, link.chapter, { focusVerse: link.verse });
@@ -736,7 +828,10 @@ async function initializeApp() {
       return;
     }
     renderFavorites();
-    renderPlan();
+    // Convite (ou leitura de um plano que não é o ativo): abre a página do plano.
+    if (planLink && (planLink.kind === 'invite' || planStatus(state.plans.data, state.plans.list, planToday())?.plan.id !== planLink.planId)) {
+      showPlanDetail(planLink.planId, { invite: planLink.kind === 'invite' });
+    }
   } catch (error) {
     console.error('[bible] Falha ao iniciar a leitura.', error);
     showStatus(error.message || 'Não foi possível carregar a Bíblia. Tente novamente.', true);
@@ -1016,6 +1111,8 @@ function populateChapterSelect(chapters) {
 function renderChapter() {
   renderReadNotice();
   renderAskDock();
+  // Barra do plano e "Fim da leitura de hoje", quando o capítulo é a leitura do plano.
+  renderPlanReading();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
   // (favoritar ou anotar redesenha o capítulo).
@@ -2509,11 +2606,14 @@ function createEmptyState(message) {
  * @returns {void}
  */
 function exportLocalBackup() {
+  // O formato antigo guardava os dias do plano de 7 dias: continua saindo, do plano "Sete dias de esperança".
+  const legacy = state.plans.data.progress['esperanca-7'];
   const backup = createBackup({
     favorites: state.favorites,
     notes: state.notes,
-    completedDays: state.completedDays,
+    completedDays: legacy ? Array.from({ length: Math.min(legacy.done, 7) }, (_, index) => index + 1) : state.completedDays,
     position: state.position,
+    plans: state.plans.data,
   });
   const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(file);
@@ -2567,7 +2667,12 @@ async function importLocalBackup(file) {
     state.completedDays = backup.completedDays;
     state.position = backup.position;
     renderFavorites();
-    renderPlan();
+    // Planos: os do backup; backup antigo (sem planos) traz só os dias do plano de 7 dias.
+    await state.plans.ready;
+    const importedPlans = backup.plans
+      ? normalizePlanState(backup.plans, state.plans.list)
+      : migrateLegacyProgress(emptyPlanState(), backup.completedDays, state.plans.list, planToday());
+    await savePlans({ ...importedPlans, notifyMode: backup.plans ? importedPlans.notifyMode : state.plans.data.notifyMode });
 
     if (backup.position) {
       await loadChapter(backup.position.bookId, backup.position.chapter, { persistPosition: false });
@@ -2584,74 +2689,6 @@ async function importLocalBackup(file) {
       message = 'O navegador não permitiu salvar o backup importado. Seus dados atuais foram mantidos.';
     }
     showStatus(message, true);
-  }
-}
-
-/**
- * Renderiza os sete dias do plano e atualiza a barra de progresso.
- * @returns {void}
- */
-function renderPlan() {
-  elements.planList.replaceChildren();
-  const completed = new Set(state.completedDays);
-  for (const [index, day] of readingPlan.entries()) {
-    const dayNumber = index + 1;
-    const card = document.createElement('article');
-    card.className = `plan-card${completed.has(dayNumber) ? ' is-complete' : ''}`;
-
-    const badge = document.createElement('span');
-    badge.className = 'plan-day';
-    badge.textContent = completed.has(dayNumber) ? '✓' : String(dayNumber).padStart(2, '0');
-
-    const description = document.createElement('div');
-    const title = document.createElement('h2');
-    title.className = 'plan-title';
-    title.textContent = day.title;
-    const reference = document.createElement('p');
-    reference.className = 'plan-reference';
-    reference.textContent = day.reference;
-    description.append(title, reference);
-
-    const actions = document.createElement('div');
-    actions.className = 'plan-actions';
-    const readButton = document.createElement('button');
-    readButton.className = 'secondary-button';
-    readButton.type = 'button';
-    readButton.textContent = 'Ler trecho';
-    readButton.addEventListener('click', () => openVerse(day.bookId, day.chapter, 1));
-    const completeButton = createTextButton(completed.has(dayNumber) ? 'Desmarcar' : 'Concluir', () => togglePlanDay(dayNumber));
-    actions.append(readButton, completeButton);
-
-    card.append(badge, description, actions);
-    elements.planList.append(card);
-  }
-
-  const progress = completed.size;
-  elements.planProgressLabel.textContent = `${progress} de ${readingPlan.length} dias`;
-  elements.planProgress.setAttribute('aria-valuenow', String(progress));
-  elements.planProgressFill.style.width = `${(progress / readingPlan.length) * 100}%`;
-}
-
-/**
- * Marca ou desmarca um dia concluído e persiste o progresso local.
- * @param {number} dayNumber Dia do plano, começando em um.
- * @returns {void}
- */
-function togglePlanDay(dayNumber) {
-  const completed = new Set(state.completedDays);
-  if (completed.has(dayNumber)) {
-    completed.delete(dayNumber);
-  } else {
-    completed.add(dayNumber);
-  }
-  const nextCompletedDays = [...completed].sort((a, b) => a - b);
-  if (persistValue(STORAGE_KEYS.progress, nextCompletedDays)) {
-    state.completedDays = nextCompletedDays;
-    renderPlan();
-    // Concluir um dia do plano conta para a ofensiva de hoje.
-    if (completed.has(dayNumber)) {
-      registerStreakReading();
-    }
   }
 }
 
@@ -3103,7 +3140,7 @@ function closeMoodSheet() {
 
 /**
  * Alterna a seção visível e atualiza a navegação lateral.
- * @param {'reader' | 'topics' | 'favorites' | 'plan'} view Seção a mostrar.
+ * @param {'reader' | 'topics' | 'favorites' | 'plan'} view Seção a mostrar (em "plan", catálogo ou página do plano).
  * @returns {void}
  */
 function activateView(view) {
@@ -3120,7 +3157,7 @@ function activateView(view) {
     renderFavorites();
   }
   if (view === 'plan') {
-    renderPlan();
+    renderPlansView();
   }
   if (view === 'topics') {
     renderTopicResults();
@@ -3426,6 +3463,8 @@ function maybeCountChapterReading() {
   markChapterOption(bookId, Number(chapter));
   // Primeiro capítulo lido: é a hora de oferecer a notificação diária.
   renderNotify();
+  // Leitura do plano (também vale para capítulo já lido antes).
+  onPlanChapterRead(bookId, Number(chapter));
   // Capítulo já lido em outro dia não conta de novo para a ofensiva.
   if (!marked.countsForStreak) {
     return;
@@ -4629,6 +4668,799 @@ function takeVerseLink() {
   return link;
 }
 
+/* ---------- Planos de leitura ----------
+ * Catálogo, página do plano, barra e fim do dia no leitor, cartão na tela inicial e plano concluído.
+ * Regras em src/plans.mjs; dados em data/planos.json; andamento no IndexedDB (src/plan-store.mjs),
+ * que o sw.js lê para a notificação trazer a leitura do dia.
+ */
+
+/** Arquivo dos planos (gerado por tools/gerar-planos.mjs). */
+const PLANS_URL = './data/planos.json';
+/** Até quantos dias a barrinha mostra um traço por dia; acima disso, vira uma barra contínua. */
+const PLAN_SEGMENTS_MAX = 31;
+/** Dias mostrados na lista de um plano longo antes de "Ver os N dias". */
+const PLAN_DAYS_PREVIEW = 8;
+
+/** Desenho de cada ícone de plano (traços de 24 × 24, como os outros ícones do app). */
+const PLAN_ICONS = {
+  livro: ['M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z', 'M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],
+  musica: ['M9 18V5l11-2v13', 'M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0', 'M14 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'],
+  lampada: ['M9 18h6M10 21h4', 'M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z'],
+  vento: ['M3 8h10a3 3 0 1 0-3-3', 'M3 12h15a3 3 0 1 1-3 3', 'M3 16h7'],
+  sol: ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],
+  estrela: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z'],
+  caminho: ['M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M16 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8'],
+  calendario: ['M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M3 10h18M8 3v4M16 3v4'],
+  // Seta das linhas do catálogo.
+  chevron: ['M9 6l6 6-6 6'],
+};
+
+/**
+ * Hoje no relógio do aparelho (AAAA-MM-DD), a mesma conta da ofensiva.
+ * @returns {string} Dia.
+ */
+function planToday() {
+  return dateKey(new Date());
+}
+
+/**
+ * Endereço do app, sem parâmetros (base dos links de convite).
+ * @returns {string} Endereço.
+ */
+function appBaseUrl() {
+  return `${location.origin}${location.pathname}`;
+}
+
+/**
+ * Nome de um capítulo ("PSA.23" → "Salmos 23").
+ * @param {string} reference Capítulo.
+ * @returns {string} Nome.
+ */
+function planReferenceLabel(reference) {
+  const [bookId, chapter] = reference.split('.');
+  return `${getBookName(bookId)} ${chapter}`;
+}
+
+/**
+ * Cria um ícone de plano em SVG (sem innerHTML).
+ * @param {string} name Nome do ícone (PLAN_ICONS).
+ * @returns {SVGSVGElement} Ícone.
+ */
+function createPlanIcon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const d of PLAN_ICONS[name] ?? PLAN_ICONS.livro) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
+ * Pequeno atalho para criar um elemento com classe e texto.
+ * @param {string} tag Tag.
+ * @param {string} [className] Classe.
+ * @param {string} [text] Texto.
+ * @returns {HTMLElement} Elemento.
+ */
+function planElement(tag, className = '', text = '') {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+}
+
+/**
+ * Barrinha de progresso: um traço por dia (planos de até 31 dias) ou uma barra contínua.
+ * @param {number} done Dias concluídos.
+ * @param {number} total Dias do plano.
+ * @param {boolean} hasToday Destaca o dia de hoje (o próximo).
+ * @returns {HTMLElement} Barrinha.
+ */
+function createPlanProgress(done, total, hasToday) {
+  if (total <= PLAN_SEGMENTS_MAX) {
+    const row = planElement('div', 'plan-segments');
+    row.setAttribute('role', 'img');
+    row.setAttribute('aria-label', `${done} de ${total} dias lidos`);
+    for (let index = 0; index < total; index += 1) {
+      const state = index < done ? ' is-done' : index === done && hasToday ? ' is-today' : '';
+      row.append(planElement('span', `plan-segment${state}`));
+    }
+    return row;
+  }
+  const bar = planElement('div', 'plan-progress-bar');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', 'Progresso do plano');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', String(total));
+  bar.setAttribute('aria-valuenow', String(done));
+  const fill = planElement('span');
+  fill.style.width = `${Math.round((done / total) * 100)}%`;
+  bar.append(fill);
+  return bar;
+}
+
+/**
+ * Preenche uma barra de progresso que já está na página.
+ * @param {HTMLElement} bar Barra (.plan-progress-bar).
+ * @param {number} done Dias concluídos.
+ * @param {number} total Dias do plano.
+ * @returns {void}
+ */
+function fillPlanBar(bar, done, total) {
+  bar.setAttribute('aria-valuemax', String(total));
+  bar.setAttribute('aria-valuenow', String(done));
+  bar.querySelector('span').style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+}
+
+/**
+ * Carrega os planos e o andamento: primeiro a cópia do localStorage (na hora), depois a do
+ * IndexedDB, se for mais nova. Garante que o IndexedDB fique em dia para a notificação.
+ * @returns {Promise<void>}
+ */
+function initializePlans() {
+  state.plans.ready = (async () => {
+    try {
+      const response = await fetch(PLANS_URL);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      state.plans.list = Array.isArray(data?.plans) ? data.plans : [];
+    } catch (error) {
+      // Sem os planos (sem internet na primeira visita), o resto do app continua normal.
+      console.info('[planos] Não foi possível carregar os planos.', error.message);
+      state.plans.list = [];
+    }
+    const today = planToday();
+    const settle = (raw) => migrateLegacyProgress(normalizePlanState(raw, state.plans.list), state.completedDays, state.plans.list, today);
+    const mirror = readPlanMirror();
+    state.plans.data = settle(mirror);
+    state.plans.loaded = true;
+    renderPlansEverywhere();
+
+    const fromDb = await readPlanDb();
+    const newest = newestPlanState(fromDb, readPlanMirror());
+    const final = settle(newest.value);
+    const changed = JSON.stringify(final) !== JSON.stringify(state.plans.data);
+    state.plans.data = final;
+    if (changed) renderPlansEverywhere();
+    // Grava se o IndexedDB não tem a versão final (primeira vez, migração ou cópia mais nova no localStorage).
+    if (JSON.stringify(normalizePlanState(fromDb, state.plans.list)) !== JSON.stringify(final) && (final.activeId || Object.keys(final.progress).length || fromDb || mirror)) {
+      await writePlanState({ ...final, updatedAt: final.updatedAt ?? new Date().toISOString() });
+    }
+  })();
+  return state.plans.ready;
+}
+
+/**
+ * Guarda um novo andamento (IndexedDB + localStorage) e redesenha.
+ * @param {object} next Novo estado.
+ * @returns {Promise<void>}
+ */
+async function savePlans(next) {
+  state.plans.data = { ...next, updatedAt: new Date().toISOString() };
+  renderPlansEverywhere();
+  const saved = await writePlanState(state.plans.data);
+  if (!saved.db && !saved.storage) {
+    showStatus('O navegador não deixou salvar o andamento do plano. Ele vale só enquanto esta página estiver aberta.', true);
+  }
+}
+
+/**
+ * Redesenha tudo que depende do plano.
+ * @returns {void}
+ */
+function renderPlansEverywhere() {
+  renderPlanStatusCard(elements.planHome, 'home');
+  if (state.activeView === 'plan') renderPlansView();
+  renderPlanReading();
+  renderNotifyContent();
+}
+
+/**
+ * Cartão do plano em andamento (tela inicial e topo do catálogo). Nunca fala em atraso.
+ * @param {HTMLElement} container Onde desenhar.
+ * @param {'home'|'catalog'} place Lugar do cartão.
+ * @returns {void}
+ */
+function renderPlanStatusCard(container, place) {
+  const status = state.plans.loaded ? planStatus(state.plans.data, state.plans.list, planToday()) : null;
+  container.replaceChildren();
+  // Na tela inicial, o plano terminado some quando outro dia começa (o catálogo continua mostrando).
+  const finishedLongAgo = status?.finished && status.progress.lastDoneDate !== planToday();
+  if (!status || (place === 'home' && finishedLongAgo)) {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+  const { plan, progress, day, dayNumber, mood } = status;
+  const total = plan.days.length;
+
+  const top = planElement('div', 'plan-status-top');
+  top.append(planElement('p', 'plan-status-eyebrow', place === 'home' && mood === 'welcome-back' ? 'BOM TE VER DE VOLTA' : 'SEU PLANO'));
+  const dayText = mood === 'waiting' ? `Começa em ${formatPlanDate(progress.startsOn)}`
+    : mood === 'finished' ? 'Concluído ✓'
+      : `Dia ${dayNumber} de ${total}`;
+  top.append(planElement('p', 'plan-status-day', dayText));
+
+  const title = planElement('h2', 'plan-status-title', place === 'home' && mood === 'welcome-back' ? 'Seu plano está esperando você' : plan.title);
+  const texts = [];
+  if (mood === 'waiting') {
+    texts.push(`Faltam ${status.daysUntilStart} ${status.daysUntilStart === 1 ? 'dia' : 'dias'}. No dia, a primeira leitura já estará aqui.`);
+  } else if (mood === 'finished') {
+    texts.push(`Você leu os ${total} dias. Que tal escolher o próximo plano?`);
+  } else if (mood === 'today-done') {
+    texts.push(`Leitura de hoje feita ✓ Amanhã: ${day.label} · ${day.minutes} min.`);
+  } else if (mood === 'welcome-back' && place === 'home') {
+    texts.push(`Você parou no Dia ${dayNumber} de ${plan.title}. Sem pressa: é só continuar de onde parou.`);
+  } else {
+    texts.push(`Hoje: ${day.label} · cerca de ${day.minutes} min${day.about ? `. ${day.about}` : ''}.`);
+  }
+  if (progress.partial.length && day) {
+    texts.push(`${progress.partial.length} de ${day.readings.length} capítulos de hoje já lidos.`);
+  }
+  container.append(top, title, ...texts.map((text) => planElement('p', 'plan-status-text', text)));
+  if (mood !== 'waiting') {
+    container.append(createPlanProgress(progress.done, total, !status.finished && !status.doneToday));
+  }
+
+  const actions = planElement('div', 'plan-status-actions');
+  if (['start', 'today', 'welcome-back'].includes(mood)) {
+    const go = planElement('button', 'primary-button plan-main-button', mood === 'start' ? 'Começar a leitura →' : `Continuar no Dia ${dayNumber} →`);
+    go.type = 'button';
+    go.addEventListener('click', () => openPlanReading());
+    actions.append(go);
+  }
+  if (mood === 'finished') {
+    const next = planElement('button', 'primary-button plan-main-button', 'Escolher o próximo plano');
+    next.type = 'button';
+    next.addEventListener('click', () => showPlansCatalog());
+    actions.append(next);
+  }
+  const more = planElement('button', 'text-button', place === 'home' ? 'Ver o plano' : 'Ver os dias');
+  more.type = 'button';
+  more.addEventListener('click', () => showPlanDetail(plan.id));
+  actions.append(more);
+  container.append(actions);
+}
+
+/**
+ * Mostra a seção de planos: o catálogo ou a página de um plano.
+ * @returns {void}
+ */
+function renderPlansView() {
+  const detail = state.plans.detailId ? findPlan(state.plans.list, state.plans.detailId) : null;
+  elements.plansCatalog.hidden = Boolean(detail);
+  elements.planDetail.hidden = !detail;
+  if (detail) renderPlanDetail(detail);
+  else renderPlansCatalog();
+}
+
+/**
+ * Catálogo: plano atual, destaque de Ano Novo e os grupos de planos.
+ * @returns {void}
+ */
+function renderPlansCatalog() {
+  const { list, data, loaded } = state.plans;
+  elements.plansLoading.hidden = loaded && list.length > 0;
+  elements.plansLoading.textContent = loaded ? 'Não foi possível carregar os planos agora. Confira a conexão e abra esta página de novo.' : 'Preparando os planos...';
+  renderPlanStatusCard(elements.plansCurrent, 'catalog');
+  renderYearHighlight();
+
+  elements.plansGroups.replaceChildren();
+  const today = planToday();
+  const status = planStatus(data, list, today);
+  const finishedIds = new Set(data.finished.map((item) => item.id));
+  for (const group of PLAN_GROUPS) {
+    const plans = list.filter((plan) => plan.group === group.id && isPlanAvailable(plan, today, data));
+    if (!plans.length) continue;
+    const section = planElement('section', 'plans-group');
+    const heading = planElement('h2', 'plans-group-title', group.title);
+    heading.id = `plans-group-${group.id}`;
+    section.setAttribute('aria-labelledby', heading.id);
+    section.append(planElement('p', 'plans-group-eyebrow', group.eyebrow), heading);
+    const rows = planElement('div', 'plans-group-list');
+    for (const plan of plans) {
+      const row = planElement('button', 'plan-row');
+      row.type = 'button';
+      const icon = planElement('span', `plan-icon is-${plan.tint}`);
+      icon.append(createPlanIcon(plan.icon));
+      const copy = planElement('span', 'plan-row-copy');
+      copy.append(planElement('span', 'plan-row-title', plan.title), planElement('span', 'plan-row-meta', `${plan.summary} · ${plan.minutesPerDay} min por dia`));
+      row.append(icon, copy);
+      const isActive = status?.plan.id === plan.id && !status.finished;
+      if (isActive) row.append(planElement('span', 'plan-row-badge', status.waiting ? 'Marcado' : 'Lendo'));
+      else if (finishedIds.has(plan.id)) row.append(planElement('span', 'plan-row-badge is-done', 'Concluído'));
+      else row.append(createPlanIcon('chevron'));
+      row.addEventListener('click', () => showPlanDetail(plan.id));
+      rows.append(row);
+    }
+    section.append(rows);
+    elements.plansGroups.append(section);
+  }
+}
+
+/**
+ * Destaque de fim de ano ("Bíblia em 2027", começando em 1º de janeiro).
+ * @returns {void}
+ */
+function renderYearHighlight() {
+  const today = planToday();
+  const highlight = yearPlanHighlight(today);
+  const plan = findPlan(state.plans.list, YEAR_PLAN_ID);
+  const status = planStatus(state.plans.data, state.plans.list, today);
+  const following = status?.plan.id === YEAR_PLAN_ID && !status.finished;
+  elements.plansYear.hidden = !highlight || !plan || following;
+  if (elements.plansYear.hidden) return;
+  elements.plansYearEyebrow.textContent = highlight.startsOn ? 'COMEÇA EM 1º DE JANEIRO' : 'AINDA DÁ TEMPO';
+  elements.plansYearTitle.textContent = `Bíblia em ${highlight.year}`;
+  elements.plansYearText.textContent = highlight.startsOn
+    ? `A Bíblia inteira em um ano, cerca de ${plan.minutesPerDay} minutos por dia. No dia 1º, a primeira leitura já estará esperando por você.`
+    : `A Bíblia inteira em um ano, cerca de ${plan.minutesPerDay} minutos por dia. Comece hoje e siga no seu ritmo.`;
+  elements.plansYearChips.replaceChildren(
+    planElement('span', '', `${plan.days.length} dias`),
+    planElement('span', '', `${plan.chapters.toLocaleString('pt-BR')} capítulos`),
+    planElement('span', '', `${plan.minutesPerDay} min por dia`),
+  );
+  elements.plansYearStart.textContent = highlight.startsOn ? 'Quero começar em 1º de janeiro' : 'Começar hoje';
+}
+
+/**
+ * Página de um plano: descrição, números, andamento, ações e a lista de dias.
+ * @param {object} plan Plano.
+ * @returns {void}
+ */
+function renderPlanDetail(plan) {
+  const today = planToday();
+  const { data } = state.plans;
+  const progress = data.progress[plan.id] ?? null;
+  const status = planStatus(data, state.plans.list, today);
+  const isActive = status?.plan.id === plan.id;
+  const total = plan.days.length;
+  const finished = Boolean(progress) && progress.done >= total;
+
+  elements.planInviteNote.hidden = state.plans.inviteId !== plan.id;
+  elements.planDetailIcon.className = `plan-icon is-large is-${plan.tint}`;
+  elements.planDetailIcon.replaceChildren(createPlanIcon(plan.icon));
+  elements.planDetailEyebrow.textContent = plan.eyebrow.toUpperCase();
+  elements.planDetailTitle.textContent = plan.title;
+  elements.planDetailDescription.textContent = plan.description;
+  elements.planStatDays.textContent = String(total);
+  elements.planStatMinutes.textContent = `${plan.minutesPerDay} min`;
+  elements.planStatChapters.textContent = plan.chapters.toLocaleString('pt-BR');
+
+  // Andamento (só para quem já começou).
+  elements.planDetailProgress.hidden = !progress;
+  if (progress) {
+    const waiting = progress.startsOn && daysBetween(today, progress.startsOn) > 0;
+    elements.planDetailProgressText.textContent = waiting ? `Começa em ${formatPlanDate(progress.startsOn)}.`
+      : finished ? `Concluído: os ${total} dias foram lidos.`
+        : `${progress.done} de ${total} dias lidos${isActive ? '' : ' (plano pausado)'}.`;
+    fillPlanBar(elements.planDetailBar, progress.done, total);
+  }
+
+  // Botão principal conforme a situação.
+  const button = elements.planDetailStart;
+  if (finished) button.textContent = 'Ler de novo do Dia 1';
+  else if (isActive && status.waiting) button.textContent = 'Começar agora, sem esperar';
+  else if (isActive) button.textContent = status.doneToday ? `Adiantar o Dia ${status.dayNumber}` : `Continuar no Dia ${status.dayNumber}`;
+  else if (progress && progress.done > 0) button.textContent = `Retomar no Dia ${progress.done + 1}`;
+  else button.textContent = 'Começar hoje';
+
+  const link = planInviteLink(appBaseUrl(), plan.id);
+  elements.planDetailInvite.href = `https://wa.me/?text=${encodeURIComponent(planInviteMessage(plan, link))}`;
+  elements.planDetailRestart.hidden = !progress || progress.done === 0 || finished;
+  elements.planDetailLeave.hidden = !isActive || finished;
+
+  // Lista de dias: inteira nos planos curtos; nos longos, os dias em volta de onde a pessoa está.
+  elements.planDaysTitle.textContent = `Os ${total} dias`;
+  const current = progress ? Math.min(progress.done, total - 1) : 0;
+  // Planos de até um mês mostram todos os dias; os longos, só os dias em volta de onde a pessoa está.
+  const expanded = state.plans.daysExpanded || total <= PLAN_SEGMENTS_MAX;
+  const start = expanded ? 0 : Math.max(0, current - 1);
+  const end = expanded ? total : Math.min(total, start + PLAN_DAYS_PREVIEW);
+  elements.planDaysList.replaceChildren();
+  for (let index = start; index < end; index += 1) {
+    const day = plan.days[index];
+    const done = Boolean(progress) && index < progress.done;
+    const isNext = isActive && !finished && index === progress.done;
+    const item = planElement('li', `plan-day-item${done ? ' is-done' : ''}${isNext ? ' is-next' : ''}`);
+    const open = planElement('button', 'plan-day-open');
+    open.type = 'button';
+    open.append(planElement('span', 'plan-day-number', done ? '✓' : String(index + 1)));
+    const copy = planElement('span', 'plan-day-copy');
+    copy.append(planElement('span', 'plan-day-label', day.label));
+    if (day.about) copy.append(planElement('span', 'plan-day-about', day.about));
+    open.append(copy, planElement('span', 'plan-day-minutes', `${day.minutes} min`));
+    open.setAttribute('aria-label', `Dia ${index + 1}: ${day.label}, ${day.minutes} minutos${done ? ', lido' : ''}${isNext ? ', próximo' : ''}`);
+    open.addEventListener('click', () => openPlanDayReading(plan, index));
+    item.append(open);
+    elements.planDaysList.append(item);
+  }
+  elements.planDaysList.start = start + 1;
+  elements.planDaysMore.hidden = expanded;
+  elements.planDaysMore.textContent = `Ver os ${total} dias`;
+}
+
+/**
+ * Abre a página de um plano (do catálogo, do cartão ou de um link de convite).
+ * @param {string} planId Plano.
+ * @param {{invite?: boolean}} [options] Veio de um convite.
+ * @returns {void}
+ */
+function showPlanDetail(planId, { invite = false } = {}) {
+  if (!findPlan(state.plans.list, planId)) return;
+  state.plans.detailId = planId;
+  state.plans.daysExpanded = false;
+  if (invite) state.plans.inviteId = planId;
+  activateView('plan');
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  elements.planDetailTitle.focus({ preventScroll: true });
+}
+
+/**
+ * Volta ao catálogo de planos.
+ * @returns {void}
+ */
+function showPlansCatalog() {
+  state.plans.detailId = null;
+  activateView('plan');
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+/**
+ * Confirma a troca quando já há outro plano em andamento (o andamento dele fica guardado).
+ * @param {string} planId Plano novo.
+ * @returns {boolean} true para seguir.
+ */
+function confirmPlanSwitch(planId) {
+  const status = planStatus(state.plans.data, state.plans.list, planToday());
+  if (!status || status.plan.id === planId || status.finished || status.progress.done === 0) return true;
+  return window.confirm(`Trocar de plano? O andamento de "${status.plan.title}" (Dia ${status.dayNumber}) fica guardado e você pode voltar a ele quando quiser.`);
+}
+
+/**
+ * Botão principal da página do plano: começar, continuar, retomar ou ler de novo.
+ * @returns {Promise<void>}
+ */
+async function startPlanFromDetail() {
+  const plan = findPlan(state.plans.list, state.plans.detailId);
+  if (!plan || !confirmPlanSwitch(plan.id)) return;
+  const today = planToday();
+  const progress = state.plans.data.progress[plan.id];
+  let next = state.plans.data;
+  if (progress && (progress.done >= plan.days.length || (progress.startsOn && daysBetween(today, progress.startsOn) > 0))) {
+    next = restartPlan(next, state.plans.list, plan.id, today);
+  } else {
+    next = startPlan(next, state.plans.list, plan.id, today);
+  }
+  await savePlans(next);
+  await openPlanReading();
+}
+
+/**
+ * Abre no leitor o capítulo de hoje do plano ativo (o primeiro ainda não lido do dia).
+ * @returns {Promise<void>}
+ */
+async function openPlanReading() {
+  const status = planStatus(state.plans.data, state.plans.list, planToday());
+  if (!status?.day) {
+    if (status) showPlanDetail(status.plan.id);
+    return;
+  }
+  const reference = status.day.readings.find((ref) => !status.progress.partial.includes(ref)) ?? status.day.readings[0];
+  await openPlanChapter(reference);
+}
+
+/**
+ * Abre um capítulo no leitor, no topo do leitor.
+ * @param {string} reference Capítulo ("MRK.4").
+ * @returns {Promise<void>}
+ */
+async function openPlanChapter(reference) {
+  const [bookId, chapter] = reference.split('.');
+  if (!state.books.some((book) => book.id === bookId)) {
+    showStatus('Não foi possível abrir a leitura agora. Confira a conexão e tente de novo.', true);
+    return;
+  }
+  activateView('reader');
+  if (await loadChapter(bookId, Number(chapter))) {
+    elements.readerToolbar.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+}
+
+/**
+ * Abre um dia qualquer da lista (para ler ou reler). Só o próximo dia conta como andamento.
+ * @param {object} plan Plano.
+ * @param {number} index Dia (0 = Dia 1).
+ * @returns {Promise<void>}
+ */
+async function openPlanDayReading(plan, index) {
+  const status = planStatus(state.plans.data, state.plans.list, planToday());
+  const isNext = status?.plan.id === plan.id && status.dayNumber === index + 1;
+  if (isNext) {
+    await openPlanReading();
+    return;
+  }
+  await openPlanChapter(plan.days[index].readings[0]);
+}
+
+/**
+ * Barra do plano e cartão de fim do dia no leitor, quando o capítulo aberto é a leitura do plano.
+ * @returns {void}
+ */
+function renderPlanReading() {
+  const hide = () => {
+    elements.planReadingBar.hidden = true;
+    elements.planDayEnd.hidden = true;
+  };
+  if (!state.plans.loaded || state.globalSearch || state.searchMatches || !state.currentBookId || !state.currentVerses.length) {
+    hide();
+    return;
+  }
+  const reference = `${state.currentBookId}.${state.currentChapter}`;
+  const context = readingContext(state.plans.data, state.plans.list, reference, planToday());
+  if (!context) {
+    hide();
+    return;
+  }
+  const { plan, dayNumber, day, index, total, done } = context;
+  const daysTotal = plan.days.length;
+  elements.planReadingBar.hidden = false;
+  elements.planReadingTitle.textContent = plan.title;
+  elements.planReadingDay.textContent = `Dia ${dayNumber} de ${daysTotal}${total > 1 ? ` · ${index + 1} de ${total}` : ''}${done ? ' ✓' : ''}`;
+  fillPlanBar(elements.planReadingProgress, done ? dayNumber : dayNumber - 1, daysTotal);
+
+  elements.planDayEnd.hidden = false;
+  elements.planDayEnd.classList.toggle('is-done', done);
+  const remaining = total - context.read.length - (context.read.includes(reference) ? 0 : 1);
+  elements.planDayEndSecondary.hidden = true;
+  if (done) {
+    elements.planDayEndTitle.textContent = `Dia ${dayNumber} concluído`;
+    elements.planDayEndText.textContent = 'Leitura de hoje feita. Ela já conta para a sua ofensiva.';
+    elements.planDayEndAction.textContent = 'Ver o plano';
+    elements.planDayEndAction.dataset.action = 'detail';
+  } else if (context.nextReading) {
+    elements.planDayEndTitle.textContent = `Fim de ${planReferenceLabel(reference)}`;
+    elements.planDayEndText.textContent = `${remaining === 1 ? 'Falta 1 capítulo' : `Faltam ${remaining} capítulos`} do Dia ${dayNumber}: ${day.label}.`;
+    elements.planDayEndAction.textContent = `Próximo do dia: ${planReferenceLabel(context.nextReading)} →`;
+    elements.planDayEndAction.dataset.action = 'next';
+    elements.planDayEndAction.dataset.reference = context.nextReading;
+    elements.planDayEndSecondary.hidden = false;
+    elements.planDayEndSecondary.textContent = `Concluir o Dia ${dayNumber} agora`;
+  } else {
+    elements.planDayEndTitle.textContent = 'Fim da leitura de hoje';
+    elements.planDayEndText.textContent = 'Chegando ao fim do capítulo, o dia fica marcado sozinho e conta para a sua ofensiva.';
+    elements.planDayEndAction.textContent = `Concluir o Dia ${dayNumber}`;
+    elements.planDayEndAction.dataset.action = 'complete';
+  }
+  const tomorrow = context.tomorrow;
+  elements.planDayEndTomorrow.hidden = !tomorrow;
+  if (tomorrow) {
+    const notifyOn = state.notify.settings.enabled && state.plans.data.notifyMode === 'plan';
+    elements.planDayEndTomorrow.textContent = `${done ? 'Amanhã' : 'Depois'}: ${tomorrow.label} · ${tomorrow.minutes} min.${notifyOn ? ` A notificação das ${formatNotifyTime(state.notify.settings.time)} já abre direto na leitura.` : ''}`;
+  }
+}
+
+/**
+ * Aplica o resultado de uma leitura ou conclusão: guarda, conta na ofensiva e comemora o fim do plano.
+ * @param {{state: object, changed?: boolean, completedDay: number|null, finishedPlan: boolean}} result Resultado.
+ * @returns {Promise<void>}
+ */
+async function applyPlanResult(result) {
+  const planId = state.plans.data.activeId;
+  await savePlans(result.state);
+  if (result.completedDay) {
+    // Concluir um dia do plano conta para a ofensiva de hoje (contar de novo no mesmo dia não faz nada).
+    registerStreakReading();
+  }
+  if (result.finishedPlan) openPlanDone(planId);
+}
+
+/**
+ * Capítulo lido até o fim no leitor: entra no andamento do plano, se for a leitura de hoje.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @returns {void}
+ */
+function onPlanChapterRead(bookId, chapter) {
+  if (!state.plans.loaded) return;
+  const result = markPlanReading(state.plans.data, state.plans.list, `${bookId}.${chapter}`, planToday());
+  if (result.changed) applyPlanResult(result);
+}
+
+/**
+ * Botão do cartão de fim do dia.
+ * @returns {Promise<void>}
+ */
+async function handlePlanDayEndAction() {
+  const { action, reference } = elements.planDayEndAction.dataset;
+  if (action === 'next' && reference) {
+    await openPlanChapter(reference);
+  } else if (action === 'complete') {
+    await applyPlanResult(completeDay(state.plans.data, state.plans.list, planToday()));
+  } else {
+    const status = planStatus(state.plans.data, state.plans.list, planToday());
+    if (status) showPlanDetail(status.plan.id);
+  }
+}
+
+/**
+ * Janela de plano concluído: cartão para compartilhar e sugestões do próximo plano.
+ * @param {string} planId Plano concluído.
+ * @returns {Promise<void>}
+ */
+async function openPlanDone(planId) {
+  const plan = findPlan(state.plans.list, planId);
+  if (!plan) return;
+  const hours = plan.totalMinutes >= 90 ? `cerca de ${Math.round(plan.totalMinutes / 60)} horas` : plan.totalMinutes >= 50 ? 'cerca de 1 hora' : `cerca de ${plan.totalMinutes} minutos`;
+  elements.planDoneTitle.textContent = `Você terminou ${plan.title}`;
+  elements.planDoneText.textContent = `${plan.days.length} dias, ${plan.chapters.toLocaleString('pt-BR')} ${plan.chapters === 1 ? 'capítulo' : 'capítulos'} e ${hours} com a Palavra. Cada dia contou na sua ofensiva.`;
+  const link = planInviteLink(appBaseUrl(), plan.id);
+  elements.planDoneWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(`Terminei "${plan.title}" na Bíblia Viva! Quer ler também? ${link}`)}`;
+
+  // Próximos: planos disponíveis ainda não terminados, do mesmo grupo primeiro.
+  const finished = new Set(state.plans.data.finished.map((item) => item.id));
+  const today = planToday();
+  const candidates = state.plans.list
+    .filter((item) => item.id !== plan.id && !finished.has(item.id) && isPlanAvailable(item, today, state.plans.data))
+    .sort((a, b) => Number(b.group === plan.group) - Number(a.group === plan.group));
+  elements.planDoneNext.replaceChildren(...candidates.slice(0, 2).map((item) => {
+    const row = planElement('button', 'plan-row');
+    row.type = 'button';
+    const icon = planElement('span', `plan-icon is-${item.tint}`);
+    icon.append(createPlanIcon(item.icon));
+    const copy = planElement('span', 'plan-row-copy');
+    copy.append(planElement('span', 'plan-row-title', item.title), planElement('span', 'plan-row-meta', `${item.summary} · ${item.minutesPerDay} min por dia`));
+    row.append(icon, copy, createPlanIcon('chevron'));
+    row.addEventListener('click', () => {
+      elements.planDoneDialog.close();
+      showPlanDetail(item.id);
+    });
+    return row;
+  }));
+
+  elements.planDoneCard.hidden = true;
+  elements.planDoneShare.hidden = true;
+  elements.planDoneDownload.hidden = true;
+  if (!elements.planDoneDialog.open) elements.planDoneDialog.showModal();
+  try {
+    const site = `${location.host}${location.pathname}`.replace(/\/$/, '');
+    const { blob, file } = await createPlanDoneCard({ title: plan.title, days: plan.days.length, chapters: plan.chapters, date: today, site });
+    if (state.plans.doneUrl) URL.revokeObjectURL(state.plans.doneUrl);
+    state.plans.doneUrl = URL.createObjectURL(blob);
+    state.plans.doneFile = file;
+    elements.planDoneCard.src = state.plans.doneUrl;
+    elements.planDoneCard.alt = `Cartão: concluí o plano ${plan.title}, ${plan.days.length} dias.`;
+    elements.planDoneCard.hidden = false;
+    elements.planDoneShare.hidden = !canShareImage(file);
+    elements.planDoneDownload.hidden = false;
+  } catch (error) {
+    // Sem a imagem, o resto da janela continua valendo.
+    console.info('[planos] Cartão de conclusão indisponível.', error.message);
+  }
+}
+
+/**
+ * Compartilha a imagem do plano concluído (onde o navegador permite).
+ * @returns {Promise<void>}
+ */
+async function sharePlanDoneCard() {
+  if (!state.plans.doneFile) return;
+  try {
+    await navigator.share({ files: [state.plans.doneFile], title: 'Plano concluído na Bíblia Viva' });
+  } catch (error) {
+    if (error?.name !== 'AbortError') showStatus('Não foi possível compartilhar a imagem. Tente baixar o cartão.', true);
+  }
+}
+
+/**
+ * Baixa a imagem do plano concluído.
+ * @returns {void}
+ */
+function downloadPlanDoneCard() {
+  if (!state.plans.doneUrl) return;
+  const link = document.createElement('a');
+  link.href = state.plans.doneUrl;
+  link.download = 'biblia-viva-plano-concluido.png';
+  link.click();
+}
+
+/**
+ * Destaque de Ano Novo: marca a Bíblia em 1 ano para 1º de janeiro (ou começa hoje, em janeiro).
+ * @returns {Promise<void>}
+ */
+async function startYearPlan() {
+  const highlight = yearPlanHighlight(planToday());
+  if (!highlight || !confirmPlanSwitch(YEAR_PLAN_ID)) return;
+  const next = startPlan(state.plans.data, state.plans.list, YEAR_PLAN_ID, planToday(), { startsOn: highlight.startsOn });
+  await savePlans(next);
+  if (!highlight.startsOn) {
+    await openPlanReading();
+    return;
+  }
+  showStatus(`Combinado! A Bíblia em ${highlight.year} começa em 1º de janeiro.`);
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+/**
+ * Escolha "O que a notificação traz" na folha da notificação, e o exemplo da notificação.
+ * @returns {void}
+ */
+function renderNotifyContent() {
+  const mode = state.plans.data.notifyMode;
+  for (const input of document.querySelectorAll('input[name="notify-content"]')) {
+    input.checked = input.value === mode;
+  }
+  const title = document.querySelector('.notify-preview-title');
+  const body = document.querySelector('.notify-preview-body');
+  if (!title || !body) return;
+  const today = planToday();
+  const note = state.plans.loaded
+    ? planNotification(state.plans.data, state.plans.list, today) ?? planNotification(state.plans.data, state.plans.list, shiftDay(today, 1))
+    : null;
+  title.textContent = note ? note.title : 'Hora da Palavra';
+  body.textContent = note ? note.body : '“O SENHOR é o meu pastor; nada me faltará.” Salmos 23:1';
+}
+
+/**
+ * Liga os botões dos planos.
+ * @returns {void}
+ */
+function bindPlanEvents() {
+  elements.planBack.addEventListener('click', showPlansCatalog);
+  elements.planDetailStart.addEventListener('click', startPlanFromDetail);
+  elements.planDetailRestart.addEventListener('click', async () => {
+    const plan = findPlan(state.plans.list, state.plans.detailId);
+    if (!plan || !window.confirm(`Recomeçar "${plan.title}" do Dia 1?`)) return;
+    await savePlans(restartPlan(state.plans.data, state.plans.list, plan.id, planToday()));
+  });
+  elements.planDetailLeave.addEventListener('click', async () => {
+    await savePlans(leavePlan(state.plans.data));
+  });
+  elements.planDaysMore.addEventListener('click', () => {
+    state.plans.daysExpanded = true;
+    renderPlansView();
+  });
+  elements.plansYearStart.addEventListener('click', startYearPlan);
+  elements.planReadingName.addEventListener('click', () => {
+    const status = planStatus(state.plans.data, state.plans.list, planToday());
+    if (status) showPlanDetail(status.plan.id);
+  });
+  elements.planDayEndAction.addEventListener('click', handlePlanDayEndAction);
+  elements.planDayEndSecondary.addEventListener('click', async () => {
+    await applyPlanResult(completeDay(state.plans.data, state.plans.list, planToday()));
+  });
+  elements.closePlanDone.addEventListener('click', () => elements.planDoneDialog.close());
+  elements.planDoneShare.addEventListener('click', sharePlanDoneCard);
+  elements.planDoneDownload.addEventListener('click', downloadPlanDoneCard);
+  for (const input of document.querySelectorAll('input[name="notify-content"]')) {
+    input.addEventListener('change', async () => {
+      if (input.checked && NOTIFY_MODES.includes(input.value)) {
+        await savePlans({ ...state.plans.data, notifyMode: input.value });
+      }
+    });
+  }
+}
+
+/**
+ * Link do plano no endereço (?plano= convite, ?leitura= notificação). Tira o parâmetro do endereço.
+ * @returns {null|{kind: 'invite'|'reading', planId: string}} Link.
+ */
+function takePlanLink() {
+  const link = parsePlanLink(globalThis.location?.search ?? '', state.plans.list);
+  if (link) {
+    try {
+      globalThis.history?.replaceState(null, '', `${location.pathname}${location.hash}`);
+    } catch {
+      // Sem histórico: o parâmetro fica, sem problema.
+    }
+  }
+  return link;
+}
+
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
@@ -4638,7 +5470,9 @@ initializeStreak();
 initializeConnection();
 initializeInstall();
 initializeNotify();
+initializePlans();
 bindEvents();
+bindPlanEvents();
 initializeDailyVerse();
 initializeApp();
 registerServiceWorker();

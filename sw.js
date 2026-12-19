@@ -46,6 +46,10 @@ const APP_FILES = [
   './src/notify-config.mjs',
   './data/versiculos-notificacao.json',
   './assets/icons/badge-96.png',
+  './src/plans.mjs',
+  './src/plan-store.mjs',
+  './src/plan-card.mjs',
+  './data/planos.json',
   './sw.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',
@@ -71,12 +75,120 @@ function pickDailyVerse(list, date) {
   return list[((day % list.length) + list.length) % list.length];
 }
 
-/** Lê a lista de versículos (da cópia do aparelho; sem ela, da rede). Falhou: null. */
-async function dailyVerse() {
+/** Lê um JSON do app (da cópia do aparelho; sem ela, da rede). Falhou: null. */
+async function readAppJson(url) {
   try {
     const cache = await caches.open(CACHE_NAME);
-    const response = (await cache.match(NOTIFY_VERSES, { ignoreSearch: true })) || (await fetch(NOTIFY_VERSES));
-    return pickDailyVerse(await response.json(), new Date());
+    const response = (await cache.match(url, { ignoreSearch: true })) || (await fetch(url));
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+/** Versículo do dia, ou null. */
+async function dailyVerse() {
+  return pickDailyVerse(await readAppJson(NOTIFY_VERSES), new Date());
+}
+
+/* ---------- Plano de leitura na notificação ----------
+ * Com um plano em andamento (e a escolha "Leitura do plano"), a notificação traz o dia do plano
+ * em vez do versículo, a não ser que a pessoa já tenha concluído um dia do plano hoje.
+ * O andamento fica no IndexedDB (src/plan-store.mjs: mesmos nomes abaixo) e os planos em
+ * data/planos.json. A regra repete planNotification de src/plans.mjs (há teste conferindo).
+ */
+const PLAN_DB_NAME = 'biblia-viva';
+const PLAN_DB_VERSION = 1;
+const PLAN_DB_STORE = 'estado';
+const PLAN_STATE_KEY = 'planos';
+const PLANS_URL = './data/planos.json';
+
+/** Lê o andamento dos planos no IndexedDB (no máximo 2 s). Sem IndexedDB ou com erro: null. */
+function readPlanState() {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') {
+      resolve(null);
+      return;
+    }
+    let done = false;
+    const finish = (value) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        resolve(value);
+      }
+    };
+    const timer = setTimeout(() => finish(null), 2000);
+    let request;
+    try {
+      request = indexedDB.open(PLAN_DB_NAME, PLAN_DB_VERSION);
+    } catch {
+      finish(null);
+      return;
+    }
+    // Primeira abertura pelo service worker: cria a mesma tabela que o app cria.
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(PLAN_DB_STORE)) request.result.createObjectStore(PLAN_DB_STORE);
+    };
+    request.onerror = () => finish(null);
+    request.onblocked = () => finish(null);
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        const get = db.transaction(PLAN_DB_STORE, 'readonly').objectStore(PLAN_DB_STORE).get(PLAN_STATE_KEY);
+        get.onsuccess = () => {
+          finish(get.result && typeof get.result === 'object' ? get.result : null);
+          db.close();
+        };
+        get.onerror = () => {
+          finish(null);
+          db.close();
+        };
+      } catch {
+        finish(null);
+        db.close();
+      }
+    };
+  });
+}
+
+/** Dia local do aparelho (AAAA-MM-DD), a mesma conta do app. */
+function localDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Dias de calendário de a até b. */
+function daysBetween(a, b) {
+  const utc = (key) => {
+    const [year, month, day] = key.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((utc(b) - utc(a)) / 86400000);
+}
+
+/** Notificação do plano para hoje, ou null para o versículo do dia (regra de planNotification em src/plans.mjs). */
+function planNotificationFor(state, plans, today) {
+  if (!state || state.notifyMode !== 'plan' || !Array.isArray(plans)) return null;
+  const plan = plans.find((item) => item.id === state.activeId);
+  const progress = plan && state.progress ? state.progress[plan.id] : null;
+  if (!plan || !progress || !Number.isInteger(progress.done) || progress.done >= plan.days.length) return null;
+  if (progress.startsOn && daysBetween(today, progress.startsOn) > 0) return null;
+  if (progress.lastDoneDate === today) return null;
+  const day = plan.days[progress.done];
+  return {
+    title: `Dia ${progress.done + 1} de ${plan.days.length} · ${plan.title}`,
+    body: `${day.label} · ${day.minutes} min.${day.about ? ` ${day.about}.` : ''}`,
+    url: `./?leitura=${plan.id}`,
+  };
+}
+
+/** Notificação do plano de hoje, se houver. Qualquer falha: null (vale o versículo). */
+async function todayPlanNotification() {
+  try {
+    const state = await readPlanState();
+    if (!state || state.notifyMode !== 'plan' || !state.activeId) return null;
+    const data = await readAppJson(PLANS_URL);
+    return planNotificationFor(state, data && data.plans, localDateKey(new Date()));
   } catch {
     return null;
   }
@@ -84,15 +196,22 @@ async function dailyVerse() {
 
 /** Mostra a notificação do dia. Toda mensagem de push PRECISA virar notificação visível. */
 async function showDailyNotification() {
-  const verse = await dailyVerse();
-  return self.registration.showNotification(NOTIFICATION_TITLE, {
-    body: verse ? `“${verse.text}” ${verse.reference}` : NOTIFICATION_FALLBACK_BODY,
+  const options = {
     icon: './assets/icons/icon-192.png',
     badge: './assets/icons/badge-96.png',
     lang: 'pt-BR',
     // Uma por vez: a de hoje substitui a de ontem que ainda estiver na lista.
     tag: 'leitura-diaria',
     renotify: true,
+  };
+  const plan = await todayPlanNotification();
+  if (plan) {
+    return self.registration.showNotification(plan.title, { ...options, body: plan.body, data: { url: plan.url } });
+  }
+  const verse = await dailyVerse();
+  return self.registration.showNotification(NOTIFICATION_TITLE, {
+    ...options,
+    body: verse ? `“${verse.text}” ${verse.reference}` : NOTIFICATION_FALLBACK_BODY,
     data: { url: verse ? `./?versiculo=${verse.code}` : './' },
   });
 }

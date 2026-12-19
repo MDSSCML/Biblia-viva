@@ -1,0 +1,5160 @@
+{
+ "version": 1,
+ "wordsPerMinute": 200,
+ "plans": [
+  {
+   "id": "marcos-16",
+   "title": "Marcos em 16 dias",
+   "short": "Marcos",
+   "group": "comecar",
+   "icon": "livro",
+   "tint": "verde",
+   "eyebrow": "Evangelho · um capítulo por dia",
+   "summary": "Um capítulo por dia",
+   "description": "O evangelho mais curto, e o mais rápido no ritmo: Jesus ensina, cura, acalma a tempestade e caminha até a cruz e o túmulo vazio.",
+   "chapters": 16,
+   "minutesPerDay": 4,
+   "totalMinutes": 66,
+   "days": [
+    {
+     "readings": [
+      "MRK.1"
+     ],
+     "label": "Marcos 1",
+     "minutes": 4,
+     "about": "João Batista, o batismo e os primeiros discípulos"
+    },
+    {
+     "readings": [
+      "MRK.2"
+     ],
+     "label": "Marcos 2",
+     "minutes": 3,
+     "about": "O paralítico descido pelo telhado"
+    },
+    {
+     "readings": [
+      "MRK.3"
+     ],
+     "label": "Marcos 3",
+     "minutes": 3,
+     "about": "Jesus escolhe os doze"
+    },
+    {
+     "readings": [
+      "MRK.4"
+     ],
+     "label": "Marcos 4",
+     "minutes": 4,
+     "about": "Parábolas e a tempestade acalmada"
+    },
+    {
+     "readings": [
+      "MRK.5"
+     ],
+     "label": "Marcos 5",
+     "minutes": 4,
+     "about": "A filha de Jairo e a mulher que tocou no manto"
+    },
+    {
+     "readings": [
+      "MRK.6"
+     ],
+     "label": "Marcos 6",
+     "minutes": 6,
+     "about": "Cinco mil alimentados"
+    },
+    {
+     "readings": [
+      "MRK.7"
+     ],
+     "label": "Marcos 7",
+     "minutes": 4,
+     "about": "O puro e o impuro; a mulher siro-fenícia"
+    },
+    {
+     "readings": [
+      "MRK.8"
+     ],
+     "label": "Marcos 8",
+     "minutes": 4,
+     "about": "A confissão de Pedro e o primeiro anúncio da cruz"
+    },
+    {
+     "readings": [
+      "MRK.9"
+     ],
+     "label": "Marcos 9",
+     "minutes": 5,
+     "about": "A transfiguração"
+    },
+    {
+     "readings": [
+      "MRK.10"
+     ],
+     "label": "Marcos 10",
+     "minutes": 5,
+     "about": "O jovem rico e o cego Bartimeu"
+    },
+    {
+     "readings": [
+      "MRK.11"
+     ],
+     "label": "Marcos 11",
+     "minutes": 3,
+     "about": "A entrada em Jerusalém"
+    },
+    {
+     "readings": [
+      "MRK.12"
+     ],
+     "label": "Marcos 12",
+     "minutes": 5,
+     "about": "O maior mandamento"
+    },
+    {
+     "readings": [
+      "MRK.13"
+     ],
+     "label": "Marcos 13",
+     "minutes": 3,
+     "about": "O discurso sobre o fim"
+    },
+    {
+     "readings": [
+      "MRK.14"
+     ],
+     "label": "Marcos 14",
+     "minutes": 7,
+     "about": "A ceia e o Getsêmani"
+    },
+    {
+     "readings": [
+      "MRK.15"
+     ],
+     "label": "Marcos 15",
+     "minutes": 4,
+     "about": "A crucificação"
+    },
+    {
+     "readings": [
+      "MRK.16"
+     ],
+     "label": "Marcos 16",
+     "minutes": 2,
+     "about": "O túmulo vazio"
+    }
+   ]
+  },
+  {
+   "id": "salmos-30",
+   "title": "Salmos em 30 dias",
+   "short": "Salmos",
+   "group": "comecar",
+   "icon": "musica",
+   "tint": "dourado",
+   "eyebrow": "Poesia · os 150 salmos",
+   "summary": "Os 150 salmos",
+   "description": "O livro de orações da Bíblia: louvor, lamento, confiança e gratidão. Os 150 salmos em 30 dias, em porções de tamanho parecido.",
+   "chapters": 150,
+   "minutesPerDay": 7,
+   "totalMinutes": 199,
+   "days": [
+    {
+     "readings": [
+      "PSA.1",
+      "PSA.2",
+      "PSA.3",
+      "PSA.4",
+      "PSA.5",
+      "PSA.6",
+      "PSA.7"
+     ],
+     "label": "Salmos 1–7",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.8",
+      "PSA.9",
+      "PSA.10",
+      "PSA.11",
+      "PSA.12",
+      "PSA.13",
+      "PSA.14",
+      "PSA.15"
+     ],
+     "label": "Salmos 8–15",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.16",
+      "PSA.17",
+      "PSA.18"
+     ],
+     "label": "Salmos 16–18",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.19",
+      "PSA.20",
+      "PSA.21",
+      "PSA.22",
+      "PSA.23"
+     ],
+     "label": "Salmos 19–23",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.24",
+      "PSA.25",
+      "PSA.26",
+      "PSA.27",
+      "PSA.28",
+      "PSA.29"
+     ],
+     "label": "Salmos 24–29",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.30",
+      "PSA.31",
+      "PSA.32",
+      "PSA.33"
+     ],
+     "label": "Salmos 30–33",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.34",
+      "PSA.35",
+      "PSA.36",
+      "PSA.37"
+     ],
+     "label": "Salmos 34–37",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.38",
+      "PSA.39",
+      "PSA.40",
+      "PSA.41"
+     ],
+     "label": "Salmos 38–41",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.42",
+      "PSA.43",
+      "PSA.44",
+      "PSA.45",
+      "PSA.46"
+     ],
+     "label": "Salmos 42–46",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.47",
+      "PSA.48",
+      "PSA.49",
+      "PSA.50",
+      "PSA.51"
+     ],
+     "label": "Salmos 47–51",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.52",
+      "PSA.53",
+      "PSA.54",
+      "PSA.55",
+      "PSA.56",
+      "PSA.57"
+     ],
+     "label": "Salmos 52–57",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.58",
+      "PSA.59",
+      "PSA.60",
+      "PSA.61",
+      "PSA.62",
+      "PSA.63"
+     ],
+     "label": "Salmos 58–63",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.64",
+      "PSA.65",
+      "PSA.66",
+      "PSA.67",
+      "PSA.68"
+     ],
+     "label": "Salmos 64–68",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.69",
+      "PSA.70",
+      "PSA.71"
+     ],
+     "label": "Salmos 69–71",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.72",
+      "PSA.73",
+      "PSA.74",
+      "PSA.75",
+      "PSA.76"
+     ],
+     "label": "Salmos 72–76",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.77",
+      "PSA.78"
+     ],
+     "label": "Salmos 77–78",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.79",
+      "PSA.80",
+      "PSA.81",
+      "PSA.82",
+      "PSA.83"
+     ],
+     "label": "Salmos 79–83",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.84",
+      "PSA.85",
+      "PSA.86",
+      "PSA.87",
+      "PSA.88"
+     ],
+     "label": "Salmos 84–88",
+     "minutes": 5
+    },
+    {
+     "readings": [
+      "PSA.89",
+      "PSA.90",
+      "PSA.91",
+      "PSA.92",
+      "PSA.93"
+     ],
+     "label": "Salmos 89–93",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.94",
+      "PSA.95",
+      "PSA.96",
+      "PSA.97",
+      "PSA.98",
+      "PSA.99",
+      "PSA.100"
+     ],
+     "label": "Salmos 94–100",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.101",
+      "PSA.102",
+      "PSA.103",
+      "PSA.104"
+     ],
+     "label": "Salmos 101–104",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.105",
+      "PSA.106"
+     ],
+     "label": "Salmos 105–106",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.107",
+      "PSA.108",
+      "PSA.109"
+     ],
+     "label": "Salmos 107–109",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.110",
+      "PSA.111",
+      "PSA.112",
+      "PSA.113",
+      "PSA.114",
+      "PSA.115",
+      "PSA.116"
+     ],
+     "label": "Salmos 110–116",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.117",
+      "PSA.118"
+     ],
+     "label": "Salmos 117–118",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PSA.119"
+     ],
+     "label": "Salmos 119",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "PSA.120",
+      "PSA.121",
+      "PSA.122",
+      "PSA.123",
+      "PSA.124",
+      "PSA.125",
+      "PSA.126",
+      "PSA.127",
+      "PSA.128",
+      "PSA.129",
+      "PSA.130",
+      "PSA.131"
+     ],
+     "label": "Salmos 120–131",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.132",
+      "PSA.133",
+      "PSA.134",
+      "PSA.135",
+      "PSA.136",
+      "PSA.137",
+      "PSA.138"
+     ],
+     "label": "Salmos 132–138",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.139",
+      "PSA.140",
+      "PSA.141",
+      "PSA.142",
+      "PSA.143"
+     ],
+     "label": "Salmos 139–143",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "PSA.144",
+      "PSA.145",
+      "PSA.146",
+      "PSA.147",
+      "PSA.148",
+      "PSA.149",
+      "PSA.150"
+     ],
+     "label": "Salmos 144–150",
+     "minutes": 7
+    }
+   ]
+  },
+  {
+   "id": "proverbios-31",
+   "title": "Provérbios em 31 dias",
+   "short": "Provérbios",
+   "group": "comecar",
+   "icon": "lampada",
+   "tint": "azul",
+   "eyebrow": "Sabedoria · um capítulo por dia",
+   "summary": "Um capítulo por dia",
+   "description": "Conselhos curtos para a vida de todo dia. São 31 capítulos, um para cada dia do mês.",
+   "chapters": 31,
+   "minutesPerDay": 2,
+   "totalMinutes": 69,
+   "days": [
+    {
+     "readings": [
+      "PRO.1"
+     ],
+     "label": "Provérbios 1",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.2"
+     ],
+     "label": "Provérbios 2",
+     "minutes": 1
+    },
+    {
+     "readings": [
+      "PRO.3"
+     ],
+     "label": "Provérbios 3",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.4"
+     ],
+     "label": "Provérbios 4",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.5"
+     ],
+     "label": "Provérbios 5",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.6"
+     ],
+     "label": "Provérbios 6",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.7"
+     ],
+     "label": "Provérbios 7",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.8"
+     ],
+     "label": "Provérbios 8",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.9"
+     ],
+     "label": "Provérbios 9",
+     "minutes": 1
+    },
+    {
+     "readings": [
+      "PRO.10"
+     ],
+     "label": "Provérbios 10",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.11"
+     ],
+     "label": "Provérbios 11",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.12"
+     ],
+     "label": "Provérbios 12",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.13"
+     ],
+     "label": "Provérbios 13",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.14"
+     ],
+     "label": "Provérbios 14",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.15"
+     ],
+     "label": "Provérbios 15",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.16"
+     ],
+     "label": "Provérbios 16",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.17"
+     ],
+     "label": "Provérbios 17",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.18"
+     ],
+     "label": "Provérbios 18",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.19"
+     ],
+     "label": "Provérbios 19",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.20"
+     ],
+     "label": "Provérbios 20",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.21"
+     ],
+     "label": "Provérbios 21",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.22"
+     ],
+     "label": "Provérbios 22",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.23"
+     ],
+     "label": "Provérbios 23",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.24"
+     ],
+     "label": "Provérbios 24",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.25"
+     ],
+     "label": "Provérbios 25",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.26"
+     ],
+     "label": "Provérbios 26",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.27"
+     ],
+     "label": "Provérbios 27",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.28"
+     ],
+     "label": "Provérbios 28",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.29"
+     ],
+     "label": "Provérbios 29",
+     "minutes": 2
+    },
+    {
+     "readings": [
+      "PRO.30"
+     ],
+     "label": "Provérbios 30",
+     "minutes": 3
+    },
+    {
+     "readings": [
+      "PRO.31"
+     ],
+     "label": "Provérbios 31",
+     "minutes": 2
+    }
+   ]
+  },
+  {
+   "id": "ansiedade-7",
+   "title": "Ansiedade em 7 dias",
+   "short": "Ansiedade",
+   "group": "momento",
+   "icon": "vento",
+   "tint": "lilas",
+   "eyebrow": "Tema · sete textos curtos",
+   "summary": "Sete textos curtos",
+   "description": "Sete textos para dias pesados: o pastor que cuida, o convite a não viver pelo amanhã e a paz que guarda o coração.",
+   "chapters": 7,
+   "minutesPerDay": 2,
+   "totalMinutes": 15,
+   "days": [
+    {
+     "readings": [
+      "PSA.23"
+     ],
+     "label": "Salmos 23",
+     "minutes": 1,
+     "about": "O Senhor é o meu pastor"
+    },
+    {
+     "readings": [
+      "MAT.6"
+     ],
+     "label": "Mateus 6",
+     "minutes": 4,
+     "about": "Não vivam preocupados com o amanhã"
+    },
+    {
+     "readings": [
+      "PHP.4"
+     ],
+     "label": "Filipenses 4",
+     "minutes": 2,
+     "about": "Orar em vez de se angustiar"
+    },
+    {
+     "readings": [
+      "PSA.46"
+     ],
+     "label": "Salmos 46",
+     "minutes": 1,
+     "about": "Deus é o nosso refúgio"
+    },
+    {
+     "readings": [
+      "ISA.41"
+     ],
+     "label": "Isaías 41",
+     "minutes": 4,
+     "about": "Não tenha medo, eu estou com você"
+    },
+    {
+     "readings": [
+      "1PE.5"
+     ],
+     "label": "1 Pedro 5",
+     "minutes": 2,
+     "about": "Entreguem a ele toda a ansiedade"
+    },
+    {
+     "readings": [
+      "PSA.121"
+     ],
+     "label": "Salmos 121",
+     "minutes": 1,
+     "about": "De onde vem o meu socorro"
+    }
+   ]
+  },
+  {
+   "id": "esperanca-7",
+   "title": "Sete dias de esperança",
+   "short": "Esperança",
+   "group": "momento",
+   "icon": "sol",
+   "tint": "verde",
+   "eyebrow": "Tema · sete capítulos",
+   "summary": "Sete capítulos de esperança",
+   "description": "Uma jornada curta para criar espaço para a leitura diária.",
+   "chapters": 7,
+   "minutesPerDay": 3,
+   "totalMinutes": 22,
+   "days": [
+    {
+     "readings": [
+      "JHN.1"
+     ],
+     "label": "João 1",
+     "minutes": 5,
+     "about": "Um novo começo"
+    },
+    {
+     "readings": [
+      "JHN.3"
+     ],
+     "label": "João 3",
+     "minutes": 4,
+     "about": "O amor que transforma"
+    },
+    {
+     "readings": [
+      "PSA.23"
+     ],
+     "label": "Salmos 23",
+     "minutes": 1,
+     "about": "Uma oração de confiança"
+    },
+    {
+     "readings": [
+      "ISA.40"
+     ],
+     "label": "Isaías 40",
+     "minutes": 4,
+     "about": "A paz em meio à espera"
+    },
+    {
+     "readings": [
+      "JOS.1"
+     ],
+     "label": "Josué 1",
+     "minutes": 3,
+     "about": "Coragem para seguir"
+    },
+    {
+     "readings": [
+      "1CO.13"
+     ],
+     "label": "1 Coríntios 13",
+     "minutes": 1,
+     "about": "O caminho do amor"
+    },
+    {
+     "readings": [
+      "ROM.8"
+     ],
+     "label": "Romanos 8",
+     "minutes": 4,
+     "about": "Uma nova esperança"
+    }
+   ]
+  },
+  {
+   "id": "natal-7",
+   "title": "Natal em 7 dias",
+   "short": "Natal",
+   "group": "momento",
+   "icon": "estrela",
+   "tint": "rosa",
+   "eyebrow": "Tema · a história do Natal",
+   "summary": "A história do Natal",
+   "description": "A história do Natal em sete dias: das promessas dos profetas ao nascimento em Belém, aos magos do Oriente e ao Verbo que se fez carne.",
+   "season": {
+    "from": "12-01",
+    "to": "12-31"
+   },
+   "chapters": 7,
+   "minutesPerDay": 4,
+   "totalMinutes": 27,
+   "days": [
+    {
+     "readings": [
+      "ISA.9"
+     ],
+     "label": "Isaías 9",
+     "minutes": 3,
+     "about": "A promessa: um menino nos nasceu"
+    },
+    {
+     "readings": [
+      "MIC.5"
+     ],
+     "label": "Miqueias 5",
+     "minutes": 2,
+     "about": "Belém nas palavras do profeta"
+    },
+    {
+     "readings": [
+      "LUK.1"
+     ],
+     "label": "Lucas 1",
+     "minutes": 7,
+     "about": "O anjo anuncia a Maria"
+    },
+    {
+     "readings": [
+      "MAT.1"
+     ],
+     "label": "Mateus 1",
+     "minutes": 2,
+     "about": "José e o nome de Jesus"
+    },
+    {
+     "readings": [
+      "LUK.2"
+     ],
+     "label": "Lucas 2",
+     "minutes": 5,
+     "about": "O nascimento em Belém"
+    },
+    {
+     "readings": [
+      "MAT.2"
+     ],
+     "label": "Mateus 2",
+     "minutes": 3,
+     "about": "Os magos do Oriente"
+    },
+    {
+     "readings": [
+      "JHN.1"
+     ],
+     "label": "João 1",
+     "minutes": 5,
+     "about": "O Verbo se fez carne"
+    }
+   ]
+  },
+  {
+   "id": "nt-90",
+   "title": "Novo Testamento em 90 dias",
+   "short": "Novo Testamento",
+   "group": "longe",
+   "icon": "caminho",
+   "tint": "verde",
+   "eyebrow": "Do nascimento de Jesus ao Apocalipse",
+   "summary": "260 capítulos",
+   "description": "Do nascimento de Jesus ao Apocalipse: os 27 livros do Novo Testamento em três meses, na ordem da Bíblia.",
+   "chapters": 260,
+   "minutesPerDay": 9,
+   "totalMinutes": 817,
+   "days": [
+    {
+     "readings": [
+      "MAT.1",
+      "MAT.2",
+      "MAT.3",
+      "MAT.4"
+     ],
+     "label": "Mateus 1–4",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MAT.5",
+      "MAT.6"
+     ],
+     "label": "Mateus 5–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MAT.7",
+      "MAT.8",
+      "MAT.9"
+     ],
+     "label": "Mateus 7–9",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MAT.10",
+      "MAT.11"
+     ],
+     "label": "Mateus 10–11",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "MAT.12",
+      "MAT.13"
+     ],
+     "label": "Mateus 12–13",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "MAT.14",
+      "MAT.15",
+      "MAT.16"
+     ],
+     "label": "Mateus 14–16",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MAT.17",
+      "MAT.18",
+      "MAT.19"
+     ],
+     "label": "Mateus 17–19",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MAT.20",
+      "MAT.21"
+     ],
+     "label": "Mateus 20–21",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MAT.22",
+      "MAT.23"
+     ],
+     "label": "Mateus 22–23",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MAT.24",
+      "MAT.25"
+     ],
+     "label": "Mateus 24–25",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MAT.26"
+     ],
+     "label": "Mateus 26",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "MAT.27",
+      "MAT.28",
+      "MRK.1"
+     ],
+     "label": "Mateus 27–28 e Marcos 1",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "MRK.2",
+      "MRK.3",
+      "MRK.4"
+     ],
+     "label": "Marcos 2–4",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MRK.5",
+      "MRK.6"
+     ],
+     "label": "Marcos 5–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MRK.7",
+      "MRK.8"
+     ],
+     "label": "Marcos 7–8",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "MRK.9",
+      "MRK.10"
+     ],
+     "label": "Marcos 9–10",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MRK.11",
+      "MRK.12"
+     ],
+     "label": "Marcos 11–12",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MRK.13",
+      "MRK.14"
+     ],
+     "label": "Marcos 13–14",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MRK.15",
+      "MRK.16"
+     ],
+     "label": "Marcos 15–16",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "LUK.1",
+      "LUK.2"
+     ],
+     "label": "Lucas 1–2",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "LUK.3",
+      "LUK.4"
+     ],
+     "label": "Lucas 3–4",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LUK.5",
+      "LUK.6"
+     ],
+     "label": "Lucas 5–6",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.7",
+      "LUK.8"
+     ],
+     "label": "Lucas 7–8",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "LUK.9"
+     ],
+     "label": "Lucas 9",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "LUK.10",
+      "LUK.11"
+     ],
+     "label": "Lucas 10–11",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.12",
+      "LUK.13"
+     ],
+     "label": "Lucas 12–13",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.14",
+      "LUK.15"
+     ],
+     "label": "Lucas 14–15",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "LUK.16",
+      "LUK.17",
+      "LUK.18"
+     ],
+     "label": "Lucas 16–18",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "LUK.19",
+      "LUK.20"
+     ],
+     "label": "Lucas 19–20",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LUK.21",
+      "LUK.22"
+     ],
+     "label": "Lucas 21–22",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.23",
+      "LUK.24"
+     ],
+     "label": "Lucas 23–24",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JHN.1",
+      "JHN.2"
+     ],
+     "label": "João 1–2",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "JHN.3",
+      "JHN.4"
+     ],
+     "label": "João 3–4",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JHN.5",
+      "JHN.6"
+     ],
+     "label": "João 5–6",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JHN.7",
+      "JHN.8"
+     ],
+     "label": "João 7–8",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JHN.9",
+      "JHN.10"
+     ],
+     "label": "João 9–10",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "JHN.11",
+      "JHN.12"
+     ],
+     "label": "João 11–12",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JHN.13",
+      "JHN.14"
+     ],
+     "label": "João 13–14",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "JHN.15",
+      "JHN.16",
+      "JHN.17"
+     ],
+     "label": "João 15–17",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JHN.18",
+      "JHN.19"
+     ],
+     "label": "João 18–19",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JHN.20",
+      "JHN.21",
+      "ACT.1"
+     ],
+     "label": "João 20–21 e Atos 1",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ACT.2",
+      "ACT.3",
+      "ACT.4"
+     ],
+     "label": "Atos 2–4",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ACT.5",
+      "ACT.6"
+     ],
+     "label": "Atos 5–6",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "ACT.7",
+      "ACT.8"
+     ],
+     "label": "Atos 7–8",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ACT.9",
+      "ACT.10"
+     ],
+     "label": "Atos 9–10",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ACT.11",
+      "ACT.12",
+      "ACT.13"
+     ],
+     "label": "Atos 11–13",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ACT.14",
+      "ACT.15"
+     ],
+     "label": "Atos 14–15",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "ACT.16",
+      "ACT.17",
+      "ACT.18"
+     ],
+     "label": "Atos 16–18",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ACT.19",
+      "ACT.20"
+     ],
+     "label": "Atos 19–20",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ACT.21",
+      "ACT.22"
+     ],
+     "label": "Atos 21–22",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ACT.23",
+      "ACT.24",
+      "ACT.25"
+     ],
+     "label": "Atos 23–25",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ACT.26",
+      "ACT.27"
+     ],
+     "label": "Atos 26–27",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ACT.28",
+      "ROM.1",
+      "ROM.2"
+     ],
+     "label": "Atos 28 e Romanos 1–2",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ROM.3",
+      "ROM.4",
+      "ROM.5"
+     ],
+     "label": "Romanos 3–5",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ROM.6",
+      "ROM.7",
+      "ROM.8"
+     ],
+     "label": "Romanos 6–8",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ROM.9",
+      "ROM.10",
+      "ROM.11"
+     ],
+     "label": "Romanos 9–11",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ROM.12",
+      "ROM.13",
+      "ROM.14",
+      "ROM.15"
+     ],
+     "label": "Romanos 12–15",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ROM.16",
+      "1CO.1",
+      "1CO.2",
+      "1CO.3"
+     ],
+     "label": "Romanos 16 e 1 Coríntios 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1CO.4",
+      "1CO.5",
+      "1CO.6"
+     ],
+     "label": "1 Coríntios 4–6",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "1CO.7",
+      "1CO.8",
+      "1CO.9",
+      "1CO.10"
+     ],
+     "label": "1 Coríntios 7–10",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "1CO.11",
+      "1CO.12",
+      "1CO.13"
+     ],
+     "label": "1 Coríntios 11–13",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1CO.14",
+      "1CO.15"
+     ],
+     "label": "1 Coríntios 14–15",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1CO.16",
+      "2CO.1",
+      "2CO.2",
+      "2CO.3"
+     ],
+     "label": "1 Coríntios 16 e 2 Coríntios 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2CO.4",
+      "2CO.5",
+      "2CO.6",
+      "2CO.7"
+     ],
+     "label": "2 Coríntios 4–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2CO.8",
+      "2CO.9",
+      "2CO.10",
+      "2CO.11"
+     ],
+     "label": "2 Coríntios 8–11",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2CO.12",
+      "2CO.13",
+      "GAL.1",
+      "GAL.2"
+     ],
+     "label": "2 Coríntios 12–13 e Gálatas 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GAL.3",
+      "GAL.4",
+      "GAL.5",
+      "GAL.6"
+     ],
+     "label": "Gálatas 3–6",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EPH.1",
+      "EPH.2",
+      "EPH.3",
+      "EPH.4"
+     ],
+     "label": "Efésios 1–4",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EPH.5",
+      "EPH.6",
+      "PHP.1"
+     ],
+     "label": "Efésios 5–6 e Filipenses 1",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PHP.2",
+      "PHP.3",
+      "PHP.4"
+     ],
+     "label": "Filipenses 2–4",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "COL.1",
+      "COL.2",
+      "COL.3",
+      "COL.4",
+      "1TH.1"
+     ],
+     "label": "Colossenses 1–4 e 1 Tessalonicenses 1",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1TH.2",
+      "1TH.3",
+      "1TH.4",
+      "1TH.5"
+     ],
+     "label": "1 Tessalonicenses 2–5",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2TH.1",
+      "2TH.2",
+      "2TH.3",
+      "1TI.1",
+      "1TI.2",
+      "1TI.3"
+     ],
+     "label": "2 Tessalonicenses 1–3 e 1 Timóteo 1–3",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1TI.4",
+      "1TI.5",
+      "1TI.6",
+      "2TI.1"
+     ],
+     "label": "1 Timóteo 4–6 e 2 Timóteo 1",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2TI.2",
+      "2TI.3",
+      "2TI.4",
+      "TIT.1",
+      "TIT.2"
+     ],
+     "label": "2 Timóteo 2–4 e Tito 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "TIT.3",
+      "PHM.1",
+      "HEB.1",
+      "HEB.2",
+      "HEB.3"
+     ],
+     "label": "Tito 3, Filemom 1 e Hebreus 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "HEB.4",
+      "HEB.5",
+      "HEB.6",
+      "HEB.7",
+      "HEB.8"
+     ],
+     "label": "Hebreus 4–8",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "HEB.9",
+      "HEB.10"
+     ],
+     "label": "Hebreus 9–10",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "HEB.11",
+      "HEB.12",
+      "HEB.13"
+     ],
+     "label": "Hebreus 11–13",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JAS.1",
+      "JAS.2",
+      "JAS.3",
+      "JAS.4",
+      "JAS.5"
+     ],
+     "label": "Tiago 1–5",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1PE.1",
+      "1PE.2",
+      "1PE.3"
+     ],
+     "label": "1 Pedro 1–3",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1PE.4",
+      "1PE.5",
+      "2PE.1",
+      "2PE.2"
+     ],
+     "label": "1 Pedro 4–5 e 2 Pedro 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2PE.3",
+      "1JN.1",
+      "1JN.2",
+      "1JN.3"
+     ],
+     "label": "2 Pedro 3 e 1 João 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1JN.4",
+      "1JN.5",
+      "2JN.1",
+      "3JN.1",
+      "JUD.1"
+     ],
+     "label": "1 João 4–5, 2 João 1, 3 João 1 e Judas 1",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "REV.1",
+      "REV.2",
+      "REV.3"
+     ],
+     "label": "Apocalipse 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "REV.4",
+      "REV.5",
+      "REV.6",
+      "REV.7"
+     ],
+     "label": "Apocalipse 4–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "REV.8",
+      "REV.9",
+      "REV.10",
+      "REV.11"
+     ],
+     "label": "Apocalipse 8–11",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "REV.12",
+      "REV.13",
+      "REV.14",
+      "REV.15"
+     ],
+     "label": "Apocalipse 12–15",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "REV.16",
+      "REV.17",
+      "REV.18",
+      "REV.19"
+     ],
+     "label": "Apocalipse 16–19",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "REV.20",
+      "REV.21",
+      "REV.22"
+     ],
+     "label": "Apocalipse 20–22",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "id": "biblia-1-ano",
+   "title": "Bíblia em 1 ano",
+   "short": "Bíblia em 1 ano",
+   "group": "longe",
+   "icon": "calendario",
+   "tint": "dourado",
+   "eyebrow": "De Gênesis a Apocalipse",
+   "summary": "Comece em qualquer dia",
+   "description": "De Gênesis a Apocalipse, na ordem da Bíblia: os 1.189 capítulos em 365 dias.",
+   "chapters": 1189,
+   "minutesPerDay": 10,
+   "totalMinutes": 3594,
+   "days": [
+    {
+     "readings": [
+      "GEN.1",
+      "GEN.2",
+      "GEN.3"
+     ],
+     "label": "Gênesis 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GEN.4",
+      "GEN.5",
+      "GEN.6",
+      "GEN.7"
+     ],
+     "label": "Gênesis 4–7",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "GEN.8",
+      "GEN.9",
+      "GEN.10",
+      "GEN.11"
+     ],
+     "label": "Gênesis 8–11",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "GEN.12",
+      "GEN.13",
+      "GEN.14",
+      "GEN.15"
+     ],
+     "label": "Gênesis 12–15",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GEN.16",
+      "GEN.17",
+      "GEN.18"
+     ],
+     "label": "Gênesis 16–18",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GEN.19",
+      "GEN.20",
+      "GEN.21"
+     ],
+     "label": "Gênesis 19–21",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "GEN.22",
+      "GEN.23",
+      "GEN.24"
+     ],
+     "label": "Gênesis 22–24",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "GEN.25",
+      "GEN.26"
+     ],
+     "label": "Gênesis 25–26",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "GEN.27",
+      "GEN.28"
+     ],
+     "label": "Gênesis 27–28",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "GEN.29",
+      "GEN.30"
+     ],
+     "label": "Gênesis 29–30",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "GEN.31",
+      "GEN.32"
+     ],
+     "label": "Gênesis 31–32",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "GEN.33",
+      "GEN.34",
+      "GEN.35"
+     ],
+     "label": "Gênesis 33–35",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GEN.36",
+      "GEN.37",
+      "GEN.38"
+     ],
+     "label": "Gênesis 36–38",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "GEN.39",
+      "GEN.40",
+      "GEN.41"
+     ],
+     "label": "Gênesis 39–41",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "GEN.42",
+      "GEN.43"
+     ],
+     "label": "Gênesis 42–43",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GEN.44",
+      "GEN.45"
+     ],
+     "label": "Gênesis 44–45",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "GEN.46",
+      "GEN.47",
+      "GEN.48"
+     ],
+     "label": "Gênesis 46–48",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "GEN.49",
+      "GEN.50",
+      "EXO.1"
+     ],
+     "label": "Gênesis 49–50 e Êxodo 1",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EXO.2",
+      "EXO.3",
+      "EXO.4"
+     ],
+     "label": "Êxodo 2–4",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EXO.5",
+      "EXO.6",
+      "EXO.7"
+     ],
+     "label": "Êxodo 5–7",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EXO.8",
+      "EXO.9",
+      "EXO.10"
+     ],
+     "label": "Êxodo 8–10",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "EXO.11",
+      "EXO.12"
+     ],
+     "label": "Êxodo 11–12",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EXO.13",
+      "EXO.14",
+      "EXO.15"
+     ],
+     "label": "Êxodo 13–15",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EXO.16",
+      "EXO.17",
+      "EXO.18"
+     ],
+     "label": "Êxodo 16–18",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EXO.19",
+      "EXO.20",
+      "EXO.21"
+     ],
+     "label": "Êxodo 19–21",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EXO.22",
+      "EXO.23",
+      "EXO.24"
+     ],
+     "label": "Êxodo 22–24",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EXO.25",
+      "EXO.26",
+      "EXO.27"
+     ],
+     "label": "Êxodo 25–27",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "EXO.28",
+      "EXO.29"
+     ],
+     "label": "Êxodo 28–29",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "EXO.30",
+      "EXO.31"
+     ],
+     "label": "Êxodo 30–31",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "EXO.32",
+      "EXO.33",
+      "EXO.34"
+     ],
+     "label": "Êxodo 32–34",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "EXO.35",
+      "EXO.36"
+     ],
+     "label": "Êxodo 35–36",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EXO.37",
+      "EXO.38",
+      "EXO.39"
+     ],
+     "label": "Êxodo 37–39",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "EXO.40",
+      "LEV.1",
+      "LEV.2"
+     ],
+     "label": "Êxodo 40 e Levítico 1–2",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LEV.3",
+      "LEV.4",
+      "LEV.5"
+     ],
+     "label": "Levítico 3–5",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LEV.6",
+      "LEV.7"
+     ],
+     "label": "Levítico 6–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LEV.8",
+      "LEV.9",
+      "LEV.10"
+     ],
+     "label": "Levítico 8–10",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LEV.11",
+      "LEV.12",
+      "LEV.13"
+     ],
+     "label": "Levítico 11–13",
+     "minutes": 14
+    },
+    {
+     "readings": [
+      "LEV.14"
+     ],
+     "label": "Levítico 14",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "LEV.15",
+      "LEV.16"
+     ],
+     "label": "Levítico 15–16",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "LEV.17",
+      "LEV.18",
+      "LEV.19"
+     ],
+     "label": "Levítico 17–19",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LEV.20",
+      "LEV.21",
+      "LEV.22"
+     ],
+     "label": "Levítico 20–22",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "LEV.23",
+      "LEV.24"
+     ],
+     "label": "Levítico 23–24",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LEV.25",
+      "LEV.26"
+     ],
+     "label": "Levítico 25–26",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "LEV.27",
+      "NUM.1"
+     ],
+     "label": "Levítico 27 e Números 1",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NUM.2",
+      "NUM.3"
+     ],
+     "label": "Números 2–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "NUM.4",
+      "NUM.5"
+     ],
+     "label": "Números 4–5",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NUM.6",
+      "NUM.7"
+     ],
+     "label": "Números 6–7",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "NUM.8",
+      "NUM.9"
+     ],
+     "label": "Números 8–9",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "NUM.10",
+      "NUM.11",
+      "NUM.12"
+     ],
+     "label": "Números 10–12",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NUM.13",
+      "NUM.14"
+     ],
+     "label": "Números 13–14",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "NUM.15",
+      "NUM.16"
+     ],
+     "label": "Números 15–16",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "NUM.17",
+      "NUM.18",
+      "NUM.19"
+     ],
+     "label": "Números 17–19",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NUM.20",
+      "NUM.21"
+     ],
+     "label": "Números 20–21",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "NUM.22",
+      "NUM.23",
+      "NUM.24"
+     ],
+     "label": "Números 22–24",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "NUM.25",
+      "NUM.26",
+      "NUM.27"
+     ],
+     "label": "Números 25–27",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "NUM.28",
+      "NUM.29",
+      "NUM.30"
+     ],
+     "label": "Números 28–30",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NUM.31",
+      "NUM.32"
+     ],
+     "label": "Números 31–32",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NUM.33",
+      "NUM.34"
+     ],
+     "label": "Números 33–34",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "NUM.35",
+      "NUM.36",
+      "DEU.1"
+     ],
+     "label": "Números 35–36 e Deuteronômio 1",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "DEU.2",
+      "DEU.3"
+     ],
+     "label": "Deuteronômio 2–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "DEU.4",
+      "DEU.5"
+     ],
+     "label": "Deuteronômio 4–5",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "DEU.6",
+      "DEU.7",
+      "DEU.8"
+     ],
+     "label": "Deuteronômio 6–8",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "DEU.9",
+      "DEU.10",
+      "DEU.11"
+     ],
+     "label": "Deuteronômio 9–11",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "DEU.12",
+      "DEU.13"
+     ],
+     "label": "Deuteronômio 12–13",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "DEU.14",
+      "DEU.15",
+      "DEU.16"
+     ],
+     "label": "Deuteronômio 14–16",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "DEU.17",
+      "DEU.18",
+      "DEU.19"
+     ],
+     "label": "Deuteronômio 17–19",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "DEU.20",
+      "DEU.21",
+      "DEU.22"
+     ],
+     "label": "Deuteronômio 20–22",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "DEU.23",
+      "DEU.24",
+      "DEU.25",
+      "DEU.26"
+     ],
+     "label": "Deuteronômio 23–26",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "DEU.27",
+      "DEU.28"
+     ],
+     "label": "Deuteronômio 27–28",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "DEU.29",
+      "DEU.30"
+     ],
+     "label": "Deuteronômio 29–30",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "DEU.31",
+      "DEU.32"
+     ],
+     "label": "Deuteronômio 31–32",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "DEU.33",
+      "DEU.34",
+      "JOS.1"
+     ],
+     "label": "Deuteronômio 33–34 e Josué 1",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JOS.2",
+      "JOS.3",
+      "JOS.4",
+      "JOS.5"
+     ],
+     "label": "Josué 2–5",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JOS.6",
+      "JOS.7"
+     ],
+     "label": "Josué 6–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JOS.8",
+      "JOS.9"
+     ],
+     "label": "Josué 8–9",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JOS.10",
+      "JOS.11",
+      "JOS.12"
+     ],
+     "label": "Josué 10–12",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JOS.13",
+      "JOS.14",
+      "JOS.15"
+     ],
+     "label": "Josué 13–15",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JOS.16",
+      "JOS.17",
+      "JOS.18",
+      "JOS.19"
+     ],
+     "label": "Josué 16–19",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JOS.20",
+      "JOS.21"
+     ],
+     "label": "Josué 20–21",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "JOS.22",
+      "JOS.23",
+      "JOS.24"
+     ],
+     "label": "Josué 22–24",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "JDG.1",
+      "JDG.2"
+     ],
+     "label": "Juízes 1–2",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "JDG.3",
+      "JDG.4",
+      "JDG.5"
+     ],
+     "label": "Juízes 3–5",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JDG.6",
+      "JDG.7"
+     ],
+     "label": "Juízes 6–7",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JDG.8",
+      "JDG.9"
+     ],
+     "label": "Juízes 8–9",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JDG.10",
+      "JDG.11"
+     ],
+     "label": "Juízes 10–11",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JDG.12",
+      "JDG.13",
+      "JDG.14",
+      "JDG.15"
+     ],
+     "label": "Juízes 12–15",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JDG.16",
+      "JDG.17",
+      "JDG.18"
+     ],
+     "label": "Juízes 16–18",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JDG.19"
+     ],
+     "label": "Juízes 19",
+     "minutes": 5
+    },
+    {
+     "readings": [
+      "JDG.20",
+      "JDG.21",
+      "RUT.1"
+     ],
+     "label": "Juízes 20–21 e Rute 1",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "RUT.2",
+      "RUT.3",
+      "RUT.4"
+     ],
+     "label": "Rute 2–4",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1SA.1",
+      "1SA.2",
+      "1SA.3"
+     ],
+     "label": "1 Samuel 1–3",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1SA.4",
+      "1SA.5",
+      "1SA.6",
+      "1SA.7"
+     ],
+     "label": "1 Samuel 4–7",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1SA.8",
+      "1SA.9",
+      "1SA.10"
+     ],
+     "label": "1 Samuel 8–10",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1SA.11",
+      "1SA.12",
+      "1SA.13"
+     ],
+     "label": "1 Samuel 11–13",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1SA.14"
+     ],
+     "label": "1 Samuel 14",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "1SA.15",
+      "1SA.16",
+      "1SA.17"
+     ],
+     "label": "1 Samuel 15–17",
+     "minutes": 15
+    },
+    {
+     "readings": [
+      "1SA.18",
+      "1SA.19"
+     ],
+     "label": "1 Samuel 18–19",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "1SA.20",
+      "1SA.21"
+     ],
+     "label": "1 Samuel 20–21",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1SA.22",
+      "1SA.23",
+      "1SA.24"
+     ],
+     "label": "1 Samuel 22–24",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1SA.25",
+      "1SA.26"
+     ],
+     "label": "1 Samuel 25–26",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1SA.27",
+      "1SA.28",
+      "1SA.29",
+      "1SA.30"
+     ],
+     "label": "1 Samuel 27–30",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1SA.31",
+      "2SA.1",
+      "2SA.2"
+     ],
+     "label": "1 Samuel 31 e 2 Samuel 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2SA.3",
+      "2SA.4",
+      "2SA.5"
+     ],
+     "label": "2 Samuel 3–5",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2SA.6",
+      "2SA.7",
+      "2SA.8"
+     ],
+     "label": "2 Samuel 6–8",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2SA.9",
+      "2SA.10",
+      "2SA.11"
+     ],
+     "label": "2 Samuel 9–11",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2SA.12",
+      "2SA.13"
+     ],
+     "label": "2 Samuel 12–13",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2SA.14",
+      "2SA.15"
+     ],
+     "label": "2 Samuel 14–15",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2SA.16",
+      "2SA.17",
+      "2SA.18"
+     ],
+     "label": "2 Samuel 16–18",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "2SA.19"
+     ],
+     "label": "2 Samuel 19",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "2SA.20",
+      "2SA.21",
+      "2SA.22"
+     ],
+     "label": "2 Samuel 20–22",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "2SA.23",
+      "2SA.24"
+     ],
+     "label": "2 Samuel 23–24",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1KI.1",
+      "1KI.2"
+     ],
+     "label": "1 Reis 1–2",
+     "minutes": 14
+    },
+    {
+     "readings": [
+      "1KI.3",
+      "1KI.4"
+     ],
+     "label": "1 Reis 3–4",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "1KI.5",
+      "1KI.6"
+     ],
+     "label": "1 Reis 5–6",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "1KI.7",
+      "1KI.8"
+     ],
+     "label": "1 Reis 7–8",
+     "minutes": 17
+    },
+    {
+     "readings": [
+      "1KI.9"
+     ],
+     "label": "1 Reis 9",
+     "minutes": 4
+    },
+    {
+     "readings": [
+      "1KI.10",
+      "1KI.11"
+     ],
+     "label": "1 Reis 10–11",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1KI.12",
+      "1KI.13"
+     ],
+     "label": "1 Reis 12–13",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1KI.14",
+      "1KI.15",
+      "1KI.16"
+     ],
+     "label": "1 Reis 14–16",
+     "minutes": 14
+    },
+    {
+     "readings": [
+      "1KI.17",
+      "1KI.18"
+     ],
+     "label": "1 Reis 17–18",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1KI.19",
+      "1KI.20"
+     ],
+     "label": "1 Reis 19–20",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1KI.21",
+      "1KI.22"
+     ],
+     "label": "1 Reis 21–22",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "2KI.1",
+      "2KI.2"
+     ],
+     "label": "2 Reis 1–2",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "2KI.3",
+      "2KI.4"
+     ],
+     "label": "2 Reis 3–4",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2KI.5",
+      "2KI.6",
+      "2KI.7"
+     ],
+     "label": "2 Reis 5–7",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "2KI.8",
+      "2KI.9"
+     ],
+     "label": "2 Reis 8–9",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2KI.10",
+      "2KI.11"
+     ],
+     "label": "2 Reis 10–11",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2KI.12",
+      "2KI.13",
+      "2KI.14"
+     ],
+     "label": "2 Reis 12–14",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "2KI.15",
+      "2KI.16"
+     ],
+     "label": "2 Reis 15–16",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2KI.17",
+      "2KI.18"
+     ],
+     "label": "2 Reis 17–18",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "2KI.19",
+      "2KI.20"
+     ],
+     "label": "2 Reis 19–20",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2KI.21",
+      "2KI.22",
+      "2KI.23"
+     ],
+     "label": "2 Reis 21–23",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "2KI.24",
+      "2KI.25"
+     ],
+     "label": "2 Reis 24–25",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "1CH.1",
+      "1CH.2",
+      "1CH.3",
+      "1CH.4"
+     ],
+     "label": "1 Crônicas 1–4",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "1CH.5",
+      "1CH.6"
+     ],
+     "label": "1 Crônicas 5–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1CH.7",
+      "1CH.8",
+      "1CH.9"
+     ],
+     "label": "1 Crônicas 7–9",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "1CH.10",
+      "1CH.11",
+      "1CH.12"
+     ],
+     "label": "1 Crônicas 10–12",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1CH.13",
+      "1CH.14",
+      "1CH.15"
+     ],
+     "label": "1 Crônicas 13–15",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "1CH.16",
+      "1CH.17",
+      "1CH.18",
+      "1CH.19"
+     ],
+     "label": "1 Crônicas 16–19",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "1CH.20",
+      "1CH.21",
+      "1CH.22"
+     ],
+     "label": "1 Crônicas 20–22",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1CH.23",
+      "1CH.24",
+      "1CH.25",
+      "1CH.26"
+     ],
+     "label": "1 Crônicas 23–26",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1CH.27",
+      "1CH.28"
+     ],
+     "label": "1 Crônicas 27–28",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1CH.29",
+      "2CH.1",
+      "2CH.2",
+      "2CH.3"
+     ],
+     "label": "1 Crônicas 29 e 2 Crônicas 1–3",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "2CH.4",
+      "2CH.5",
+      "2CH.6"
+     ],
+     "label": "2 Crônicas 4–6",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "2CH.7",
+      "2CH.8"
+     ],
+     "label": "2 Crônicas 7–8",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "2CH.9",
+      "2CH.10",
+      "2CH.11",
+      "2CH.12"
+     ],
+     "label": "2 Crônicas 9–12",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "2CH.13",
+      "2CH.14",
+      "2CH.15",
+      "2CH.16"
+     ],
+     "label": "2 Crônicas 13–16",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2CH.17",
+      "2CH.18",
+      "2CH.19"
+     ],
+     "label": "2 Crônicas 17–19",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "2CH.20",
+      "2CH.21",
+      "2CH.22"
+     ],
+     "label": "2 Crônicas 20–22",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2CH.23",
+      "2CH.24",
+      "2CH.25"
+     ],
+     "label": "2 Crônicas 23–25",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "2CH.26",
+      "2CH.27",
+      "2CH.28"
+     ],
+     "label": "2 Crônicas 26–28",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2CH.29",
+      "2CH.30"
+     ],
+     "label": "2 Crônicas 29–30",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2CH.31",
+      "2CH.32",
+      "2CH.33"
+     ],
+     "label": "2 Crônicas 31–33",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "2CH.34",
+      "2CH.35"
+     ],
+     "label": "2 Crônicas 34–35",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2CH.36",
+      "EZR.1",
+      "EZR.2"
+     ],
+     "label": "2 Crônicas 36 e Esdras 1–2",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EZR.3",
+      "EZR.4",
+      "EZR.5"
+     ],
+     "label": "Esdras 3–5",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EZR.6",
+      "EZR.7"
+     ],
+     "label": "Esdras 6–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EZR.8",
+      "EZR.9",
+      "EZR.10"
+     ],
+     "label": "Esdras 8–10",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "NEH.1",
+      "NEH.2",
+      "NEH.3"
+     ],
+     "label": "Neemias 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "NEH.4",
+      "NEH.5",
+      "NEH.6"
+     ],
+     "label": "Neemias 4–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "NEH.7",
+      "NEH.8"
+     ],
+     "label": "Neemias 7–8",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "NEH.9",
+      "NEH.10",
+      "NEH.11"
+     ],
+     "label": "Neemias 9–11",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "NEH.12",
+      "NEH.13"
+     ],
+     "label": "Neemias 12–13",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EST.1",
+      "EST.2",
+      "EST.3"
+     ],
+     "label": "Ester 1–3",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EST.4",
+      "EST.5",
+      "EST.6",
+      "EST.7",
+      "EST.8"
+     ],
+     "label": "Ester 4–8",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "EST.9",
+      "EST.10",
+      "JOB.1",
+      "JOB.2"
+     ],
+     "label": "Ester 9–10 e Jó 1–2",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JOB.3",
+      "JOB.4",
+      "JOB.5",
+      "JOB.6",
+      "JOB.7"
+     ],
+     "label": "Jó 3–7",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JOB.8",
+      "JOB.9",
+      "JOB.10",
+      "JOB.11",
+      "JOB.12"
+     ],
+     "label": "Jó 8–12",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JOB.13",
+      "JOB.14",
+      "JOB.15",
+      "JOB.16",
+      "JOB.17"
+     ],
+     "label": "Jó 13–17",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JOB.18",
+      "JOB.19",
+      "JOB.20",
+      "JOB.21",
+      "JOB.22"
+     ],
+     "label": "Jó 18–22",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JOB.23",
+      "JOB.24",
+      "JOB.25",
+      "JOB.26",
+      "JOB.27",
+      "JOB.28"
+     ],
+     "label": "Jó 23–28",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JOB.29",
+      "JOB.30",
+      "JOB.31",
+      "JOB.32"
+     ],
+     "label": "Jó 29–32",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JOB.33",
+      "JOB.34",
+      "JOB.35",
+      "JOB.36"
+     ],
+     "label": "Jó 33–36",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JOB.37",
+      "JOB.38",
+      "JOB.39",
+      "JOB.40",
+      "JOB.41"
+     ],
+     "label": "Jó 37–41",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JOB.42",
+      "PSA.1",
+      "PSA.2",
+      "PSA.3",
+      "PSA.4",
+      "PSA.5",
+      "PSA.6",
+      "PSA.7"
+     ],
+     "label": "Jó 42 e Salmos 1–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.8",
+      "PSA.9",
+      "PSA.10",
+      "PSA.11",
+      "PSA.12",
+      "PSA.13",
+      "PSA.14",
+      "PSA.15",
+      "PSA.16",
+      "PSA.17"
+     ],
+     "label": "Salmos 8–17",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "PSA.18",
+      "PSA.19",
+      "PSA.20",
+      "PSA.21",
+      "PSA.22",
+      "PSA.23"
+     ],
+     "label": "Salmos 18–23",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PSA.24",
+      "PSA.25",
+      "PSA.26",
+      "PSA.27",
+      "PSA.28",
+      "PSA.29",
+      "PSA.30",
+      "PSA.31"
+     ],
+     "label": "Salmos 24–31",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "PSA.32",
+      "PSA.33",
+      "PSA.34",
+      "PSA.35",
+      "PSA.36",
+      "PSA.37"
+     ],
+     "label": "Salmos 32–37",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PSA.38",
+      "PSA.39",
+      "PSA.40",
+      "PSA.41",
+      "PSA.42",
+      "PSA.43"
+     ],
+     "label": "Salmos 38–43",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.44",
+      "PSA.45",
+      "PSA.46",
+      "PSA.47",
+      "PSA.48",
+      "PSA.49",
+      "PSA.50"
+     ],
+     "label": "Salmos 44–50",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "PSA.51",
+      "PSA.52",
+      "PSA.53",
+      "PSA.54",
+      "PSA.55",
+      "PSA.56",
+      "PSA.57",
+      "PSA.58",
+      "PSA.59"
+     ],
+     "label": "Salmos 51–59",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "PSA.60",
+      "PSA.61",
+      "PSA.62",
+      "PSA.63",
+      "PSA.64",
+      "PSA.65",
+      "PSA.66",
+      "PSA.67",
+      "PSA.68"
+     ],
+     "label": "Salmos 60–68",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PSA.69",
+      "PSA.70",
+      "PSA.71",
+      "PSA.72",
+      "PSA.73"
+     ],
+     "label": "Salmos 69–73",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "PSA.74",
+      "PSA.75",
+      "PSA.76",
+      "PSA.77",
+      "PSA.78"
+     ],
+     "label": "Salmos 74–78",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PSA.79",
+      "PSA.80",
+      "PSA.81",
+      "PSA.82",
+      "PSA.83",
+      "PSA.84",
+      "PSA.85"
+     ],
+     "label": "Salmos 79–85",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.86",
+      "PSA.87",
+      "PSA.88",
+      "PSA.89",
+      "PSA.90",
+      "PSA.91"
+     ],
+     "label": "Salmos 86–91",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "PSA.92",
+      "PSA.93",
+      "PSA.94",
+      "PSA.95",
+      "PSA.96",
+      "PSA.97",
+      "PSA.98",
+      "PSA.99",
+      "PSA.100",
+      "PSA.101",
+      "PSA.102"
+     ],
+     "label": "Salmos 92–102",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PSA.103",
+      "PSA.104",
+      "PSA.105"
+     ],
+     "label": "Salmos 103–105",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PSA.106",
+      "PSA.107",
+      "PSA.108",
+      "PSA.109",
+      "PSA.110"
+     ],
+     "label": "Salmos 106–110",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PSA.111",
+      "PSA.112",
+      "PSA.113",
+      "PSA.114",
+      "PSA.115",
+      "PSA.116",
+      "PSA.117",
+      "PSA.118"
+     ],
+     "label": "Salmos 111–118",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "PSA.119",
+      "PSA.120",
+      "PSA.121"
+     ],
+     "label": "Salmos 119–121",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "PSA.122",
+      "PSA.123",
+      "PSA.124",
+      "PSA.125",
+      "PSA.126",
+      "PSA.127",
+      "PSA.128",
+      "PSA.129",
+      "PSA.130",
+      "PSA.131",
+      "PSA.132",
+      "PSA.133",
+      "PSA.134",
+      "PSA.135",
+      "PSA.136"
+     ],
+     "label": "Salmos 122–136",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "PSA.137",
+      "PSA.138",
+      "PSA.139",
+      "PSA.140",
+      "PSA.141",
+      "PSA.142",
+      "PSA.143",
+      "PSA.144",
+      "PSA.145"
+     ],
+     "label": "Salmos 137–145",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "PSA.146",
+      "PSA.147",
+      "PSA.148",
+      "PSA.149",
+      "PSA.150",
+      "PRO.1",
+      "PRO.2"
+     ],
+     "label": "Salmos 146–150 e Provérbios 1–2",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PRO.3",
+      "PRO.4",
+      "PRO.5",
+      "PRO.6",
+      "PRO.7"
+     ],
+     "label": "Provérbios 3–7",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "PRO.8",
+      "PRO.9",
+      "PRO.10",
+      "PRO.11"
+     ],
+     "label": "Provérbios 8–11",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "PRO.12",
+      "PRO.13",
+      "PRO.14",
+      "PRO.15"
+     ],
+     "label": "Provérbios 12–15",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "PRO.16",
+      "PRO.17",
+      "PRO.18",
+      "PRO.19",
+      "PRO.20"
+     ],
+     "label": "Provérbios 16–20",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "PRO.21",
+      "PRO.22",
+      "PRO.23"
+     ],
+     "label": "Provérbios 21–23",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "PRO.24",
+      "PRO.25",
+      "PRO.26",
+      "PRO.27",
+      "PRO.28"
+     ],
+     "label": "Provérbios 24–28",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "PRO.29",
+      "PRO.30",
+      "PRO.31",
+      "ECC.1"
+     ],
+     "label": "Provérbios 29–31 e Eclesiastes 1",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ECC.2",
+      "ECC.3",
+      "ECC.4",
+      "ECC.5"
+     ],
+     "label": "Eclesiastes 2–5",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ECC.6",
+      "ECC.7",
+      "ECC.8",
+      "ECC.9"
+     ],
+     "label": "Eclesiastes 6–9",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ECC.10",
+      "ECC.11",
+      "ECC.12",
+      "SNG.1",
+      "SNG.2"
+     ],
+     "label": "Eclesiastes 10–12 e Cantares de Salomão 1–2",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "SNG.3",
+      "SNG.4",
+      "SNG.5",
+      "SNG.6",
+      "SNG.7",
+      "SNG.8"
+     ],
+     "label": "Cantares de Salomão 3–8",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ISA.1",
+      "ISA.2",
+      "ISA.3",
+      "ISA.4"
+     ],
+     "label": "Isaías 1–4",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.5",
+      "ISA.6",
+      "ISA.7",
+      "ISA.8"
+     ],
+     "label": "Isaías 5–8",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ISA.9",
+      "ISA.10",
+      "ISA.11",
+      "ISA.12"
+     ],
+     "label": "Isaías 9–12",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ISA.13",
+      "ISA.14",
+      "ISA.15",
+      "ISA.16"
+     ],
+     "label": "Isaías 13–16",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.17",
+      "ISA.18",
+      "ISA.19",
+      "ISA.20",
+      "ISA.21",
+      "ISA.22"
+     ],
+     "label": "Isaías 17–22",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "ISA.23",
+      "ISA.24",
+      "ISA.25",
+      "ISA.26"
+     ],
+     "label": "Isaías 23–26",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.27",
+      "ISA.28",
+      "ISA.29"
+     ],
+     "label": "Isaías 27–29",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.30",
+      "ISA.31",
+      "ISA.32",
+      "ISA.33"
+     ],
+     "label": "Isaías 30–33",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ISA.34",
+      "ISA.35",
+      "ISA.36",
+      "ISA.37"
+     ],
+     "label": "Isaías 34–37",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "ISA.38",
+      "ISA.39",
+      "ISA.40"
+     ],
+     "label": "Isaías 38–40",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ISA.41",
+      "ISA.42",
+      "ISA.43"
+     ],
+     "label": "Isaías 41–43",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ISA.44",
+      "ISA.45",
+      "ISA.46"
+     ],
+     "label": "Isaías 44–46",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.47",
+      "ISA.48",
+      "ISA.49",
+      "ISA.50"
+     ],
+     "label": "Isaías 47–50",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ISA.51",
+      "ISA.52",
+      "ISA.53",
+      "ISA.54"
+     ],
+     "label": "Isaías 51–54",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.55",
+      "ISA.56",
+      "ISA.57",
+      "ISA.58"
+     ],
+     "label": "Isaías 55–58",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ISA.59",
+      "ISA.60",
+      "ISA.61",
+      "ISA.62",
+      "ISA.63"
+     ],
+     "label": "Isaías 59–63",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "ISA.64",
+      "ISA.65",
+      "ISA.66"
+     ],
+     "label": "Isaías 64–66",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JER.1",
+      "JER.2",
+      "JER.3"
+     ],
+     "label": "Jeremias 1–3",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JER.4",
+      "JER.5"
+     ],
+     "label": "Jeremias 4–5",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JER.6",
+      "JER.7"
+     ],
+     "label": "Jeremias 6–7",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JER.8",
+      "JER.9",
+      "JER.10"
+     ],
+     "label": "Jeremias 8–10",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JER.11",
+      "JER.12",
+      "JER.13",
+      "JER.14"
+     ],
+     "label": "Jeremias 11–14",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "JER.15",
+      "JER.16",
+      "JER.17"
+     ],
+     "label": "Jeremias 15–17",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JER.18",
+      "JER.19",
+      "JER.20"
+     ],
+     "label": "Jeremias 18–20",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JER.21",
+      "JER.22",
+      "JER.23"
+     ],
+     "label": "Jeremias 21–23",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JER.24",
+      "JER.25"
+     ],
+     "label": "Jeremias 24–25",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "JER.26",
+      "JER.27",
+      "JER.28"
+     ],
+     "label": "Jeremias 26–28",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JER.29",
+      "JER.30",
+      "JER.31"
+     ],
+     "label": "Jeremias 29–31",
+     "minutes": 14
+    },
+    {
+     "readings": [
+      "JER.32"
+     ],
+     "label": "Jeremias 32",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "JER.33",
+      "JER.34",
+      "JER.35"
+     ],
+     "label": "Jeremias 33–35",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JER.36",
+      "JER.37",
+      "JER.38"
+     ],
+     "label": "Jeremias 36–38",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JER.39",
+      "JER.40",
+      "JER.41"
+     ],
+     "label": "Jeremias 39–41",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JER.42",
+      "JER.43",
+      "JER.44"
+     ],
+     "label": "Jeremias 42–44",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JER.45",
+      "JER.46",
+      "JER.47",
+      "JER.48"
+     ],
+     "label": "Jeremias 45–48",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JER.49"
+     ],
+     "label": "Jeremias 49",
+     "minutes": 5
+    },
+    {
+     "readings": [
+      "JER.50",
+      "JER.51"
+     ],
+     "label": "Jeremias 50–51",
+     "minutes": 15
+    },
+    {
+     "readings": [
+      "JER.52",
+      "LAM.1"
+     ],
+     "label": "Jeremias 52 e Lamentações 1",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "LAM.2",
+      "LAM.3"
+     ],
+     "label": "Lamentações 2–3",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LAM.4",
+      "LAM.5",
+      "EZK.1",
+      "EZK.2"
+     ],
+     "label": "Lamentações 4–5 e Ezequiel 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EZK.3",
+      "EZK.4",
+      "EZK.5",
+      "EZK.6"
+     ],
+     "label": "Ezequiel 3–6",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "EZK.7",
+      "EZK.8",
+      "EZK.9"
+     ],
+     "label": "Ezequiel 7–9",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EZK.10",
+      "EZK.11",
+      "EZK.12"
+     ],
+     "label": "Ezequiel 10–12",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EZK.13",
+      "EZK.14",
+      "EZK.15"
+     ],
+     "label": "Ezequiel 13–15",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EZK.16",
+      "EZK.17"
+     ],
+     "label": "Ezequiel 16–17",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "EZK.18",
+      "EZK.19",
+      "EZK.20"
+     ],
+     "label": "Ezequiel 18–20",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "EZK.21",
+      "EZK.22"
+     ],
+     "label": "Ezequiel 21–22",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EZK.23",
+      "EZK.24"
+     ],
+     "label": "Ezequiel 23–24",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EZK.25",
+      "EZK.26",
+      "EZK.27"
+     ],
+     "label": "Ezequiel 25–27",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EZK.28",
+      "EZK.29",
+      "EZK.30"
+     ],
+     "label": "Ezequiel 28–30",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EZK.31",
+      "EZK.32"
+     ],
+     "label": "Ezequiel 31–32",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "EZK.33",
+      "EZK.34",
+      "EZK.35"
+     ],
+     "label": "Ezequiel 33–35",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "EZK.36",
+      "EZK.37"
+     ],
+     "label": "Ezequiel 36–37",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EZK.38",
+      "EZK.39"
+     ],
+     "label": "Ezequiel 38–39",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "EZK.40",
+      "EZK.41",
+      "EZK.42"
+     ],
+     "label": "Ezequiel 40–42",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "EZK.43",
+      "EZK.44"
+     ],
+     "label": "Ezequiel 43–44",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EZK.45",
+      "EZK.46",
+      "EZK.47"
+     ],
+     "label": "Ezequiel 45–47",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "EZK.48",
+      "DAN.1"
+     ],
+     "label": "Ezequiel 48 e Daniel 1",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "DAN.2",
+      "DAN.3"
+     ],
+     "label": "Daniel 2–3",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "DAN.4",
+      "DAN.5"
+     ],
+     "label": "Daniel 4–5",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "DAN.6",
+      "DAN.7"
+     ],
+     "label": "Daniel 6–7",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "DAN.8",
+      "DAN.9"
+     ],
+     "label": "Daniel 8–9",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "DAN.10",
+      "DAN.11",
+      "DAN.12"
+     ],
+     "label": "Daniel 10–12",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "HOS.1",
+      "HOS.2",
+      "HOS.3",
+      "HOS.4",
+      "HOS.5"
+     ],
+     "label": "Oseias 1–5",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "HOS.6",
+      "HOS.7",
+      "HOS.8",
+      "HOS.9",
+      "HOS.10",
+      "HOS.11"
+     ],
+     "label": "Oseias 6–11",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "HOS.12",
+      "HOS.13",
+      "HOS.14",
+      "JOL.1",
+      "JOL.2"
+     ],
+     "label": "Oseias 12–14 e Joel 1–2",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JOL.3",
+      "AMO.1",
+      "AMO.2",
+      "AMO.3"
+     ],
+     "label": "Joel 3 e Amós 1–3",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "AMO.4",
+      "AMO.5",
+      "AMO.6",
+      "AMO.7",
+      "AMO.8"
+     ],
+     "label": "Amós 4–8",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "AMO.9",
+      "OBA.1",
+      "JON.1",
+      "JON.2",
+      "JON.3"
+     ],
+     "label": "Amós 9, Obadias 1 e Jonas 1–3",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JON.4",
+      "MIC.1",
+      "MIC.2",
+      "MIC.3",
+      "MIC.4"
+     ],
+     "label": "Jonas 4 e Miqueias 1–4",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MIC.5",
+      "MIC.6",
+      "MIC.7",
+      "NAM.1",
+      "NAM.2"
+     ],
+     "label": "Miqueias 5–7 e Naum 1–2",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "NAM.3",
+      "HAB.1",
+      "HAB.2",
+      "HAB.3",
+      "ZEP.1"
+     ],
+     "label": "Naum 3, Habacuque 1–3 e Sofonias 1",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ZEP.2",
+      "ZEP.3",
+      "HAG.1",
+      "HAG.2"
+     ],
+     "label": "Sofonias 2–3 e Ageu 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ZEC.1",
+      "ZEC.2",
+      "ZEC.3",
+      "ZEC.4",
+      "ZEC.5"
+     ],
+     "label": "Zacarias 1–5",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ZEC.6",
+      "ZEC.7",
+      "ZEC.8",
+      "ZEC.9",
+      "ZEC.10"
+     ],
+     "label": "Zacarias 6–10",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ZEC.11",
+      "ZEC.12",
+      "ZEC.13",
+      "ZEC.14"
+     ],
+     "label": "Zacarias 11–14",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MAL.1",
+      "MAL.2",
+      "MAL.3",
+      "MAL.4",
+      "MAT.1"
+     ],
+     "label": "Malaquias 1–4 e Mateus 1",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "MAT.2",
+      "MAT.3",
+      "MAT.4",
+      "MAT.5"
+     ],
+     "label": "Mateus 2–5",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "MAT.6",
+      "MAT.7"
+     ],
+     "label": "Mateus 6–7",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "MAT.8",
+      "MAT.9",
+      "MAT.10"
+     ],
+     "label": "Mateus 8–10",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "MAT.11",
+      "MAT.12"
+     ],
+     "label": "Mateus 11–12",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MAT.13",
+      "MAT.14",
+      "MAT.15"
+     ],
+     "label": "Mateus 13–15",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "MAT.16",
+      "MAT.17",
+      "MAT.18"
+     ],
+     "label": "Mateus 16–18",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MAT.19",
+      "MAT.20",
+      "MAT.21"
+     ],
+     "label": "Mateus 19–21",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "MAT.22",
+      "MAT.23"
+     ],
+     "label": "Mateus 22–23",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MAT.24",
+      "MAT.25"
+     ],
+     "label": "Mateus 24–25",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MAT.26",
+      "MAT.27"
+     ],
+     "label": "Mateus 26–27",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "MAT.28",
+      "MRK.1"
+     ],
+     "label": "Mateus 28 e Marcos 1",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "MRK.2",
+      "MRK.3",
+      "MRK.4"
+     ],
+     "label": "Marcos 2–4",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "MRK.5",
+      "MRK.6"
+     ],
+     "label": "Marcos 5–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "MRK.7",
+      "MRK.8",
+      "MRK.9"
+     ],
+     "label": "Marcos 7–9",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "MRK.10",
+      "MRK.11"
+     ],
+     "label": "Marcos 10–11",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MRK.12",
+      "MRK.13"
+     ],
+     "label": "Marcos 12–13",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "MRK.14",
+      "MRK.15",
+      "MRK.16"
+     ],
+     "label": "Marcos 14–16",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "LUK.1"
+     ],
+     "label": "Lucas 1",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "LUK.2",
+      "LUK.3",
+      "LUK.4"
+     ],
+     "label": "Lucas 2–4",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "LUK.5",
+      "LUK.6"
+     ],
+     "label": "Lucas 5–6",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.7",
+      "LUK.8"
+     ],
+     "label": "Lucas 7–8",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "LUK.9"
+     ],
+     "label": "Lucas 9",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "LUK.10",
+      "LUK.11"
+     ],
+     "label": "Lucas 10–11",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.12",
+      "LUK.13"
+     ],
+     "label": "Lucas 12–13",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.14",
+      "LUK.15",
+      "LUK.16"
+     ],
+     "label": "Lucas 14–16",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "LUK.17",
+      "LUK.18",
+      "LUK.19"
+     ],
+     "label": "Lucas 17–19",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "LUK.20",
+      "LUK.21"
+     ],
+     "label": "Lucas 20–21",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "LUK.22",
+      "LUK.23"
+     ],
+     "label": "Lucas 22–23",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "LUK.24",
+      "JHN.1"
+     ],
+     "label": "Lucas 24 e João 1",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "JHN.2",
+      "JHN.3",
+      "JHN.4"
+     ],
+     "label": "João 2–4",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JHN.5",
+      "JHN.6"
+     ],
+     "label": "João 5–6",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "JHN.7"
+     ],
+     "label": "João 7",
+     "minutes": 4
+    },
+    {
+     "readings": [
+      "JHN.8",
+      "JHN.9",
+      "JHN.10"
+     ],
+     "label": "João 8–10",
+     "minutes": 13
+    },
+    {
+     "readings": [
+      "JHN.11",
+      "JHN.12"
+     ],
+     "label": "João 11–12",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JHN.13",
+      "JHN.14",
+      "JHN.15"
+     ],
+     "label": "João 13–15",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "JHN.16",
+      "JHN.17"
+     ],
+     "label": "João 16–17",
+     "minutes": 6
+    },
+    {
+     "readings": [
+      "JHN.18",
+      "JHN.19",
+      "JHN.20"
+     ],
+     "label": "João 18–20",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "JHN.21",
+      "ACT.1",
+      "ACT.2"
+     ],
+     "label": "João 21 e Atos 1–2",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ACT.3",
+      "ACT.4"
+     ],
+     "label": "Atos 3–4",
+     "minutes": 7
+    },
+    {
+     "readings": [
+      "ACT.5",
+      "ACT.6",
+      "ACT.7"
+     ],
+     "label": "Atos 5–7",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "ACT.8",
+      "ACT.9"
+     ],
+     "label": "Atos 8–9",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ACT.10",
+      "ACT.11",
+      "ACT.12"
+     ],
+     "label": "Atos 10–12",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ACT.13",
+      "ACT.14",
+      "ACT.15"
+     ],
+     "label": "Atos 13–15",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "ACT.16",
+      "ACT.17"
+     ],
+     "label": "Atos 16–17",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ACT.18",
+      "ACT.19",
+      "ACT.20"
+     ],
+     "label": "Atos 18–20",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "ACT.21",
+      "ACT.22"
+     ],
+     "label": "Atos 21–22",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ACT.23",
+      "ACT.24",
+      "ACT.25"
+     ],
+     "label": "Atos 23–25",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ACT.26",
+      "ACT.27",
+      "ACT.28"
+     ],
+     "label": "Atos 26–28",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "ROM.1",
+      "ROM.2",
+      "ROM.3"
+     ],
+     "label": "Romanos 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "ROM.4",
+      "ROM.5",
+      "ROM.6",
+      "ROM.7"
+     ],
+     "label": "Romanos 4–7",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ROM.8",
+      "ROM.9"
+     ],
+     "label": "Romanos 8–9",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "ROM.10",
+      "ROM.11",
+      "ROM.12",
+      "ROM.13"
+     ],
+     "label": "Romanos 10–13",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "ROM.14",
+      "ROM.15",
+      "ROM.16",
+      "1CO.1"
+     ],
+     "label": "Romanos 14–16 e 1 Coríntios 1",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "1CO.2",
+      "1CO.3",
+      "1CO.4",
+      "1CO.5"
+     ],
+     "label": "1 Coríntios 2–5",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1CO.6",
+      "1CO.7",
+      "1CO.8",
+      "1CO.9"
+     ],
+     "label": "1 Coríntios 6–9",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "1CO.10",
+      "1CO.11",
+      "1CO.12"
+     ],
+     "label": "1 Coríntios 10–12",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1CO.13",
+      "1CO.14",
+      "1CO.15"
+     ],
+     "label": "1 Coríntios 13–15",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1CO.16",
+      "2CO.1",
+      "2CO.2",
+      "2CO.3"
+     ],
+     "label": "1 Coríntios 16 e 2 Coríntios 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2CO.4",
+      "2CO.5",
+      "2CO.6",
+      "2CO.7",
+      "2CO.8"
+     ],
+     "label": "2 Coríntios 4–8",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "2CO.9",
+      "2CO.10",
+      "2CO.11",
+      "2CO.12"
+     ],
+     "label": "2 Coríntios 9–12",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "2CO.13",
+      "GAL.1",
+      "GAL.2",
+      "GAL.3"
+     ],
+     "label": "2 Coríntios 13 e Gálatas 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "GAL.4",
+      "GAL.5",
+      "GAL.6",
+      "EPH.1"
+     ],
+     "label": "Gálatas 4–6 e Efésios 1",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "EPH.2",
+      "EPH.3",
+      "EPH.4",
+      "EPH.5"
+     ],
+     "label": "Efésios 2–5",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "EPH.6",
+      "PHP.1",
+      "PHP.2"
+     ],
+     "label": "Efésios 6 e Filipenses 1–2",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "PHP.3",
+      "PHP.4",
+      "COL.1",
+      "COL.2"
+     ],
+     "label": "Filipenses 3–4 e Colossenses 1–2",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "COL.3",
+      "COL.4",
+      "1TH.1",
+      "1TH.2",
+      "1TH.3",
+      "1TH.4"
+     ],
+     "label": "Colossenses 3–4 e 1 Tessalonicenses 1–4",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1TH.5",
+      "2TH.1",
+      "2TH.2",
+      "2TH.3",
+      "1TI.1"
+     ],
+     "label": "1 Tessalonicenses 5, 2 Tessalonicenses 1–3 e 1 Timóteo 1",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "1TI.2",
+      "1TI.3",
+      "1TI.4",
+      "1TI.5",
+      "1TI.6"
+     ],
+     "label": "1 Timóteo 2–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2TI.1",
+      "2TI.2",
+      "2TI.3",
+      "2TI.4",
+      "TIT.1",
+      "TIT.2"
+     ],
+     "label": "2 Timóteo 1–4 e Tito 1–2",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "TIT.3",
+      "PHM.1",
+      "HEB.1",
+      "HEB.2",
+      "HEB.3"
+     ],
+     "label": "Tito 3, Filemom 1 e Hebreus 1–3",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "HEB.4",
+      "HEB.5",
+      "HEB.6",
+      "HEB.7",
+      "HEB.8"
+     ],
+     "label": "Hebreus 4–8",
+     "minutes": 10
+    },
+    {
+     "readings": [
+      "HEB.9",
+      "HEB.10",
+      "HEB.11"
+     ],
+     "label": "Hebreus 9–11",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "HEB.12",
+      "HEB.13",
+      "JAS.1"
+     ],
+     "label": "Hebreus 12–13 e Tiago 1",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "JAS.2",
+      "JAS.3",
+      "JAS.4",
+      "JAS.5",
+      "1PE.1"
+     ],
+     "label": "Tiago 2–5 e 1 Pedro 1",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "1PE.2",
+      "1PE.3",
+      "1PE.4",
+      "1PE.5"
+     ],
+     "label": "1 Pedro 2–5",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "2PE.1",
+      "2PE.2",
+      "2PE.3",
+      "1JN.1"
+     ],
+     "label": "2 Pedro 1–3 e 1 João 1",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "1JN.2",
+      "1JN.3",
+      "1JN.4",
+      "1JN.5",
+      "2JN.1"
+     ],
+     "label": "1 João 2–5 e 2 João 1",
+     "minutes": 12
+    },
+    {
+     "readings": [
+      "3JN.1",
+      "JUD.1",
+      "REV.1",
+      "REV.2"
+     ],
+     "label": "3 João 1, Judas 1 e Apocalipse 1–2",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "REV.3",
+      "REV.4",
+      "REV.5",
+      "REV.6"
+     ],
+     "label": "Apocalipse 3–6",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "REV.7",
+      "REV.8",
+      "REV.9",
+      "REV.10",
+      "REV.11"
+     ],
+     "label": "Apocalipse 7–11",
+     "minutes": 11
+    },
+    {
+     "readings": [
+      "REV.12",
+      "REV.13",
+      "REV.14",
+      "REV.15"
+     ],
+     "label": "Apocalipse 12–15",
+     "minutes": 9
+    },
+    {
+     "readings": [
+      "REV.16",
+      "REV.17",
+      "REV.18"
+     ],
+     "label": "Apocalipse 16–18",
+     "minutes": 8
+    },
+    {
+     "readings": [
+      "REV.19",
+      "REV.20",
+      "REV.21",
+      "REV.22"
+     ],
+     "label": "Apocalipse 19–22",
+     "minutes": 11
+    }
+   ]
+  }
+ ]
+}

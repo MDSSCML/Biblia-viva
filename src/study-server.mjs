@@ -43,6 +43,11 @@ const PUBLIC_FILES = new Map([
   ['/src/notify-config.mjs', ['./notify-config.mjs', 'text/javascript; charset=utf-8']],
   ['/data/versiculos-notificacao.json', ['../data/versiculos-notificacao.json', 'application/json; charset=utf-8']],
   ['/assets/icons/badge-96.png', ['../assets/icons/badge-96.png', 'image/png']],
+  // Planos de leitura: regras, armazenamento (IndexedDB), cartão de conclusão e os planos.
+  ['/src/plans.mjs', ['./plans.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/plan-store.mjs', ['./plan-store.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/plan-card.mjs', ['./plan-card.mjs', 'text/javascript; charset=utf-8']],
+  ['/data/planos.json', ['../data/planos.json', 'application/json; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],
