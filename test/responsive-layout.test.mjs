@@ -135,7 +135,8 @@ test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*scroll-behavior:\s*auto\s*!important;/);
   // 5: passagens, temas, barra do leitor (2) e o cartão "Instalar app" (PWA).
   // 6: inclui a abertura da leitura do plano (topo do leitor).
-  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 6);
+  // 8: inclui abrir um capítulo pelo mapa da leitura e acompanhar o versículo lido em voz alta.
+  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 8);
   assert.doesNotMatch(app, /scrollIntoView\(\{ behavior: 'smooth'/);
 });
 

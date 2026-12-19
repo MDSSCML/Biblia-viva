@@ -60,6 +60,9 @@
           <button class="nav-item" type="button" data-view="plan">
             <span aria-hidden="true">◷</span> Planos de leitura
           </button>
+          <button class="nav-item" type="button" data-view="progress">
+            <span aria-hidden="true">▦</span> Mapa da leitura
+          </button>
           <a class="share-site-link" href="https://wa.me/?text=Conhe%C3%A7a%20a%20B%C3%ADblia%20Viva%3A%20https%3A%2F%2Fmdsscml.github.io%2FBiblia-viva%2F" target="_blank" rel="noopener noreferrer" aria-label="Compartilhar Bíblia no WhatsApp">
             <span aria-hidden="true">↗</span> Compartilhar Bíblia
           </a>
@@ -220,7 +223,15 @@
                 <p id="translation-label" class="eyebrow">BÍBLIA PORTUGUESA MUNDIAL</p>
                 <h2 id="chapter-title">Preparando sua leitura...</h2>
               </div>
-              <span id="chapter-position" class="chapter-position"></span>
+              <div class="chapter-heading-side">
+                <span id="chapter-position" class="chapter-position"></span>
+                <!-- Ouvir o capítulo em voz alta, com a voz do próprio navegador (sem internet e sem custo).
+                     Só aparece quando o navegador tem voz; app.mjs mostra, esconde e troca o texto. -->
+                <button id="listen-chapter" class="listen-chapter" type="button" aria-label="Ouvir o capítulo em voz alta" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></svg>
+                  <span id="listen-chapter-label">Ouvir</span>
+                </button>
+              </div>
             </div>
 
             <!-- Modo de leitura: "Conversa" mostra o capítulo em balões. Só aparece nos capítulos
@@ -402,6 +413,33 @@
           </div>
         </section>
 
+        <!-- Mapa da leitura: capítulos lidos em toda a Bíblia, livro por livro, e os marcos do caminho.
+             Usa o registro de capítulos lidos (src/reading-log.mjs); as contas ficam em src/reading-map.mjs. -->
+        <section id="progress-view" class="view" aria-labelledby="progress-heading" hidden>
+          <div class="page-heading">
+            <p class="eyebrow">SUA CAMINHADA NA PALAVRA</p>
+            <h1 id="progress-heading">Mapa da leitura</h1>
+            <p class="intro-copy">Cada capítulo que você termina no leitor, lendo ou ouvindo, fica marcado aqui.</p>
+          </div>
+          <p id="map-loading" class="map-loading" role="status">Preparando o mapa…</p>
+          <!-- Total lido, barra da Bíblia inteira e os números de cada Testamento (preenchidos por app.mjs). -->
+          <section id="map-summary" class="map-summary" aria-labelledby="map-total" hidden>
+            <p class="eyebrow">VOCÊ JÁ LEU</p>
+            <h2 id="map-total" class="map-total"></h2>
+            <div id="map-total-bar" class="plan-progress-bar map-total-bar" role="progressbar" aria-label="Capítulos lidos da Bíblia" aria-valuemin="0"><span></span></div>
+            <p id="map-total-note" class="map-total-note"></p>
+            <dl id="map-testaments" class="map-testaments"></dl>
+          </section>
+          <!-- Marcos: primeiro capítulo, primeiro livro, Evangelhos, 100 capítulos, Novo Testamento e Bíblia inteira. -->
+          <section id="map-milestones" class="map-milestones" aria-labelledby="map-milestones-title" hidden>
+            <h2 id="map-milestones-title" class="map-section-title">Marcos do caminho</h2>
+            <p id="map-next" class="map-next"></p>
+            <ol id="map-milestone-list" class="map-milestone-list"></ol>
+          </section>
+          <!-- Livros: um bloco por Testamento; tocar num livro abre os capítulos dele. -->
+          <div id="map-books" class="map-books"></div>
+        </section>
+
         <footer class="main-footer">
           <span>Feito para uma leitura tranquila.</span>
           <span>Suas anotações ficam neste dispositivo.</span>
@@ -412,6 +450,34 @@
           </div>
         </footer>
       </main>
+
+      <!-- Player do "Ouvir capítulo": fica preso embaixo da tela enquanto a voz lê (app.mjs preenche).
+           Fica fora do leitor para continuar visível em qualquer seção do app. -->
+      <div id="listen-player" class="listen-player" role="region" aria-labelledby="listen-title" hidden>
+        <div class="listen-player-info">
+          <p id="listen-title" class="listen-player-title"></p>
+          <p id="listen-status" class="listen-player-status"></p>
+          <div id="listen-progress" class="listen-progress" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="listen-player-controls">
+          <button id="listen-previous" class="listen-control" type="button" aria-label="Versículo anterior">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 5v14"/><path d="M18 6l-9 6 9 6z"/></svg>
+          </button>
+          <button id="listen-toggle" class="listen-control listen-main" type="button" aria-label="Pausar">
+            <svg class="listen-icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6v12M15 6v12"/></svg>
+            <svg class="listen-icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5l11 6.5-11 6.5z"/></svg>
+          </button>
+          <button id="listen-next" class="listen-control" type="button" aria-label="Próximo versículo">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 5v14"/><path d="M6 6l9 6-9 6z"/></svg>
+          </button>
+          <button id="listen-settings" class="listen-control listen-settings" type="button" aria-haspopup="dialog" aria-controls="voice-dialog" aria-label="Voz e velocidade">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+          </button>
+          <button id="listen-close" class="listen-control" type="button" aria-label="Parar de ouvir">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
 
     <dialog id="study-dialog" class="note-dialog study-dialog" aria-labelledby="study-title">
@@ -484,7 +550,8 @@
         <button id="streak-notify-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="notify-dialog">Ativar</button>
       </section>
       <p id="streak-best" class="streak-best"></p>
-      <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo novo no leitor ou conclui um dia do plano de leitura; capítulos já lidos em outro dia não contam de novo.</p>
+      <button id="streak-map" class="text-button streak-map" type="button">▦ Ver o mapa da leitura</button>
+      <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo novo no leitor, lendo ou ouvindo, ou conclui um dia do plano de leitura; capítulos já lidos em outro dia não contam de novo.</p>
     </dialog>
 
     <!-- Aviso curto da ofensiva (some sozinho). Fica fora das janelas para aparecer sobre a leitura. -->
@@ -604,6 +671,62 @@
       </div>
       <h3 class="plan-done-next-title">E agora?</h3>
       <div id="plan-done-next" class="plan-done-next"></div>
+    </dialog>
+
+    <!-- Voz e velocidade do "Ouvir capítulo" (vale também para o "Ouvir" das emoções). As opções de
+         velocidade e de voz são criadas por app.mjs a partir de src/listen.mjs e das vozes do aparelho. -->
+    <dialog id="voice-dialog" class="note-dialog mood-sheet voice-sheet" aria-labelledby="voice-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">OUVIR A BÍBLIA</p>
+          <h2 id="voice-title">Voz e velocidade</h2>
+        </div>
+        <button id="close-voice" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <fieldset class="voice-group">
+        <legend>Velocidade</legend>
+        <div id="voice-speeds" class="voice-speeds"></div>
+      </fieldset>
+      <fieldset class="voice-group">
+        <legend>Voz</legend>
+        <div id="voice-list" class="voice-list"></div>
+        <!-- Quando o navegador mostra uma voz só: no Android, o caminho para trocar nas configurações. -->
+        <div id="voice-help" class="voice-help" hidden>
+          <p id="voice-help-text" class="voice-help-text"></p>
+          <ol id="voice-help-steps" class="voice-help-steps" hidden>
+            <li>Abra as <strong>Configurações</strong> do celular e procure por <strong>texto em voz</strong>.</li>
+            <li>Em <strong>Mecanismo preferencial</strong>, escolha o do Google.</li>
+            <li>Toque na engrenagem, em <strong>Instalar dados de voz</strong> e em <strong>Português (Brasil)</strong>. Toque numa voz para ouvir e escolha a que preferir.</li>
+            <li>Feche o navegador e abra o app de novo.</li>
+          </ol>
+        </div>
+      </fieldset>
+      <div class="voice-options">
+        <label class="voice-check"><input id="voice-auto-next" type="checkbox"> <span>Seguir para o próximo capítulo</span></label>
+        <label class="voice-check"><input id="voice-keep-awake" type="checkbox"> <span>Manter a tela acesa enquanto ouve</span></label>
+      </div>
+      <div class="dialog-actions voice-actions">
+        <button id="voice-sample" class="secondary-button" type="button">▶ Ouvir exemplo</button>
+        <button id="voice-done" class="primary-button" type="button">Pronto</button>
+      </div>
+    </dialog>
+
+    <!-- Mapa da leitura: capítulos de um livro (lidos e não lidos). Tocar num capítulo abre no leitor. -->
+    <dialog id="map-book-dialog" class="note-dialog mood-sheet map-book-sheet" aria-labelledby="map-book-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p id="map-book-eyebrow" class="eyebrow"></p>
+          <h2 id="map-book-title"></h2>
+        </div>
+        <button id="close-map-book" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p id="map-book-status" class="map-book-status"></p>
+      <div id="map-book-bar" class="plan-progress-bar" role="progressbar" aria-label="Capítulos lidos do livro" aria-valuemin="0"><span></span></div>
+      <ol id="map-book-chapters" class="map-chapter-grid" aria-label="Capítulos do livro"></ol>
+      <p class="map-book-legend"><span class="map-legend-read" aria-hidden="true"></span> lido <span class="map-legend-unread" aria-hidden="true"></span> ainda não lido</p>
+      <button id="map-book-continue" class="primary-button plan-main-button" type="button"></button>
     </dialog>
 
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">

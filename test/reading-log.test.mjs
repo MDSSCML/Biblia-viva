@@ -100,7 +100,7 @@ test('mostra o aviso no leitor, marca os capítulos lidos e só conta capítulo 
 
   // Leitura terminada: registra o capítulo e só conta a ofensiva se for capítulo novo.
   assert.match(app, /const READING_LOG_STORAGE_KEY = 'biblia-viva:reading-log-v1';/);
-  assert.match(app, /if \(!marked\.countsForStreak\) \{\s*return;\s*\}\s*registerStreakReading\(\);/);
+  assert.match(app, /if \(marked\.countsForStreak\) \{\s*registerStreakReading\(\);\s*\}/);
   // Seletor de capítulos com ✓ nos já lidos; textos entram como texto puro.
   assert.match(app, /option\.textContent = isChapterRead\(bookId, chapter\.chapter\) \? `\$\{chapter\.chapter\} ✓` : String\(chapter\.chapter\);/);
   assert.doesNotMatch(app, /readNotice\w*\.innerHTML/);

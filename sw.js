@@ -49,6 +49,8 @@ const APP_FILES = [
   './src/plans.mjs',
   './src/plan-store.mjs',
   './src/plan-card.mjs',
+  './src/listen.mjs',
+  './src/reading-map.mjs',
   './data/planos.json',
   './sw.js',
   './manifest.webmanifest',

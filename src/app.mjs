@@ -72,7 +72,6 @@ import {
   emotions,
   formatPassageReference,
   isPassageFavorite,
-  pickPortugueseVoice,
   pickVariantIndex,
   resolvePassages,
   togglePassageFavorites,
@@ -95,6 +94,32 @@ import {
   markChapterRead,
   normalizeReadingLog,
 } from './reading-log.mjs';
+// Ouvir capítulo (voz do navegador) e mapa da leitura.
+import {
+  DEFAULT_LISTEN_SPEED,
+  LISTEN_PITCH,
+  LISTEN_SPEEDS,
+  LISTEN_STORAGE_KEY,
+  VOICE_SAMPLE_TEXT,
+  buildListenQueue,
+  chooseVoice,
+  describeVoice,
+  isAndroidDevice,
+  listenProgress,
+  normalizeListenSettings,
+  portugueseVoices,
+  speedRate,
+  stepVerse,
+  voiceId,
+} from './listen.mjs';
+import {
+  chaptersLabel,
+  formatCount,
+  formatPercent,
+  isBookComplete,
+  readingMilestones,
+  summarizeReadingMap,
+} from './reading-map.mjs';
 import {
   DEFAULT_TEXT_SIZE,
   TEXT_SIZES,
@@ -161,8 +186,6 @@ const speech = typeof globalThis.speechSynthesis === 'object'
   && typeof globalThis.SpeechSynthesisUtterance === 'function'
   ? globalThis.speechSynthesis
   : null;
-// Velocidade e tom um pouco abaixo do normal deixam a voz mais calma.
-const CALM_SPEECH = { rate: 0.85, pitch: 0.95 };
 
 const elements = {
   status: document.querySelector('#status-message'),
@@ -372,6 +395,50 @@ const elements = {
   textSizeLabel: document.querySelector('#text-size-label'),
   textSizeDots: document.querySelector('#text-size-dots'),
   textSizeReset: document.querySelector('#text-size-reset'),
+  // Ouvir capítulo: botão do leitor, player preso embaixo da tela e janela "Voz e velocidade".
+  chapterHeading: document.querySelector('.chapter-heading'),
+  listenChapter: document.querySelector('#listen-chapter'),
+  listenChapterLabel: document.querySelector('#listen-chapter-label'),
+  listenPlayer: document.querySelector('#listen-player'),
+  listenTitle: document.querySelector('#listen-title'),
+  listenStatus: document.querySelector('#listen-status'),
+  listenProgress: document.querySelector('#listen-progress'),
+  listenPrevious: document.querySelector('#listen-previous'),
+  listenToggle: document.querySelector('#listen-toggle'),
+  listenNext: document.querySelector('#listen-next'),
+  listenSettings: document.querySelector('#listen-settings'),
+  listenClose: document.querySelector('#listen-close'),
+  voiceDialog: document.querySelector('#voice-dialog'),
+  voiceSpeeds: document.querySelector('#voice-speeds'),
+  voiceList: document.querySelector('#voice-list'),
+  voiceHelp: document.querySelector('#voice-help'),
+  voiceHelpText: document.querySelector('#voice-help-text'),
+  voiceHelpSteps: document.querySelector('#voice-help-steps'),
+  voiceAutoNext: document.querySelector('#voice-auto-next'),
+  voiceKeepAwake: document.querySelector('#voice-keep-awake'),
+  voiceSample: document.querySelector('#voice-sample'),
+  voiceDone: document.querySelector('#voice-done'),
+  closeVoice: document.querySelector('#close-voice'),
+  // Mapa da leitura e janela com os capítulos de um livro.
+  mapLoading: document.querySelector('#map-loading'),
+  mapSummary: document.querySelector('#map-summary'),
+  mapTotal: document.querySelector('#map-total'),
+  mapTotalBar: document.querySelector('#map-total-bar'),
+  mapTotalNote: document.querySelector('#map-total-note'),
+  mapTestaments: document.querySelector('#map-testaments'),
+  mapMilestones: document.querySelector('#map-milestones'),
+  mapNext: document.querySelector('#map-next'),
+  mapMilestoneList: document.querySelector('#map-milestone-list'),
+  mapBooks: document.querySelector('#map-books'),
+  mapBookDialog: document.querySelector('#map-book-dialog'),
+  mapBookEyebrow: document.querySelector('#map-book-eyebrow'),
+  mapBookTitle: document.querySelector('#map-book-title'),
+  mapBookStatus: document.querySelector('#map-book-status'),
+  mapBookBar: document.querySelector('#map-book-bar'),
+  mapBookChapters: document.querySelector('#map-book-chapters'),
+  mapBookContinue: document.querySelector('#map-book-continue'),
+  closeMapBook: document.querySelector('#close-map-book'),
+  streakMap: document.querySelector('#streak-map'),
 };
 
 const state = {
@@ -471,6 +538,39 @@ const state = {
   readNoticeVersion: 0,
   // Tamanho do texto de leitura, em porcentagem (100 = normal).
   textSize: DEFAULT_TEXT_SIZE,
+  // Ouvir capítulo: voz, velocidade e opções guardadas, e a leitura em voz alta em andamento.
+  listen: {
+    settings: normalizeListenSettings(null),
+    // active: player aberto; playing: a voz está lendo (false = pausado).
+    active: false,
+    playing: false,
+    // Capítulo que está sendo lido e a fila de falas dele (src/listen.mjs).
+    bookId: '',
+    chapter: 0,
+    bookName: '',
+    queue: [],
+    index: 0,
+    // Número da fala atual: eventos de falas canceladas (pausa, pulo) chegam com número antigo e são ignorados.
+    token: 0,
+    // Fala em andamento guardada: no Chrome, uma fala sem referência pode ser recolhida e o "fim" nunca chega.
+    utterance: null,
+    sample: null,
+    startedAt: 0,
+    lastEventAt: 0,
+    quickEnds: 0,
+    // true quando a pessoa pulou versículos para a frente neste capítulo (aí vale a regra dos 15 segundos).
+    skipped: false,
+    // Aviso curto no player ("Abrindo o próximo capítulo…", "A leitura parou…").
+    note: '',
+    watchdog: 0,
+    gapTimer: 0,
+    wakeLock: null,
+    // true enquanto a própria leitura abre o próximo capítulo (abrir outro capítulo à mão encerra a leitura).
+    advancing: false,
+    userScrolledAt: 0,
+  },
+  // Mapa da leitura: resumo desenhado, livro aberto na janela de capítulos e versão que descarta desenhos atrasados.
+  map: { summary: null, bookId: null, version: 0 },
 };
 
 /**
@@ -1052,6 +1152,12 @@ async function loadChapter(bookId, chapter, options = {}) {
     populateChapterSelect(chapters);
     renderChapter();
     startChapterReading();
+    // Abrir outro capítulo à mão encerra o "Ouvir capítulo" (quando é a própria leitura que passa
+    // para o próximo capítulo, ela continua).
+    if (state.listen.active && !state.listen.advancing
+        && (state.listen.bookId !== bookId || state.listen.chapter !== state.currentChapter)) {
+      stopListening();
+    }
     if (state.focusedVerse) {
       requestAnimationFrame(scrollToFocusedVerse);
     }
@@ -1117,6 +1223,9 @@ function renderChapter() {
   renderAskDock();
   // Barra do plano e "Fim da leitura de hoje", quando o capítulo é a leitura do plano.
   renderPlanReading();
+  // Botão "Ouvir" e, depois de desenhar, o destaque do versículo que a voz está lendo.
+  renderListenButton();
+  scheduleListenHighlight();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
   // (favoritar ou anotar redesenha o capítulo).
@@ -1640,7 +1749,8 @@ function renderAskSwitch() {
  * @returns {void}
  */
 function renderAskDock() {
-  const visible = isAskAvailable() && state.ask.enabled && !state.globalSearch && state.currentVerses.length > 0;
+  const visible = isAskAvailable() && state.ask.enabled && !state.globalSearch && state.currentVerses.length > 0
+    && !state.listen.active;
   elements.askDock.hidden = !visible;
   if (visible) {
     elements.askOpenLabel.textContent = `Pergunte sobre ${getBookName(state.currentBookId)} ${state.currentChapter}…`;
@@ -3089,20 +3199,16 @@ function toggleSpeech(key, text, button, subject, idleText = 'Ouvir') {
   if (!speech) {
     return;
   }
+  // Uma leitura por vez: ouvir uma emoção encerra o "Ouvir capítulo".
+  stopListening();
   const sameItem = state.speaking?.key === key;
   stopSpeaking();
   if (sameItem) {
     return;
   }
   const utterance = new globalThis.SpeechSynthesisUtterance(text);
-  utterance.lang = 'pt-BR';
-  utterance.rate = CALM_SPEECH.rate;
-  utterance.pitch = CALM_SPEECH.pitch;
-  // Escolhe na hora: em alguns navegadores a lista de vozes só fica pronta depois de abrir a página.
-  const voice = pickPortugueseVoice(speech.getVoices());
-  if (voice) {
-    utterance.voice = voice;
-  }
+  // Mesma voz e velocidade escolhidas em "Voz e velocidade" (padrão: voz calma).
+  applyListenVoice(utterance);
   const current = { key, button, subject, idleText };
   const finish = () => {
     // Ignora o fim de uma leitura antiga que foi cancelada para começar outra.
@@ -3165,6 +3271,9 @@ function activateView(view) {
   }
   if (view === 'topics') {
     renderTopicResults();
+  }
+  if (view === 'progress') {
+    renderReadingMap();
   }
 }
 
@@ -3459,8 +3568,20 @@ function maybeCountChapterReading() {
     return;
   }
   state.chapterReading = null;
+  completeChapterReading(reading.key);
+}
+
+/**
+ * Capítulo terminado (lido até o fim na tela ou ouvido até o fim): entra no registro de capítulos lidos,
+ * ganha o ✓ no seletor, conta para o plano e para a ofensiva e, se fechou um livro, avisa.
+ * @param {string} key Capítulo ("LIVRO.capítulo").
+ * @returns {void}
+ */
+function completeChapterReading(key) {
   // Registra o capítulo terminado (também quando é releitura).
-  const [bookId, chapter] = reading.key.split('.');
+  const [bookId, chapter] = key.split('.');
+  const bookChapters = (state.chaptersByBook.get(bookId) ?? []).map((item) => item.chapter);
+  const bookWasComplete = isBookComplete(getReadingLog(), bookId, bookChapters);
   const marked = markChapterRead(getReadingLog(), bookId, Number(chapter), dateKey(new Date()));
   state.readingLog = marked.log;
   saveReadingLog();
@@ -3470,10 +3591,28 @@ function maybeCountChapterReading() {
   // Leitura do plano (também vale para capítulo já lido antes).
   onPlanChapterRead(bookId, Number(chapter));
   // Capítulo já lido em outro dia não conta de novo para a ofensiva.
-  if (!marked.countsForStreak) {
-    return;
+  if (marked.countsForStreak) {
+    registerStreakReading();
   }
-  registerStreakReading();
+  // Último capítulo que faltava do livro: um aviso discreto (depois do aviso da ofensiva).
+  if (!bookWasComplete && isBookComplete(state.readingLog, bookId, bookChapters)) {
+    announceBookComplete(bookId);
+  }
+}
+
+/**
+ * Aviso de livro terminado, com o caminho para o mapa da leitura.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function announceBookComplete(bookId) {
+  const message = `📖 Você terminou de ler ${getBookName(bookId)}! Veja no Mapa da leitura.`;
+  // Se o aviso da ofensiva acabou de aparecer, este vem logo depois dele.
+  if (elements.streakToast.hidden === false) {
+    window.setTimeout(() => showStreakToast(message), 4700);
+  } else {
+    showStreakToast(message);
+  }
 }
 
 /**
@@ -3823,6 +3962,12 @@ function bindEvents() {
     }
   });
   document.querySelector('#close-streak').addEventListener('click', () => elements.streakDialog.close());
+  // Atalho da janela da ofensiva para o mapa da leitura.
+  elements.streakMap.addEventListener('click', () => {
+    elements.streakDialog.close();
+    activateView('progress');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  });
   elements.readNoticeNext.addEventListener('click', async () => {
     const target = state.readNoticeTarget;
     if (target && await loadChapter(target.bookId, target.chapter)) {
@@ -5518,6 +5663,1057 @@ function takePlanLink() {
   return link;
 }
 
+// ===========================================================================
+// Ouvir capítulo: a voz do navegador lê o capítulo, versículo por versículo, com o versículo
+// em destaque na tela e um player preso embaixo. Regras (velocidades, voz, fila) em src/listen.mjs.
+// ===========================================================================
+
+/** Sem nenhum sinal da voz por este tempo, a leitura é dada como parada (por exemplo, com a tela apagada). */
+const LISTEN_STALL_MS = 4000;
+/** Pausa curta entre um versículo e outro, para a leitura respirar. */
+const LISTEN_VERSE_GAP_MS = 250;
+/** Depois que a pessoa rola a tela, a leitura espera este tempo antes de voltar a acompanhar o versículo. */
+const LISTEN_FOLLOW_PAUSE_MS = 6000;
+/** Fala que "termina" mais rápido que isso não foi falada de verdade (aparelho sem voz, por exemplo). */
+const LISTEN_TOO_FAST_MS = 120;
+
+/**
+ * Lê do navegador a voz, a velocidade e as opções escolhidas.
+ * @returns {ReturnType<typeof normalizeListenSettings>} Configuração.
+ */
+function readListenSettings() {
+  try {
+    return normalizeListenSettings(JSON.parse(localStorage.getItem(LISTEN_STORAGE_KEY) || 'null'));
+  } catch (error) {
+    console.warn('[ouvir] Configuração da voz ignorada.', error);
+    return normalizeListenSettings(null);
+  }
+}
+
+/**
+ * Guarda a voz, a velocidade e as opções. Se o navegador não deixar, valem só nesta visita.
+ * @returns {void}
+ */
+function saveListenSettings() {
+  try {
+    localStorage.setItem(LISTEN_STORAGE_KEY, JSON.stringify(state.listen.settings));
+  } catch (error) {
+    console.warn('[ouvir] Não foi possível salvar a voz escolhida.', error);
+  }
+}
+
+/**
+ * Aplica numa fala a voz, a velocidade e o tom escolhidos (vale para o capítulo e para as emoções).
+ * @param {SpeechSynthesisUtterance} utterance Fala.
+ * @returns {void}
+ */
+function applyListenVoice(utterance) {
+  utterance.lang = 'pt-BR';
+  utterance.rate = speedRate(state.listen.settings.speed);
+  utterance.pitch = LISTEN_PITCH;
+  // Escolhe na hora: em alguns navegadores a lista de vozes só fica pronta depois de abrir a página.
+  const voice = chooseVoice(speech.getVoices(), state.listen.settings.voice);
+  if (voice) {
+    utterance.voice = voice;
+    // Idioma da própria voz (pt-PT, por exemplo), no formato com hífen.
+    utterance.lang = String(voice.lang || 'pt-BR').replace(/_/g, '-');
+  }
+}
+
+/**
+ * Liga o "Ouvir capítulo": botões do leitor e do player, janela de voz e cuidados com a tela.
+ * Sem voz no navegador, nada aparece.
+ * @returns {void}
+ */
+function initializeListen() {
+  state.listen.settings = readListenSettings();
+  if (!speech) {
+    return;
+  }
+  // Botão do leitor: começa a ouvir; se este capítulo já está tocando, pausa ou continua.
+  elements.listenChapter.addEventListener('click', () => {
+    if (isListeningHere()) {
+      toggleListenPause();
+    } else {
+      startListening();
+    }
+  });
+  elements.listenToggle.addEventListener('click', toggleListenPause);
+  elements.listenPrevious.addEventListener('click', () => jumpVerse(-1));
+  elements.listenNext.addEventListener('click', () => jumpVerse(1));
+  elements.listenClose.addEventListener('click', () => stopListening());
+  elements.listenSettings.addEventListener('click', openVoiceDialog);
+  // Janela "Voz e velocidade".
+  elements.closeVoice.addEventListener('click', () => elements.voiceDialog.close());
+  elements.voiceDone.addEventListener('click', () => elements.voiceDialog.close());
+  closeDialogOnBackdrop(elements.voiceDialog);
+  elements.voiceSpeeds.addEventListener('change', (event) => setListenOption({ speed: event.target.value }, { sample: true }));
+  elements.voiceList.addEventListener('change', (event) => setListenOption({ voice: event.target.value }, { sample: true }));
+  elements.voiceAutoNext.addEventListener('change', () => setListenOption({ autoNext: elements.voiceAutoNext.checked }));
+  elements.voiceKeepAwake.addEventListener('change', () => setListenOption({ keepAwake: elements.voiceKeepAwake.checked }));
+  elements.voiceSample.addEventListener('click', playVoiceSample);
+  // Em alguns navegadores as vozes chegam depois de abrir a página: atualiza a lista se a janela estiver aberta.
+  const refreshVoices = () => {
+    if (elements.voiceDialog.open) renderVoiceList();
+  };
+  if (typeof speech.addEventListener === 'function') {
+    speech.addEventListener('voiceschanged', refreshVoices);
+  } else {
+    speech.onvoiceschanged = refreshVoices;
+  }
+  // Rolar a tela com o dedo ou o mouse: a leitura para de puxar a tela por alguns segundos.
+  for (const name of ['wheel', 'touchmove']) {
+    window.addEventListener(name, () => {
+      state.listen.userScrolledAt = Date.now();
+    }, { passive: true });
+  }
+  // De volta à página: pede de novo a tela acesa (o navegador solta ao esconder) e confere a voz.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.listen.playing) {
+      keepScreenOn(true);
+      checkListenAlive();
+    }
+  });
+  // Saindo da página, a voz não fica falando sozinha.
+  window.addEventListener('pagehide', () => stopListening());
+}
+
+/**
+ * Diz se o capítulo aberto no leitor é o que está sendo ouvido.
+ * @returns {boolean} true se é o mesmo capítulo.
+ */
+function isListeningHere() {
+  return state.listen.active
+    && state.listen.bookId === state.currentBookId
+    && state.listen.chapter === state.currentChapter;
+}
+
+/**
+ * Começa a ouvir o capítulo aberto, do começo.
+ * @returns {void}
+ */
+function startListening() {
+  if (!speech || !state.currentVerses.length || state.globalSearch || state.searchMatches) {
+    return;
+  }
+  // Uma leitura por vez: para o "Ouvir" das emoções.
+  stopSpeaking();
+  const listen = state.listen;
+  listen.bookId = state.currentBookId;
+  listen.chapter = state.currentChapter;
+  listen.bookName = getBookName(state.currentBookId);
+  listen.queue = buildListenQueue(state.currentVerses, listen.bookName, listen.chapter);
+  listen.index = 0;
+  listen.active = true;
+  listen.skipped = false;
+  listen.quickEnds = 0;
+  listen.userScrolledAt = 0;
+  // Confere de vez em quando se a voz continua falando (ela pode parar com a tela apagada).
+  window.clearInterval(listen.watchdog);
+  listen.watchdog = window.setInterval(checkListenAlive, 1500);
+  renderAskDock();
+  playListening();
+}
+
+/**
+ * Toca (ou volta a tocar) a partir da fala atual.
+ * @returns {void}
+ */
+function playListening() {
+  state.listen.playing = true;
+  keepScreenOn(true);
+  speakListenItem();
+}
+
+/**
+ * Fala o item atual da fila e destaca o versículo dele.
+ * @returns {void}
+ */
+function speakListenItem() {
+  const listen = state.listen;
+  window.clearTimeout(listen.gapTimer);
+  const item = listen.queue[listen.index];
+  if (!item) {
+    finishListenChapter();
+    return;
+  }
+  // Número novo: o fim de qualquer fala anterior (cancelada) será ignorado.
+  const token = ++listen.token;
+  if (speech.speaking || speech.pending) {
+    speech.cancel();
+  }
+  const utterance = new globalThis.SpeechSynthesisUtterance(item.text);
+  applyListenVoice(utterance);
+  utterance.addEventListener('start', () => {
+    if (token === listen.token) listen.lastEventAt = Date.now();
+  });
+  utterance.addEventListener('end', () => onListenItemEnd(token, item));
+  utterance.addEventListener('error', (event) => onListenItemError(token, event));
+  listen.utterance = utterance;
+  listen.note = '';
+  listen.startedAt = Date.now();
+  listen.lastEventAt = listen.startedAt;
+  speech.speak(utterance);
+  renderListenPlayer();
+  renderListenButton();
+  followSpokenVerse();
+}
+
+/**
+ * Fim de uma fala: passa para a próxima (com uma pausa curta ao mudar de versículo) ou fecha o capítulo.
+ * @param {number} token Número da fala que terminou.
+ * @param {{verse: number, text: string}} item Fala que terminou.
+ * @returns {void}
+ */
+function onListenItemEnd(token, item) {
+  const listen = state.listen;
+  if (token !== listen.token || !listen.playing) {
+    return;
+  }
+  listen.lastEventAt = Date.now();
+  // Fala longa que "termina" na hora, três vezes seguidas: o aparelho não está lendo de verdade.
+  if (listen.lastEventAt - listen.startedAt < LISTEN_TOO_FAST_MS && item.text.length > 30) {
+    listen.quickEnds += 1;
+    if (listen.quickEnds >= 3) {
+      pauseListening('A voz não saiu. Em "Voz e velocidade", confira se há voz em português no aparelho.');
+      return;
+    }
+  } else {
+    listen.quickEnds = 0;
+  }
+  listen.index += 1;
+  const next = listen.queue[listen.index];
+  if (!next) {
+    finishListenChapter();
+    return;
+  }
+  if (next.verse === item.verse) {
+    speakListenItem();
+    return;
+  }
+  listen.gapTimer = window.setTimeout(() => {
+    if (token === listen.token && listen.playing) speakListenItem();
+  }, LISTEN_VERSE_GAP_MS);
+}
+
+/**
+ * Erro da voz. "interrupted" e "canceled" vêm da própria leitura (pausa, pulo, outra fala) e não contam.
+ * @param {number} token Número da fala.
+ * @param {SpeechSynthesisErrorEvent} event Erro.
+ * @returns {void}
+ */
+function onListenItemError(token, event) {
+  if (token !== state.listen.token || event?.error === 'interrupted' || event?.error === 'canceled') {
+    return;
+  }
+  console.info('[ouvir] A voz parou com erro:', event?.error);
+  pauseListening(event?.error === 'not-allowed'
+    ? 'Toque em ▶ para começar a ouvir.'
+    : 'A voz parou. Toque em ▶ para continuar.');
+}
+
+/**
+ * Pausa a leitura (a posição fica guardada; continuar recomeça a fala atual).
+ * @param {string} [note] Aviso para o player.
+ * @returns {void}
+ */
+function pauseListening(note = '') {
+  const listen = state.listen;
+  if (!listen.active) {
+    return;
+  }
+  listen.playing = false;
+  listen.note = note;
+  listen.token += 1;
+  window.clearTimeout(listen.gapTimer);
+  speech.cancel();
+  keepScreenOn(false);
+  renderListenPlayer();
+  renderListenButton();
+}
+
+/**
+ * Botão de pausar/continuar do player e do leitor.
+ * @returns {void}
+ */
+function toggleListenPause() {
+  if (!state.listen.active) {
+    return;
+  }
+  if (state.listen.playing) {
+    pauseListening();
+  } else {
+    stopSpeaking();
+    playListening();
+  }
+}
+
+/**
+ * Pula para o versículo anterior ou o próximo.
+ * @param {1|-1} direction 1 = próximo; -1 = anterior.
+ * @returns {void}
+ */
+function jumpVerse(direction) {
+  const listen = state.listen;
+  if (!listen.active) {
+    return;
+  }
+  const target = stepVerse(listen.queue, listen.index, direction);
+  if (target < 0) {
+    return;
+  }
+  listen.index = target;
+  if (direction > 0) {
+    listen.skipped = true;
+  }
+  // Pulou: a tela volta a acompanhar o versículo na hora.
+  listen.userScrolledAt = 0;
+  if (listen.playing) {
+    speakListenItem();
+  } else {
+    renderListenPlayer();
+    followSpokenVerse();
+  }
+}
+
+/**
+ * Para de ouvir e fecha o player.
+ * @returns {void}
+ */
+function stopListening() {
+  const listen = state.listen;
+  if (!listen.active) {
+    return;
+  }
+  listen.active = false;
+  listen.playing = false;
+  listen.note = '';
+  listen.token += 1;
+  listen.utterance = null;
+  window.clearTimeout(listen.gapTimer);
+  window.clearInterval(listen.watchdog);
+  speech?.cancel();
+  keepScreenOn(false);
+  clearListenHighlight();
+  renderListenPlayer();
+  renderListenButton();
+  renderAskDock();
+}
+
+/**
+ * Fim do capítulo ouvido: conta a leitura e decide o que vem depois.
+ * - Leitura do plano com outro capítulo no dia: segue para ele.
+ * - Leitura do plano que fecha o dia: avisa "Fim da leitura de hoje" e para.
+ * - Fora do plano: segue para o próximo capítulo da Bíblia, se a opção estiver ligada.
+ * @returns {Promise<void>}
+ */
+async function finishListenChapter() {
+  const listen = state.listen;
+  const { bookId, chapter } = listen;
+  const reference = `${bookId}.${chapter}`;
+  // O plano é conferido antes de registrar a leitura (depois dela, o dia já pode estar concluído).
+  const planContext = state.plans.loaded
+    ? readingContext(state.plans.data, state.plans.list, reference, planToday())
+    : null;
+  countListenedChapter(bookId, chapter, { whole: !listen.skipped });
+  if (planContext?.nextReading) {
+    const [nextBook, nextChapter] = planContext.nextReading.split('.');
+    await continueListeningAt(nextBook, Number(nextChapter));
+    return;
+  }
+  if (planContext) {
+    speakListenClosing('Fim da leitura de hoje.');
+    return;
+  }
+  if (!listen.settings.autoNext) {
+    stopListening();
+    return;
+  }
+  let next = null;
+  try {
+    next = await followingChapter(bookId, chapter);
+  } catch (error) {
+    console.info('[ouvir] Próximo capítulo indisponível.', error);
+  }
+  if (!state.listen.active) {
+    return;
+  }
+  if (!next) {
+    // Fim do Apocalipse (ou sem conexão para saber o próximo).
+    stopListening();
+    return;
+  }
+  await continueListeningAt(next.bookId, next.chapter);
+}
+
+/**
+ * Conta o capítulo ouvido até o fim como lido (ofensiva, plano e mapa), uma vez.
+ * Ouvido inteiro, sem pular versículos para a frente, conta sempre (até um salmo de 10 segundos).
+ * Com pulos, vale a mesma regra de quem lê: o capítulo precisa estar aberto há pelo menos 15 segundos.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @param {{whole?: boolean}} [options] whole: ouvido do começo ao fim, sem pular para a frente.
+ * @returns {void}
+ */
+function countListenedChapter(bookId, chapter, { whole = false } = {}) {
+  const key = `${bookId}.${chapter}`;
+  const reading = state.chapterReading;
+  // Já contou (o fim do capítulo apareceu na tela) ou o capítulo aberto é outro.
+  if (!reading || reading.key !== key) {
+    return;
+  }
+  if (!whole && Date.now() - reading.startedAt < MIN_CHAPTER_READ_MS) {
+    return;
+  }
+  window.clearTimeout(state.chapterReadTimer);
+  state.chapterReading = null;
+  completeChapterReading(key);
+}
+
+/**
+ * Capítulo seguinte na ordem da Bíblia (de Gênesis 50 vai para Êxodo 1).
+ * @param {string} bookId Livro atual.
+ * @param {number} chapter Capítulo atual.
+ * @returns {Promise<{bookId: string, chapter: number}|null>} Próximo capítulo, ou null no fim da Bíblia.
+ */
+async function followingChapter(bookId, chapter) {
+  const chapters = await getChapters(bookId);
+  const index = chapters.findIndex((item) => Number(item.chapter) === Number(chapter));
+  if (index >= 0 && index + 1 < chapters.length) {
+    return { bookId, chapter: Number(chapters[index + 1].chapter) };
+  }
+  const nextBook = state.books[state.books.findIndex((book) => book.id === bookId) + 1];
+  if (!nextBook) {
+    return null;
+  }
+  const nextChapters = await getChapters(nextBook.id);
+  return nextChapters.length ? { bookId: nextBook.id, chapter: Number(nextChapters[0].chapter) } : null;
+}
+
+/**
+ * Abre o próximo capítulo e continua lendo dele, do começo.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @returns {Promise<void>}
+ */
+async function continueListeningAt(bookId, chapter) {
+  const listen = state.listen;
+  const token = ++listen.token;
+  listen.note = `Abrindo ${getBookName(bookId)} ${chapter}…`;
+  renderListenPlayer();
+  listen.advancing = true;
+  let loaded = false;
+  try {
+    loaded = await loadChapter(bookId, chapter);
+  } finally {
+    listen.advancing = false;
+  }
+  // A pessoa parou ou pausou enquanto o capítulo abria.
+  if (!listen.active || !listen.playing || token !== listen.token) {
+    return;
+  }
+  if (!loaded) {
+    pauseListening('Não foi possível abrir o próximo capítulo.');
+    return;
+  }
+  listen.bookId = state.currentBookId;
+  listen.chapter = state.currentChapter;
+  listen.bookName = getBookName(state.currentBookId);
+  listen.queue = buildListenQueue(state.currentVerses, listen.bookName, listen.chapter);
+  listen.index = 0;
+  listen.skipped = false;
+  speakListenItem();
+}
+
+/**
+ * Fala uma frase final (como "Fim da leitura de hoje.") e fecha o player.
+ * @param {string} text Frase.
+ * @returns {void}
+ */
+function speakListenClosing(text) {
+  const listen = state.listen;
+  const token = ++listen.token;
+  listen.index = listen.queue.length;
+  listen.note = text;
+  renderListenPlayer();
+  const utterance = new globalThis.SpeechSynthesisUtterance(text);
+  applyListenVoice(utterance);
+  const done = () => {
+    if (token === listen.token) stopListening();
+  };
+  utterance.addEventListener('end', done);
+  utterance.addEventListener('error', done);
+  listen.utterance = utterance;
+  listen.lastEventAt = Date.now();
+  speech.speak(utterance);
+}
+
+/**
+ * Confere se a voz continua falando. Sem sinal por alguns segundos (tela apagada, navegador em segundo
+ * plano), a leitura vira "pausada" para a pessoa continuar com um toque.
+ * @returns {void}
+ */
+function checkListenAlive() {
+  const listen = state.listen;
+  if (!listen.active || !listen.playing || listen.advancing || speech.speaking || speech.pending) {
+    return;
+  }
+  if (Date.now() - listen.lastEventAt < LISTEN_STALL_MS) {
+    return;
+  }
+  if (listen.index >= listen.queue.length) {
+    stopListening();
+    return;
+  }
+  pauseListening('A leitura parou. Toque em ▶ para continuar.');
+}
+
+/**
+ * Mantém a tela acesa enquanto ouve (sem ela, muitos celulares param a voz ao apagar a tela).
+ * @param {boolean} on true para pedir; false para soltar.
+ * @returns {Promise<void>}
+ */
+async function keepScreenOn(on) {
+  const listen = state.listen;
+  const wakeLock = globalThis.navigator?.wakeLock;
+  if (!on || !listen.settings.keepAwake) {
+    const lock = listen.wakeLock;
+    listen.wakeLock = null;
+    lock?.release?.().catch(() => {});
+    return;
+  }
+  if (!wakeLock || listen.wakeLock || document.hidden) {
+    return;
+  }
+  try {
+    const lock = await wakeLock.request('screen');
+    // Pausou ou parou enquanto o pedido estava em andamento: solta na hora.
+    if (!listen.playing || !listen.settings.keepAwake) {
+      lock.release().catch(() => {});
+      return;
+    }
+    listen.wakeLock = lock;
+    lock.addEventListener?.('release', () => {
+      if (listen.wakeLock === lock) listen.wakeLock = null;
+    });
+  } catch (error) {
+    // Bateria fraca ou navegador que não deixa: a leitura continua, só sem a tela presa.
+    console.info('[ouvir] Não foi possível manter a tela acesa.', error);
+  }
+}
+
+/**
+ * Mostra o botão "Ouvir" do leitor e o estado dele (Ouvir, Ouvindo, Pausado).
+ * Buscar dentro do capítulo ou em toda a Bíblia encerra a leitura em voz alta.
+ * @returns {void}
+ */
+function renderListenButton() {
+  const searching = Boolean(state.globalSearch || state.searchMatches);
+  if (searching && state.listen.active) {
+    stopListening();
+  }
+  const available = Boolean(speech) && !searching && state.currentVerses.length > 0;
+  elements.listenChapter.hidden = !available;
+  if (!available) {
+    return;
+  }
+  const here = isListeningHere();
+  const playing = here && state.listen.playing;
+  elements.listenChapter.classList.toggle('is-active', here);
+  elements.listenChapterLabel.textContent = playing ? 'Ouvindo' : here ? 'Pausado' : 'Ouvir';
+  elements.listenChapter.setAttribute('aria-label', playing
+    ? 'Pausar a leitura em voz alta'
+    : here
+      ? 'Continuar a leitura em voz alta'
+      : `Ouvir ${getBookName(state.currentBookId)} ${state.currentChapter} em voz alta`);
+}
+
+/**
+ * Desenha o player: capítulo, versículo, barra de progresso e botões.
+ * @returns {void}
+ */
+function renderListenPlayer() {
+  const listen = state.listen;
+  elements.listenPlayer.hidden = !listen.active;
+  // Abre espaço no fim da página e sobe o aviso da ofensiva, para o player não cobrir nada.
+  document.body.classList.toggle('is-listening', listen.active);
+  if (!listen.active) {
+    return;
+  }
+  const progress = listenProgress(listen.queue, listen.index);
+  const where = progress.verse ? `Versículo ${progress.verse} de ${progress.last}` : 'Início do capítulo';
+  // Pausado: frase curta, que cabe no player do celular.
+  const paused = progress.verse ? `Pausado no versículo ${progress.verse}` : 'Pausado no início';
+  elements.listenTitle.textContent = `${listen.bookName} ${listen.chapter}`;
+  elements.listenStatus.textContent = listen.note || (listen.playing ? where : paused);
+  elements.listenProgress.firstElementChild.style.width = `${Math.round(progress.fraction * 100)}%`;
+  elements.listenPlayer.classList.toggle('is-paused', !listen.playing);
+  elements.listenToggle.setAttribute('aria-label', listen.playing ? 'Pausar' : 'Continuar');
+  elements.listenPrevious.disabled = listen.index <= 0 || listen.index >= listen.queue.length;
+  elements.listenNext.disabled = listen.index >= listen.queue.length || stepVerse(listen.queue, listen.index, 1) < 0;
+}
+
+/**
+ * Destaca na tela o versículo que a voz está lendo (no modo texto e no modo conversa).
+ * @returns {HTMLElement|null} Primeiro elemento destacado.
+ */
+function applyListenHighlight() {
+  clearListenHighlight();
+  const listen = state.listen;
+  if (!isListeningHere() || state.globalSearch || state.searchMatches) {
+    return null;
+  }
+  const verse = listen.queue[Math.min(listen.index, listen.queue.length - 1)]?.verse;
+  if (!verse) {
+    return null;
+  }
+  // No modo conversa, um versículo pode estar dividido em vários pedaços (narração e balões).
+  const targets = elements.verseList.classList.contains('is-chat')
+    ? [...elements.verseList.querySelectorAll(`.chat-piece[data-verse="${verse}"]`)]
+    : [document.querySelector(`#verse-${listen.bookId}-${listen.chapter}-${verse}`)].filter(Boolean);
+  for (const node of targets) {
+    node.classList.add('is-speaking');
+  }
+  return targets[0] ?? null;
+}
+
+/**
+ * Tira o destaque do versículo lido.
+ * @returns {void}
+ */
+function clearListenHighlight() {
+  for (const node of elements.verseList.querySelectorAll('.is-speaking')) {
+    node.classList.remove('is-speaking');
+  }
+}
+
+/**
+ * Depois de redesenhar o capítulo (favoritar, trocar o modo), o destaque volta ao versículo lido.
+ * @returns {void}
+ */
+function scheduleListenHighlight() {
+  if (state.listen.active) {
+    requestAnimationFrame(() => applyListenHighlight());
+  }
+}
+
+/**
+ * Destaca o versículo lido e rola a tela até ele quando estiver fora de vista,
+ * a não ser que a pessoa tenha acabado de rolar a tela por conta própria.
+ * @returns {void}
+ */
+function followSpokenVerse() {
+  const target = applyListenHighlight();
+  if (!target || state.activeView !== 'reader' || Date.now() - state.listen.userScrolledAt < LISTEN_FOLLOW_PAUSE_MS) {
+    return;
+  }
+  const box = target.getBoundingClientRect();
+  // Área livre entre o título preso no alto e o player preso embaixo.
+  const top = elements.chapterHeading?.getBoundingClientRect().bottom ?? 0;
+  const bottom = elements.listenPlayer.hidden ? window.innerHeight : elements.listenPlayer.getBoundingClientRect().top;
+  if (box.top >= top + 8 && box.bottom <= bottom - 8) {
+    return;
+  }
+  // 'auto': o CSS deixa a rolagem suave só para quem não pediu movimento reduzido.
+  target.scrollIntoView({ behavior: 'auto', block: 'center' });
+}
+
+/**
+ * Fecha uma janela ao tocar fora dela (no fundo escurecido), como os bottom sheets do app.
+ * @param {HTMLDialogElement} dialog Janela.
+ * @returns {void}
+ */
+function closeDialogOnBackdrop(dialog) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) {
+      return;
+    }
+    const box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      dialog.close();
+    }
+  });
+}
+
+/**
+ * Abre a janela "Voz e velocidade".
+ * @returns {void}
+ */
+function openVoiceDialog() {
+  renderVoiceDialog();
+  if (!elements.voiceDialog.open) {
+    elements.voiceDialog.showModal();
+  }
+}
+
+/**
+ * Cria uma opção de escolha (velocidade ou voz) com título e, se houver, uma explicação curta.
+ * @param {string} name Grupo (name do input).
+ * @param {string} value Valor.
+ * @param {string} title Texto principal.
+ * @param {string} detail Explicação ('' = sem).
+ * @param {boolean} checked Opção marcada.
+ * @returns {HTMLLabelElement} Opção.
+ */
+function createVoiceOption(name, value, title, detail, checked) {
+  const label = document.createElement('label');
+  label.className = 'voice-option';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  const text = document.createElement('span');
+  text.className = 'voice-option-text';
+  const strong = document.createElement('span');
+  strong.className = 'voice-option-name';
+  strong.textContent = title;
+  text.append(strong);
+  if (detail) {
+    const small = document.createElement('span');
+    small.className = 'voice-option-detail';
+    small.textContent = detail;
+    text.append(small);
+  }
+  label.append(input, text);
+  return label;
+}
+
+/**
+ * Preenche a janela de voz: velocidades, vozes, dica e opções.
+ * @returns {void}
+ */
+function renderVoiceDialog() {
+  const { settings } = state.listen;
+  elements.voiceSpeeds.replaceChildren(...LISTEN_SPEEDS.map((speed) => createVoiceOption(
+    'listen-speed', speed.id, speed.label, speed.id === DEFAULT_LISTEN_SPEED ? 'padrão' : '', speed.id === settings.speed,
+  )));
+  renderVoiceList();
+  elements.voiceAutoNext.checked = settings.autoNext;
+  elements.voiceKeepAwake.checked = settings.keepAwake;
+  // Navegador sem "manter a tela acesa": a opção some.
+  elements.voiceKeepAwake.parentElement.hidden = !globalThis.navigator?.wakeLock;
+}
+
+/**
+ * Lista as vozes em português do aparelho e, quando só há uma, explica como ter outras.
+ * @returns {void}
+ */
+function renderVoiceList() {
+  const all = speech.getVoices();
+  const voices = portugueseVoices(all);
+  const current = chooseVoice(all, state.listen.settings.voice);
+  elements.voiceList.replaceChildren(...voices.map((voice) => {
+    const { name, detail } = describeVoice(voice);
+    return createVoiceOption('listen-voice', voiceId(voice), name, detail, voice === current);
+  }));
+  const android = isAndroidDevice(globalThis.navigator?.userAgent);
+  const ios = isIosDevice(globalThis.navigator ?? {});
+  // No Android a voz de verdade é escolhida nas configurações do celular: a dica aparece sempre.
+  elements.voiceHelp.hidden = !android && voices.length > 1;
+  elements.voiceHelpSteps.hidden = !android;
+  if (voices.length === 0) {
+    elements.voiceHelpText.textContent = android
+      ? 'Não encontramos voz em português neste celular. Para instalar uma:'
+      : 'Não encontramos voz em português neste aparelho; o navegador vai usar a voz padrão dele.';
+  } else if (android) {
+    elements.voiceHelpText.textContent = 'No Android, o navegador mostra uma voz por idioma. A voz que fala é a escolhida nas configurações do celular:';
+  } else if (ios) {
+    elements.voiceHelpText.textContent = 'Este aparelho oferece só esta voz em português para sites.';
+  } else {
+    elements.voiceHelpText.textContent = 'Este navegador oferece só esta voz em português. No computador, o Microsoft Edge tem vozes naturais em português, bem mais agradáveis.';
+  }
+}
+
+/**
+ * Muda uma opção da voz, guarda e aplica.
+ * @param {Partial<ReturnType<typeof normalizeListenSettings>>} change O que mudou.
+ * @param {{sample?: boolean}} [options] sample: tocar o exemplo com a mudança.
+ * @returns {void}
+ */
+function setListenOption(change, { sample = false } = {}) {
+  state.listen.settings = normalizeListenSettings({ ...state.listen.settings, ...change });
+  saveListenSettings();
+  if ('keepAwake' in change) {
+    keepScreenOn(state.listen.playing);
+  }
+  if (sample) {
+    playVoiceSample();
+  }
+}
+
+/**
+ * Toca o exemplo da voz. Enquanto ouve um capítulo, o exemplo é a própria leitura:
+ * a fala atual recomeça com a voz e a velocidade novas.
+ * @returns {void}
+ */
+function playVoiceSample() {
+  if (state.listen.playing) {
+    speakListenItem();
+    return;
+  }
+  stopSpeaking();
+  speech.cancel();
+  const utterance = new globalThis.SpeechSynthesisUtterance(VOICE_SAMPLE_TEXT);
+  applyListenVoice(utterance);
+  state.listen.sample = utterance;
+  speech.speak(utterance);
+}
+
+// ===========================================================================
+// Mapa da leitura: quanto da Bíblia já foi lido, livro por livro, e os marcos do caminho.
+// As contas ficam em src/reading-map.mjs; aqui fica a tela.
+// ===========================================================================
+
+/**
+ * Liga os toques do mapa: livros, capítulos da janela e o botão de continuar.
+ * @returns {void}
+ */
+function bindMapEvents() {
+  elements.mapBooks.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-book]');
+    if (button) openMapBook(button.dataset.book);
+  });
+  elements.mapBookChapters.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-chapter]');
+    if (button && state.map.bookId) openMapChapter(state.map.bookId, Number(button.dataset.chapter));
+  });
+  elements.mapBookContinue.addEventListener('click', () => {
+    if (state.map.bookId) openMapChapter(state.map.bookId, Number(elements.mapBookContinue.dataset.chapter));
+  });
+  elements.closeMapBook.addEventListener('click', () => elements.mapBookDialog.close());
+  closeDialogOnBackdrop(elements.mapBookDialog);
+}
+
+/**
+ * Livros na ordem do leitor, com os capítulos de cada um (do arquivo BPM do aparelho).
+ * @returns {Promise<Array<{id: string, name: string, chapters: number[]}>>} Livros.
+ */
+async function readingMapBooks() {
+  const corpus = await getLocalCorpus();
+  const byId = new Map(corpus.map((book) => [book.id, book]));
+  const order = state.books.length > 0 ? state.books.map((book) => book.id) : [...byId.keys()];
+  return order.filter((id) => byId.has(id)).map((id) => ({
+    id,
+    name: state.books.find((book) => book.id === id)?.name || byId.get(id).name || id,
+    chapters: byId.get(id).chapters.map((item) => item.chapter),
+  }));
+}
+
+/**
+ * Desenha o mapa da leitura com o registro de capítulos lidos de agora.
+ * @returns {Promise<void>}
+ */
+async function renderReadingMap() {
+  const version = ++state.map.version;
+  if (!state.map.summary) {
+    elements.mapLoading.hidden = false;
+    elements.mapLoading.textContent = 'Preparando o mapa…';
+  }
+  let books;
+  try {
+    books = await readingMapBooks();
+  } catch (error) {
+    if (version !== state.map.version) return;
+    console.info('[mapa] Lista de capítulos indisponível.', error);
+    elements.mapLoading.hidden = false;
+    elements.mapLoading.textContent = 'Não foi possível preparar o mapa agora. Confira a conexão e tente de novo.';
+    return;
+  }
+  // Outro desenho começou enquanto este esperava.
+  if (version !== state.map.version) {
+    return;
+  }
+  const summary = summarizeReadingMap(getReadingLog(), books, dateKey(new Date()));
+  state.map.summary = summary;
+  elements.mapLoading.hidden = true;
+  renderMapSummary(summary);
+  renderMapMilestones(summary);
+  renderMapBooks(summary);
+  if (elements.mapBookDialog.open && state.map.bookId) {
+    renderMapBook(state.map.bookId);
+  }
+}
+
+/**
+ * Elemento com classe e texto.
+ * @param {string} tag Tag.
+ * @param {string} className Classe.
+ * @param {string} [text] Texto.
+ * @returns {HTMLElement} Elemento.
+ */
+function mapElement(tag, className, text = '') {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+/**
+ * Total lido, barra da Bíblia inteira e números de cada Testamento.
+ * @param {ReturnType<typeof summarizeReadingMap>} summary Resumo.
+ * @returns {void}
+ */
+function renderMapSummary(summary) {
+  elements.mapSummary.hidden = false;
+  elements.mapTotal.replaceChildren(mapElement('strong', 'map-total-count', formatCount(summary.read)), ` de ${chaptersLabel(summary.total)}`);
+  fillPlanBar(elements.mapTotalBar, summary.read, summary.total);
+  const parts = [`${formatPercent(summary.read, summary.total)} da Bíblia`];
+  if (summary.newThisWeek > 0) {
+    parts.push(`${summary.newThisWeek === 1 ? '1 capítulo novo' : `${formatCount(summary.newThisWeek)} capítulos novos`} nesta semana`);
+  }
+  if (summary.completeBooks > 0) {
+    parts.push(summary.completeBooks === 1 ? '1 livro completo' : `${summary.completeBooks} livros completos`);
+  }
+  elements.mapTotalNote.textContent = summary.read === 0
+    ? 'Comece por qualquer capítulo: ele aparece aqui assim que você chegar ao fim dele.'
+    : parts.join(' · ');
+  elements.mapTestaments.replaceChildren(...summary.testaments.map((group) => {
+    const item = mapElement('div', 'map-testament-stat');
+    const bar = mapElement('span', 'plan-progress-bar is-thin');
+    const fill = document.createElement('span');
+    fill.style.width = `${group.total ? Math.round((group.read / group.total) * 100) : 0}%`;
+    bar.append(fill);
+    item.append(
+      mapElement('dt', 'map-testament-name', group.title),
+      mapElement('dd', 'map-testament-count', `${formatCount(group.read)} de ${formatCount(group.total)}`),
+      bar,
+    );
+    return item;
+  }));
+}
+
+/**
+ * Marcos do caminho: o próximo em destaque, com a dica do que falta, e os já alcançados com a data.
+ * @param {ReturnType<typeof summarizeReadingMap>} summary Resumo.
+ * @returns {void}
+ */
+function renderMapMilestones(summary) {
+  const milestones = readingMilestones(summary);
+  const next = milestones.find((item) => !item.done) ?? null;
+  elements.mapMilestones.hidden = false;
+  elements.mapNext.textContent = next
+    ? `Próximo marco: ${next.title}. ${next.hint}`
+    : 'Você alcançou todos os marcos. Que caminhada!';
+  elements.mapMilestoneList.replaceChildren(...milestones.map((item) => {
+    const row = mapElement('li', `map-milestone${item.done ? ' is-done' : ''}${item === next ? ' is-next' : ''}`);
+    const seal = mapElement('span', 'map-seal');
+    seal.setAttribute('aria-hidden', 'true');
+    const copy = mapElement('span', 'map-milestone-copy');
+    copy.append(mapElement('span', 'map-milestone-title', item.title));
+    copy.append(mapElement('span', 'map-milestone-text', item.done
+      ? `Alcançado em ${formatPlanDate(item.date)}`
+      : item === next ? 'Próximo' : 'Mais adiante'));
+    row.append(seal, copy);
+    return row;
+  }));
+}
+
+/**
+ * Livros por Testamento: nome, capítulos lidos e uma barrinha. Tocar abre os capítulos do livro.
+ * @param {ReturnType<typeof summarizeReadingMap>} summary Resumo.
+ * @returns {void}
+ */
+function renderMapBooks(summary) {
+  elements.mapBooks.replaceChildren(...summary.testaments.map((group) => {
+    const section = mapElement('section', 'map-testament');
+    const titleId = `map-testament-${group.id}`;
+    section.setAttribute('aria-labelledby', titleId);
+    const heading = mapElement('div', 'map-testament-heading');
+    const title = mapElement('h2', 'map-section-title', group.title);
+    title.id = titleId;
+    heading.append(title, mapElement('span', 'map-testament-books', `${group.completeBooks} de ${group.books} livros completos`));
+    const list = mapElement('ul', 'map-book-grid');
+    for (const book of summary.books.filter((item) => item.testament === group.id)) {
+      const button = mapElement('button', `map-book${book.complete ? ' is-complete' : book.read ? ' is-started' : ''}`);
+      button.type = 'button';
+      button.dataset.book = book.id;
+      button.setAttribute('aria-label', `${book.name}: ${book.read} de ${chaptersLabel(book.total)} lidos${book.complete ? ', livro completo' : ''}`);
+      const bar = mapElement('span', 'map-book-bar');
+      const fill = document.createElement('span');
+      fill.style.width = `${book.total ? Math.round((book.read / book.total) * 100) : 0}%`;
+      bar.append(fill);
+      button.append(
+        mapElement('span', 'map-book-name', book.name),
+        mapElement('span', 'map-book-count', book.complete ? '✓' : `${book.read}/${book.total}`),
+        bar,
+      );
+      const item = document.createElement('li');
+      item.append(button);
+      list.append(item);
+    }
+    section.append(heading, list);
+    return section;
+  }));
+}
+
+/**
+ * Abre a janela com os capítulos de um livro.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function openMapBook(bookId) {
+  state.map.bookId = bookId;
+  renderMapBook(bookId);
+  if (!elements.mapBookDialog.open) {
+    elements.mapBookDialog.showModal();
+  }
+}
+
+/**
+ * Preenche a janela do livro: situação, barra, quadradinhos dos capítulos e o botão de continuar.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function renderMapBook(bookId) {
+  const book = state.map.summary?.books.find((item) => item.id === bookId);
+  if (!book) {
+    return;
+  }
+  elements.mapBookEyebrow.textContent = book.testament === 'nt' ? 'NOVO TESTAMENTO' : 'ANTIGO TESTAMENTO';
+  elements.mapBookTitle.textContent = book.name;
+  elements.mapBookStatus.textContent = book.complete
+    ? `Livro completo · terminado em ${formatPlanDate(book.completedOn)}`
+    : book.read
+      ? `${book.read} de ${chaptersLabel(book.total)} lidos`
+      : `${chaptersLabel(book.total)} · nenhum lido ainda`;
+  fillPlanBar(elements.mapBookBar, book.read, book.total);
+  elements.mapBookChapters.replaceChildren(...book.chapters.map((item) => {
+    const button = mapElement('button', `map-chapter${item.read ? ' is-read' : ''}`, String(item.chapter));
+    button.type = 'button';
+    button.dataset.chapter = String(item.chapter);
+    button.setAttribute('aria-label', item.read
+      ? `Capítulo ${item.chapter}, lido em ${formatPlanDate(item.first)}`
+      : `Capítulo ${item.chapter}, ainda não lido`);
+    const cell = document.createElement('li');
+    cell.append(button);
+    return cell;
+  }));
+  const next = book.nextChapter ?? book.chapters[0]?.chapter ?? 1;
+  elements.mapBookContinue.dataset.chapter = String(next);
+  elements.mapBookContinue.textContent = book.complete
+    ? `Ler de novo: ${book.name} ${next} →`
+    : `${book.read ? 'Continuar em' : 'Começar em'} ${book.name} ${next} →`;
+}
+
+/**
+ * Abre um capítulo do mapa no leitor.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @returns {Promise<void>}
+ */
+async function openMapChapter(bookId, chapter) {
+  if (!state.books.some((book) => book.id === bookId)) {
+    showStatus('Não foi possível abrir este capítulo agora. Confira a conexão e tente de novo.', true);
+    return;
+  }
+  elements.mapBookDialog.close();
+  activateView('reader');
+  if (await loadChapter(bookId, chapter)) {
+    elements.readerToolbar.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+}
+
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
@@ -5528,8 +6724,10 @@ initializeConnection();
 initializeInstall();
 initializeNotify();
 initializePlans();
+initializeListen();
 bindEvents();
 bindPlanEvents();
+bindMapEvents();
 initializeDailyVerse();
 initializeApp();
 registerServiceWorker();

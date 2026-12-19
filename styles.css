@@ -4972,6 +4972,879 @@ h1 {
 }
 
 /* ==========================================================================
+   Ouvir capítulo: botão no título do capítulo, versículo em destaque, player preso
+   embaixo da tela e janela "Voz e velocidade". Montagem em app.mjs; regras em src/listen.mjs.
+   ========================================================================== */
+
+/* Quantidade de versículos e botão "Ouvir", lado a lado no título do capítulo. */
+.chapter-heading-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.listen-chapter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 15px 0 11px;
+  border: 1px solid #d3dbd4;
+  border-radius: 999px;
+  background: #fffefa;
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 650;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.listen-chapter[hidden] {
+  display: none;
+}
+
+.listen-chapter svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.listen-chapter:hover {
+  border-color: #b9c8bc;
+  background: #f2f6f1;
+}
+
+/* Este capítulo está sendo ouvido (tocando ou pausado). */
+.listen-chapter.is-active {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+}
+
+/* Versículo que a voz está lendo agora. */
+.verse-row.is-speaking {
+  margin: 0 -12px;
+  padding-right: 12px;
+  padding-left: 12px;
+  border-radius: 7px;
+  background: #eef4ec;
+  box-shadow: inset 3px 0 0 var(--green);
+}
+
+.chat-piece.is-speaking {
+  border-radius: 4px;
+  background: rgba(53, 93, 75, 0.14);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .verse-row,
+  .chat-piece {
+    transition: background-color 220ms ease;
+  }
+}
+
+/* Player: centrado na área de leitura (à direita da barra lateral no computador). */
+.listen-player {
+  position: fixed;
+  z-index: 20;
+  right: 52px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: calc(252px + 52px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 10px 12px 10px 18px;
+  border: 1px solid #dfe5dc;
+  border-radius: 18px;
+  background: #fffefa;
+  box-shadow: 0 16px 40px rgba(37, 52, 45, 0.16);
+}
+
+.listen-player[hidden] {
+  display: none;
+}
+
+.listen-player-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.listen-player-title,
+.listen-player-status {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listen-player-title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.listen-player-status {
+  margin: 1px 0 7px;
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+.listen-progress {
+  overflow: hidden;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.listen-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 300ms ease;
+}
+
+.listen-player-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.listen-control {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #46574b;
+}
+
+.listen-control:hover:not(:disabled) {
+  background: #eef3ec;
+}
+
+.listen-control:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.listen-control svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Triângulos (tocar, anterior, próximo) cheios. */
+.listen-control svg path[d$="z"] {
+  fill: currentColor;
+}
+
+.listen-main {
+  width: 48px;
+  height: 48px;
+  background: var(--green);
+  color: #fffefa;
+}
+
+.listen-main:hover:not(:disabled) {
+  background: var(--green-dark);
+}
+
+.listen-main svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Tocando mostra "pausar"; pausado mostra "tocar". */
+.listen-icon-play,
+.listen-player.is-paused .listen-icon-pause {
+  display: none;
+}
+
+.listen-player.is-paused .listen-icon-play {
+  display: block;
+}
+
+/* Com o player aberto: espaço no fim da página e o aviso da ofensiva acima dele. */
+body.is-listening .main-content {
+  padding-bottom: 110px;
+}
+
+body.is-listening .streak-toast {
+  bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+/* Janela "Voz e velocidade". */
+.voice-group {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.voice-group legend {
+  margin: 0 0 8px;
+  padding: 0;
+  color: #6f6a5a;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.voice-speeds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.voice-list {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.voice-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.voice-option:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.voice-option:has(input:focus-visible) {
+  outline: 3px solid rgba(194, 139, 69, 0.48);
+  outline-offset: 2px;
+}
+
+.voice-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+/* Velocidades como botões lado a lado: a bolinha some, a caixa marcada mostra a escolha. */
+.voice-speeds .voice-option {
+  justify-content: center;
+  min-height: 54px;
+  padding: 6px;
+  text-align: center;
+}
+
+.voice-speeds .voice-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.voice-speeds .voice-option-text {
+  align-items: center;
+}
+
+.voice-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.voice-option-name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.voice-speeds .voice-option-name {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.voice-option-detail {
+  color: #6f776f;
+  font-size: 12.5px;
+}
+
+.voice-help {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #efe2c8;
+  border-radius: 12px;
+  background: #fbf5e9;
+  color: #5d4a2c;
+  font-size: 14px;
+}
+
+.voice-help[hidden],
+.voice-help-steps[hidden],
+.voice-check[hidden] {
+  display: none;
+}
+
+.voice-help-text {
+  margin: 0;
+}
+
+.voice-help-steps {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.voice-options {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.voice-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.voice-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.voice-actions {
+  justify-content: space-between;
+}
+
+@media (max-width: 1000px) {
+  .listen-player {
+    right: 30px;
+    left: calc(215px + 30px);
+  }
+}
+
+@media (max-width: 720px) {
+  /* No celular, o título vira uma grade: a linha "BÍBLIA PORTUGUESA MUNDIAL · BPM" ocupa a largura toda
+     e o botão "Ouvir" fica ao lado do nome do capítulo, com a quantidade de versículos em cima dele. */
+  .chapter-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+  }
+
+  .chapter-heading > div:not(.chapter-heading-side) {
+    display: contents;
+  }
+
+  .chapter-heading .eyebrow {
+    grid-column: 1 / -1;
+  }
+
+  .chapter-heading h2 {
+    grid-column: 1;
+  }
+
+  .chapter-heading-side {
+    grid-column: 2;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
+  .chapter-heading-side .chapter-position {
+    padding-bottom: 0;
+    line-height: 1.2;
+  }
+
+  .listen-player-status {
+    font-size: 12.5px;
+  }
+
+  .listen-chapter {
+    min-height: 36px;
+    padding-right: 13px;
+    font-size: 13px;
+  }
+
+  .listen-player {
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 8px;
+    gap: 8px;
+    padding: 8px 8px 8px 14px;
+    border-radius: 16px;
+  }
+
+  .listen-control {
+    width: 36px;
+    height: 36px;
+  }
+
+  .listen-main {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+@media (max-width: 420px) {
+  .listen-player-controls {
+    gap: 2px;
+  }
+
+  .listen-control {
+    width: 34px;
+    height: 34px;
+  }
+
+  .listen-main {
+    width: 44px;
+    height: 44px;
+  }
+
+  .voice-speeds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   Mapa da leitura: total lido, marcos e livros (montagem em app.mjs; contas em src/reading-map.mjs).
+   ========================================================================== */
+
+.map-loading {
+  color: var(--muted);
+}
+
+.map-loading[hidden],
+.map-summary[hidden],
+.map-milestones[hidden] {
+  display: none;
+}
+
+.map-summary {
+  margin: 0 0 24px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.map-summary .eyebrow {
+  margin-bottom: 4px;
+}
+
+.map-total {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.map-total-count {
+  margin-right: 2px;
+  color: var(--green-dark);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+
+.map-total-bar {
+  height: 10px;
+  border-radius: 6px;
+}
+
+.map-total-note {
+  margin: 10px 0 0;
+  color: #5f6a60;
+  font-size: 14px;
+}
+
+.map-testaments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 18px 0 0;
+}
+
+.map-testament-stat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 5px 8px;
+}
+
+.map-testament-name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.map-testament-count {
+  margin: 0;
+  color: #5f6a60;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-testament-stat .plan-progress-bar {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.map-milestones {
+  margin: 0 0 28px;
+}
+
+.map-section-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 22px;
+}
+
+.map-next {
+  margin: 6px 0 14px;
+  color: #4f5a50;
+  font-size: 15px;
+}
+
+.map-milestone-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-milestone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+/* Selo do marco: tracejado enquanto falta, dourado com ✓ quando alcançado. */
+.map-seal {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px dashed #d5d2c6;
+  border-radius: 50%;
+}
+
+.map-milestone.is-done .map-seal {
+  border: 0;
+  background: var(--gold);
+}
+
+.map-milestone.is-done .map-seal::before {
+  width: 11px;
+  height: 6px;
+  border-bottom: 2.5px solid #fffefa;
+  border-left: 2.5px solid #fffefa;
+  content: "";
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+.map-milestone.is-next {
+  border-color: #e4cfa6;
+  background: #fdf8ee;
+}
+
+.map-milestone.is-next .map-seal {
+  border-color: var(--gold);
+}
+
+.map-milestone:not(.is-done):not(.is-next) {
+  opacity: 0.72;
+}
+
+.map-milestone-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.map-milestone-title {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.map-milestone-text {
+  color: #7a8077;
+  font-size: 12.5px;
+}
+
+.map-testament {
+  margin: 0 0 28px;
+}
+
+.map-testament-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.map-testament-books {
+  color: #7a8077;
+  font-size: 13px;
+}
+
+.map-book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 8px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition: border-color 150ms ease;
+}
+
+.map-book:hover {
+  border-color: #cfd8cc;
+}
+
+.map-book-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-book-count {
+  color: #7a8077;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-book-bar {
+  display: block;
+  overflow: hidden;
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.map-book-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+}
+
+/* Livro ainda não começado: nome mais apagado. Completo: fundo verde claro e ✓. */
+.map-book:not(.is-started):not(.is-complete) .map-book-name {
+  color: #6f776f;
+  font-weight: 600;
+}
+
+.map-book.is-complete {
+  border-color: #b9d1bf;
+  background: var(--green-soft);
+}
+
+.map-book.is-complete .map-book-count {
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Janela do livro: quadradinhos dos capítulos. */
+.map-book-status {
+  margin: 12px 0 8px;
+  color: #4f5a50;
+}
+
+.map-chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+  max-height: 46vh;
+  margin: 16px 0 10px;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.map-chapter {
+  width: 100%;
+  min-height: 42px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: #5f6a60;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-chapter:hover {
+  border-color: var(--green);
+}
+
+.map-chapter.is-read {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+  font-weight: 700;
+}
+
+.map-book-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  color: #7a8077;
+  font-size: 13px;
+}
+
+.map-legend-read,
+.map-legend-unread {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.map-legend-read {
+  background: var(--green);
+}
+
+.map-legend-unread {
+  margin-left: 10px;
+  border: 1px solid #cfcbbd;
+}
+
+.map-book-sheet .plan-main-button {
+  width: 100%;
+}
+
+/* Atalho da janela da ofensiva para o mapa. */
+.streak-map {
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  /* Janela do livro no celular: a grade rola por dentro e o botão "Continuar" fica à vista. */
+  .map-chapter-grid {
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    max-height: 32vh;
+    margin-top: 12px;
+  }
+
+  .map-chapter {
+    min-height: 40px;
+  }
+
+  .map-book-legend {
+    margin-bottom: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .map-summary {
+    padding: 18px;
+  }
+
+  /* Marcos em duas colunas, mais compactos. */
+  .map-milestone-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .map-milestone {
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  .map-seal {
+    width: 26px;
+    height: 26px;
+  }
+
+  .map-milestone-title {
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+
+  .map-milestone-text {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .map-testaments {
+    grid-template-columns: 1fr;
+  }
+
+  .map-total-count {
+    font-size: 34px;
+  }
+}
+
+@media (max-width: 420px) {
+  .map-book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
    Modo noturno
    Ativado por data-theme="dark" na tag <html> (src/theme-boot.js e src/theme.mjs).
    Tons escuros e quentes, puxados para o verde do app, para cansar menos a vista à noite.
@@ -6068,4 +6941,173 @@ h1 {
 
 :root[data-theme="dark"] .notify-content-option span {
   color: var(--night-text);
+}
+
+/* ---------- Ouvir capítulo ---------- */
+
+:root[data-theme="dark"] .listen-chapter {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .listen-chapter:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .listen-chapter.is-active {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .verse-row.is-speaking {
+  background: #1e2b23;
+}
+
+:root[data-theme="dark"] .chat-piece.is-speaking {
+  background: rgba(143, 192, 160, 0.2);
+}
+
+:root[data-theme="dark"] .listen-player {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .listen-player-title {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .listen-player-status {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .listen-progress {
+  background: #313a35;
+}
+
+:root[data-theme="dark"] .listen-control {
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .listen-control:hover:not(:disabled) {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .listen-main {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .listen-main:hover:not(:disabled) {
+  background: var(--night-fill-hover);
+}
+
+:root[data-theme="dark"] .voice-group legend,
+:root[data-theme="dark"] .voice-option-detail {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .voice-option {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .voice-option:has(input:checked) {
+  border-color: var(--green);
+  background: #1e2b23;
+}
+
+:root[data-theme="dark"] .voice-help {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+  color: #ead3a3;
+}
+
+/* ---------- Mapa da leitura ---------- */
+
+:root[data-theme="dark"] .map-summary,
+:root[data-theme="dark"] .map-milestone,
+:root[data-theme="dark"] .map-book,
+:root[data-theme="dark"] .map-chapter {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .map-total,
+:root[data-theme="dark"] .map-section-title,
+:root[data-theme="dark"] .map-book {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .map-total-count {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .map-total-note,
+:root[data-theme="dark"] .map-testament-count,
+:root[data-theme="dark"] .map-next,
+:root[data-theme="dark"] .map-book-status {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .map-milestone-text,
+:root[data-theme="dark"] .map-testament-books,
+:root[data-theme="dark"] .map-book-count,
+:root[data-theme="dark"] .map-book-legend,
+:root[data-theme="dark"] .map-chapter {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .map-book:not(.is-started):not(.is-complete) .map-book-name {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .map-book:hover {
+  border-color: #3a453e;
+}
+
+:root[data-theme="dark"] .map-book-bar {
+  background: #2f3832;
+}
+
+:root[data-theme="dark"] .map-book.is-complete {
+  border-color: #33513e;
+  background: #1e2b23;
+}
+
+:root[data-theme="dark"] .map-book.is-complete .map-book-count {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .map-seal {
+  border-color: #4a524c;
+}
+
+:root[data-theme="dark"] .map-milestone.is-next {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+}
+
+:root[data-theme="dark"] .map-milestone.is-next .map-seal {
+  border-color: var(--gold);
+}
+
+:root[data-theme="dark"] .map-milestone.is-done .map-seal::before {
+  border-color: #1a1f1c;
+}
+
+:root[data-theme="dark"] .map-chapter.is-read {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .map-legend-unread {
+  border-color: #4a524c;
+}
+
+:root[data-theme="dark"] .map-legend-read {
+  background: var(--night-fill);
 }
