@@ -514,6 +514,8 @@ export function validateBackup(value, availableBookIds = null) {
     position: checkedPosition,
     // Planos de leitura (backups novos). A conferência detalhada é de src/plans.mjs (normalizePlanState).
     ...(value.plans && typeof value.plans === 'object' && !Array.isArray(value.plans) ? { plans: value.plans } : {}),
+    // Grupo de leitura (backups novos). A conferência detalhada é de src/group.mjs (normalizeGroupState).
+    ...(value.group && typeof value.group === 'object' && !Array.isArray(value.group) ? { group: value.group } : {}),
   };
 }
 
@@ -532,6 +534,7 @@ export function createBackup(data, exportedAt = new Date().toISOString()) {
     completedDays: [...data.completedDays],
     position: data.position ? { ...data.position } : null,
     ...(data.plans ? { plans: JSON.parse(JSON.stringify(data.plans)) } : {}),
+    ...(data.group ? { group: JSON.parse(JSON.stringify(data.group)) } : {}),
   };
 }
 

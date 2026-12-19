@@ -17,6 +17,13 @@ crons = ["*/30 * * * *"]
 binding = "SUBS"
 id = "1a4a450237af41f59d67e9431901a6e6"
 
+# Grupos de leitura. O id sai de: npx wrangler d1 create biblia-viva-grupos
+[[d1_databases]]
+binding = "GRUPOS"
+database_name = "biblia-viva-grupos"
+database_id = "60d858d9-5a95-4f40-bf63-2407f5dd5882"
+migrations_dir = "migrations"
+
 [vars]
 # Sites que podem ativar a notificação (o GitHub Pages e o servidor local do app).
 ALLOWED_ORIGINS = "https://mdsscml.github.io,http://localhost:4173,http://127.0.0.1:4173"

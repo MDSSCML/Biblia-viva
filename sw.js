@@ -51,6 +51,10 @@ const APP_FILES = [
   './src/plan-card.mjs',
   './src/listen.mjs',
   './src/reading-map.mjs',
+  './src/group-rules.mjs',
+  './src/group.mjs',
+  './src/group-store.mjs',
+  './src/group-api.mjs',
   './data/planos.json',
   './sw.js',
   './manifest.webmanifest',
@@ -107,6 +111,11 @@ const PLANS_URL = './data/planos.json';
 
 /** Lê o andamento dos planos no IndexedDB (no máximo 2 s). Sem IndexedDB ou com erro: null. */
 function readPlanState() {
+  return readStateKey(PLAN_STATE_KEY);
+}
+
+/** Lê uma chave da tabela "estado" no IndexedDB (no máximo 2 s). Sem IndexedDB ou com erro: null. */
+function readStateKey(key) {
   return new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') {
       resolve(null);
@@ -137,7 +146,7 @@ function readPlanState() {
     request.onsuccess = () => {
       const db = request.result;
       try {
-        const get = db.transaction(PLAN_DB_STORE, 'readonly').objectStore(PLAN_DB_STORE).get(PLAN_STATE_KEY);
+        const get = db.transaction(PLAN_DB_STORE, 'readonly').objectStore(PLAN_DB_STORE).get(key);
         get.onsuccess = () => {
           finish(get.result && typeof get.result === 'object' ? get.result : null);
           db.close();
@@ -190,7 +199,70 @@ async function todayPlanNotification() {
     const state = await readPlanState();
     if (!state || state.notifyMode !== 'plan' || !state.activeId) return null;
     const data = await readAppJson(PLANS_URL);
-    return planNotificationFor(state, data && data.plans, localDateKey(new Date()));
+    const notification = planNotificationFor(state, data && data.plans, localDateKey(new Date()));
+    if (!notification) return null;
+    // Plano do grupo de leitura: o nome do grupo no título e quem já leu hoje no texto.
+    const summary = await todayGroupSummary(state.activeId);
+    if (!summary) return notification;
+    const line = groupLineFor(summary);
+    return {
+      ...notification,
+      title: notification.title.replace(/ · .*$/, ` · ${summary.nome}`),
+      body: line ? `${notification.body} ${line}` : notification.body,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- Grupo de leitura na notificação ----------
+ * O grupo fica no IndexedDB, na mesma tabela, chave "grupo" (src/group-store.mjs). Com o plano do
+ * grupo ativo, a notificação pergunta ao servidor quem já leu hoje (/grupos/resumo, no máximo 3 s).
+ * Sem internet ou com erro, a notificação sai igual, sem a linha do grupo.
+ */
+const GROUP_STATE_KEY = 'grupo';
+const GROUP_SUMMARY_TIMEOUT_MS = 3000;
+
+/** Junta nomes do jeito que se fala (regra de joinNames em src/group-rules.mjs). */
+function joinNamesFor(names, max = 3) {
+  const list = names.filter(Boolean);
+  if (list.length <= 1) return list[0] || '';
+  if (list.length <= max) return `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`;
+  return `${list.slice(0, max).join(', ')} e mais ${list.length - max}`;
+}
+
+/** Linha do grupo na notificação (regra de groupNotificationLine em src/group.mjs; há teste comparando). */
+function groupLineFor(summary) {
+  if (!summary || summary.fase !== 'lendo' || summary.voceLeu || !Array.isArray(summary.leramHoje) || !summary.leramHoje.length) return '';
+  return `${joinNamesFor(summary.leramHoje)} já ${summary.leramHoje.length === 1 ? 'leu' : 'leram'} hoje.`;
+}
+
+/** Resumo do grupo para a notificação, ou null (sem grupo, outro plano, sem internet...). */
+async function todayGroupSummary(planId) {
+  try {
+    const group = await readStateKey(GROUP_STATE_KEY);
+    const grupo = group && group.grupo;
+    const membro = group && group.membro;
+    if (!grupo || !membro || grupo.plano !== planId || !(group.alinhado >= grupo.rodada)) return null;
+    const server = typeof group.servidor === 'string' ? group.servidor.replace(/\/+$/, '') : '';
+    if (!/^https:\/\//.test(server)) return null;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => controller && controller.abort(), GROUP_SUMMARY_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${server}/grupos/resumo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grupo: grupo.id, membro: membro.id, chave: membro.chave }),
+        signal: controller ? controller.signal : undefined,
+        credentials: 'omit',
+        cache: 'no-store',
+      });
+      if (!response.ok) return null;
+      const summary = await response.json();
+      return summary && summary.plano === planId && typeof summary.nome === 'string' ? summary : null;
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return null;
   }

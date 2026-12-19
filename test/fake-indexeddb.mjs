@@ -1,5 +1,5 @@
 // IndexedDB falso para os testes dos planos (app e sw.js).
-/** IndexedDB falso, só com o que o app e o sw.js usam (open, transaction, get, put). */
+/** IndexedDB falso, só com o que o app e o sw.js usam (open, transaction, get, put, delete). */
 export function fakeIndexedDB() {
   const stores = new Map();
   let version = 0;
@@ -22,6 +22,7 @@ export function fakeIndexedDB() {
       transaction.objectStore = () => ({
         get: (key) => respond({}, () => (map.has(key) ? structuredClone(map.get(key)) : undefined)),
         put: (value, key) => respond({}, () => { map.set(key, structuredClone(value)); return key; }),
+        delete: (key) => respond({}, () => { map.delete(key); }),
       });
       return transaction;
     },

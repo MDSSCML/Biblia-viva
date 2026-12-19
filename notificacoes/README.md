@@ -1,6 +1,6 @@
 # Servidor de notificações da Bíblia Viva
 
-Este servidor é um Cloudflare Worker gratuito. Ele envia a notificação diária "Hora da Palavra" no horário que cada pessoa escolheu no app.
+Este servidor é um Cloudflare Worker gratuito. Ele envia a notificação diária "Hora da Palavra" no horário que cada pessoa escolheu no app e guarda os **grupos de leitura** (veja [Grupos de leitura](#grupos-de-leitura-banco-d1)).
 
 ## Como funciona
 
@@ -16,6 +16,9 @@ Este servidor é um Cloudflare Worker gratuito. Ele envia a notificação diári
 - `src/validate.mjs`: a validação do que chega.
 - `src/schedule.mjs`: o cálculo do horário em cada fuso.
 - `src/webpush.mjs`: a assinatura VAPID e o envio.
+- `src/groups.mjs`: as rotas dos grupos de leitura (`/grupos/...`) e a limpeza diária dos grupos parados.
+- `migrations/0001_grupos.sql`: as tabelas dos grupos no banco D1.
+- `../src/group-rules.mjs`: regras dos grupos usadas pelo app e pelo Worker (por isso o `deploy` roda de dentro do repositório inteiro).
 - `tools/gerar-chaves-vapid.mjs`: gera as chaves.
 - `wrangler.toml`: a configuração.
 
@@ -111,6 +114,76 @@ Depois envie o app para o GitHub. Enquanto esses dois valores estiverem vazios, 
 - **`A chave VAPID privada não é par da pública`:** a chave pública do `wrangler.toml` (e do app) é de outra geração. Use as duas que saíram juntas do `npm run chaves`.
 - **A notificação não chegou no horário:** abra o endereço do Worker e confira se aparece `"chaveVapid":"ok"`. Depois procure a rodada daquele horário em Observabilidade.
 
+## Grupos de leitura (banco D1)
+
+Os grupos de leitura usam o mesmo Worker, com um banco **D1** (SQLite da Cloudflare, também gratuito). As inscrições das notificações continuam no KV.
+
+**O que fica guardado:** o nome do grupo, o plano e a data de começo; de cada pessoa, só o apelido, o dia em que entrou e a "chave" de acesso **embaralhada** (o banco guarda só o hash SHA-256; a chave de verdade fica no aparelho); quais dias do plano cada um leu e a hora; e os "Amém" do dia. Não há nome completo, e-mail, telefone nem IP.
+
+**Limpeza automática:** todo dia, na rodada das 06:00 UTC (03:00 em Brasília), o Worker apaga os grupos sem nenhum uso há 90 dias e os "Amém" com mais de 30 dias. Quando a última pessoa sai, o grupo some na hora.
+
+### Ligar os grupos (uma vez só)
+
+Rode no PowerShell, dentro da pasta `notificacoes`.
+
+**1. Criar o banco:**
+
+```powershell
+npx wrangler d1 create biblia-viva-grupos
+```
+
+O comando mostra um bloco com `database_id`. Se o wrangler perguntar se quer adicionar ao arquivo de configuração, responda **n**.
+
+**2. Colar no `wrangler.toml`**, logo depois do bloco `[[kv_namespaces]]`, trocando `COLE_AQUI_O_ID_DO_D1` pelo `database_id` do passo 1 (esse id não é segredo):
+
+```toml
+# Grupos de leitura. O id sai de: npx wrangler d1 create biblia-viva-grupos
+[[d1_databases]]
+binding = "GRUPOS"
+database_name = "biblia-viva-grupos"
+database_id = "COLE_AQUI_O_ID_DO_D1"
+migrations_dir = "migrations"
+```
+
+**3. Criar as tabelas no banco da Cloudflare:**
+
+```powershell
+npx wrangler d1 migrations apply biblia-viva-grupos --remote
+```
+
+Responda **y** quando ele perguntar. Devem aparecer as linhas com `0001_grupos.sql` e ✅.
+
+**4. Publicar o Worker de novo:**
+
+```powershell
+npx wrangler deploy
+```
+
+**5. Conferir:** abra o endereço do Worker. Deve aparecer `"grupos":"ok"`.
+- **`ausente`:** o bloco `[[d1_databases]]` não está no `wrangler.toml` (ou o `binding` não é `GRUPOS`). Confira e rode o `deploy` de novo.
+- **`sem-tabelas`:** faltou o passo 3.
+
+No app não há nada para configurar: os grupos usam o mesmo `workerUrl` de `src/notify-config.mjs`. Enquanto ele estiver vazio, o botão "Ler com amigos" não aparece.
+
+### Rotas dos grupos
+
+Todas são `POST` com JSON, só das origens de `ALLOWED_ORIGINS`, com no máximo 4 KB. Quem pede acesso manda `grupo`, `membro` e `chave`.
+
+| Rota | O que faz |
+|---|---|
+| `/grupos/criar` | cria o grupo (nome, plano, começo de hoje até 30 dias, fuso, apelido) e devolve a chave de quem criou |
+| `/grupos/convite` | mostra o convite pelo código (nome, plano, dia, quem já está) |
+| `/grupos/entrar` | entra pelo código, com um apelido que ninguém do grupo usa; no máximo 30 pessoas |
+| `/grupos/ver` | a tela do grupo: quem leu hoje, "Amém" e os últimos 7 dias |
+| `/grupos/ler` | marca um dia do plano como lido |
+| `/grupos/amem` | diz ou desfaz "Amém" para quem já leu hoje |
+| `/grupos/apelido` | troca o próprio apelido |
+| `/grupos/convites` | abre ou fecha o convite (só quem criou) |
+| `/grupos/remover` | tira alguém do grupo (só quem criou) |
+| `/grupos/sair` | sai do grupo; se quem criou sai, o grupo passa para quem entrou primeiro depois; a última pessoa apaga o grupo |
+| `/grupos/plano` | troca o plano do grupo quando o anterior terminou (só quem criou) |
+| `/grupos/resumo` | resumo curto para a notificação do dia ("Bia e Ana já leram hoje.") |
+
 ## Mudanças depois
 
 - **Novo site ou outro endereço:** inclua a origem em `ALLOWED_ORIGINS` no `wrangler.toml` e rode `npx wrangler deploy`.
@@ -125,6 +198,12 @@ Crie o arquivo `notificacoes/.dev.vars` com a chave privada entre aspas simples.
 VAPID_PRIVATE_JWK=A_CHAVE_PRIVADA_DE_43_CARACTERES
 ```
 
+Para os grupos de leitura, crie as tabelas no banco local (uma vez só; fica em `notificacoes/.wrangler`, fora do Git):
+
+```powershell
+npx wrangler d1 migrations apply biblia-viva-grupos --local
+```
+
 Depois rode:
 
 ```powershell
@@ -133,7 +212,7 @@ npm run dev
 
 Para disparar uma rodada na hora, abra `http://localhost:8787/__scheduled?cron=*/30+*+*+*+*`. No app local (`node server.mjs`), use `workerUrl: 'http://localhost:8787'`.
 
-Os testes automáticos do Worker ficam na raiz do app: `node --test test\notificacoes.test.mjs`.
+Os testes automáticos do Worker ficam na raiz do app: `node --test test\notificacoes.test.mjs test\grupos-servidor.test.mjs`.
 
 ## Limites do plano gratuito
 
@@ -141,6 +220,8 @@ Os testes automáticos do Worker ficam na raiz do app: `node --test test\notific
 - **Gravações no KV:** são até 1.000 por dia. Ativar ou mudar o horário gasta 1. A confirmação semanal do app só grava quando algo mudou.
 - **Pontualidade:** o aviso sai nos minutos 00 e 30, às vezes com segundos ou poucos minutos de atraso. No modo de economia de bateria, o celular pode atrasar a entrega.
 - **Som:** é o som de notificação do celular. No silencioso ou no "Não perturbe", a notificação aparece sem som.
+- **Grupos de leitura (D1):** o gratuito dá 5 milhões de linhas lidas e 100 mil linhas gravadas por dia, e 500 MB por banco. Num grupo cheio (30 pessoas), abrir a tela do grupo lê algumas centenas de linhas e marcar uma leitura grava menos de 10 (os índices contam). Dá para milhares de pessoas lendo todo dia. Se um dia o limite for atingido, os grupos param até a meia-noite UTC (21:00 em Brasília) e o app mostra "O servidor dos grupos chegou ao limite de uso de hoje"; a leitura feita nesse meio-tempo fica guardada no aparelho e vai depois.
+- **Pedidos ao Worker:** 100 mil por dia no gratuito, somando notificações e grupos. Abrir a tela do grupo faz 1 pedido; o app espera 20 segundos entre uma atualização automática e outra.
 
 ## Segurança
 
@@ -148,3 +229,4 @@ Os testes automáticos do Worker ficam na raiz do app: `node --test test\notific
 - O Worker aceita inscrições só de origens permitidas (`ALLOWED_ORIGINS`) e só com endereços dos serviços de notificação conhecidos, em https. Isso impede que ele seja usado para chamar outros sites.
 - Para mudar ou cancelar uma inscrição, é preciso o "auth" do próprio aparelho.
 - Um programa fora do navegador consegue imitar a origem. No pior caso, ele gasta gravações do KV, mas não envia nada a ninguém que não tenha ativado a notificação.
+- **Grupos:** o código do convite (8 letras e números, sem os que se confundem) só deixa ver o nome do grupo e os apelidos, e entrar. Todo o resto pede a chave do membro (32 bytes aleatórios); o banco guarda só o hash dela. Apelidos e nomes de grupo não aceitam links, e-mails nem números de telefone. Cada rota aceita só os campos esperados.

@@ -104,6 +104,20 @@ Na seção **Planos de leitura**, a pessoa escolhe um plano e lê poucos minutos
 - **Mudar os planos:** edite `PLANOS` em `tools/gerar-planos.mjs` e rode `node tools\gerar-planos.mjs`; ele gera `data/planos.json`. O teste confere tudo com a BPM. Para um plano de época, use `temporada` com a âncora (`pascoa`, `maes`, `pais` ou `natal`), os dias em que ele aparece (`de`, `ate`) e o dia ideal para começar (`inicio`, com `nomeInicio` opcional).
 - O antigo plano de 7 dias virou "Sete dias de esperança"; quem já tinha dias concluídos continua de onde estava.
 
+## Grupo de leitura
+
+Amigos leem o mesmo plano, cada um no seu celular, e veem quem já leu hoje. Sem cadastro: cada pessoa entra só com um apelido.
+
+- **Criar:** na página de um plano, **Ler com amigos num grupo**. Escolhe o nome do grupo, quando começa (hoje, amanhã, a próxima segunda ou, nos planos de época, o dia ideal) e o apelido. O plano do grupo fica ativo neste aparelho, do Dia 1. Se havia outro plano em andamento, ele fica guardado; o app avisa antes.
+- **Convidar:** pelo WhatsApp ou copiando o link `?grupo=CÓDIGO`. Quem abre o link vê o grupo, o plano, o dia em que o grupo está e quem já entrou, escolhe um apelido e entra. Cabem 30 pessoas.
+- **Tela do grupo:** a leitura de hoje com o botão de ler; **Hoje no grupo**, com quem já leu e a hora (quem leu aparece primeiro), e o botão **Amém** para quem já leu; **Os dias até aqui**, com quantos leram cada um dos últimos 7 dias; convite; e as opções (trocar o apelido, sair; quem criou também pode parar de aceitar pessoas novas e tirar alguém). Ninguém aparece como atrasado: cada um lê no seu ritmo.
+- **Ler:** concluir o dia do plano do grupo, no leitor ou ouvindo, avisa o grupo sozinho. Sem internet, a leitura fica guardada e vai quando a conexão volta. O fim da leitura do dia diz "O grupo … já sabe que você leu hoje".
+- **Amém:** quem recebe vê um aviso ao abrir o app ("Bia e Ana disseram Amém pela sua leitura"), uma vez por pessoa e por dia. O Amém não manda notificação.
+- **Na tela inicial:** o cartão do plano ganha a faixa "Grupo … · 3 de 5 já leram hoje", que abre o grupo.
+- **Notificação:** com o plano do grupo em andamento, a notificação diária traz o nome do grupo e quem já leu ("Dia 3 de 16 · Célula da quinta" / "Marcos 3 · 3 min. Bia e Ana já leram hoje."). Sem internet, ela sai igual, sem essa linha.
+- **Depois do plano:** quem criou escolhe o próximo plano (na página de um plano, **Ler este plano com o grupo**). Os outros veem **Começar junto** na tela do grupo.
+- **Servidor:** o mesmo Worker das notificações, com um banco D1 gratuito da Cloudflare. Para ligar, siga [notificacoes/README.md](notificacoes/README.md#grupos-de-leitura-banco-d1). Enquanto `workerUrl` estiver vazio em `src/notify-config.mjs`, nada do grupo aparece.
+
 ## Proteção contra ferramentas do desenvolvedor
 
 O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.
@@ -164,6 +178,8 @@ A leitura em voz alta de "Como você está hoje?" usa o sintetizador de voz do p
 
 Nos **planos de leitura**, o andamento fica só neste navegador: no IndexedDB (banco `biblia-viva`, tabela `estado`, chave `planos`), que a notificação lê no próprio aparelho, e numa cópia no `localStorage` (chave `biblia-viva:planos-v1`). Nada do plano é enviado a servidor algum; o backup inclui os planos.
 
+No **grupo de leitura**, o servidor do projeto (o mesmo Worker, com um banco D1 da Cloudflare) guarda o nome do grupo, o plano, o apelido de cada pessoa, quais dias cada uma leu e a hora, e os "Amém" do dia. Não guarda nome completo, e-mail, telefone nem IP; apelidos e nomes de grupo não aceitam links, e-mails ou números de telefone. Neste navegador ficam o grupo e a chave de acesso da pessoa (IndexedDB, chave `grupo`, e `localStorage`, chave `biblia-viva:grupo-v1`); o servidor guarda só o hash da chave. O backup leva o grupo, com a chave: quem tiver o arquivo entra no grupo como você. Sair do grupo apaga o seu apelido e as suas leituras do servidor; grupos parados há 90 dias são apagados sozinhos.
+
 Na **notificação diária**, ao ativar, o servidor de notificações (Cloudflare Worker do próprio projeto) recebe o endereço de notificação criado pelo navegador, o código "auth" desse endereço, o horário e o fuso; nada mais. O serviço de notificações do aparelho (Google, Apple, Mozilla ou Microsoft) recebe só um aviso sem conteúdo, e o versículo é montado no próprio aparelho. **Desativar** apaga a inscrição no servidor e no aparelho. O que fica salvo neste navegador está na chave `biblia-viva:notify`.
 
 O cartão de versículo e o recorte opcional da foto são processados localmente no navegador, sem imagens externas. A foto escolhida só entra no PNG e a imagem ou o texto só é enviado quando a pessoa usuária confirma o menu de compartilhamento do dispositivo; também é possível baixar o PNG para anexá-lo manualmente. Favoritos, anotações e demais dados locais não são incluídos.
@@ -171,7 +187,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -192,5 +208,10 @@ node --check src\plan-store.mjs
 node --check src\plan-card.mjs
 node --check src\listen.mjs
 node --check src\reading-map.mjs
+node --check src\group-rules.mjs
+node --check src\group.mjs
+node --check src\group-store.mjs
+node --check src\group-api.mjs
+node --check notificacoes\src\groups.mjs
 node --check test\responsive-layout.test.mjs
 ```

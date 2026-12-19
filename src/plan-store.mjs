@@ -153,3 +153,42 @@ export async function writePlanState(state, { indexedDBImpl = globalThis.indexed
   }
   return saved;
 }
+
+/**
+ * Lê outra chave do mesmo banco (o grupo de leitura usa a chave "grupo").
+ * @param {string} key Chave.
+ * @param {{indexedDBImpl?: IDBFactory}} [options] Dependências.
+ * @returns {Promise<object|null>} Valor guardado ou null.
+ */
+export async function readDbKey(key, { indexedDBImpl = globalThis.indexedDB } = {}) {
+  const db = await openPlanDb(indexedDBImpl);
+  if (!db) return null;
+  try {
+    const value = await runTransaction(db, 'readonly', (store) => store.get(key));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Grava (ou apaga, com value null) outra chave do mesmo banco.
+ * @param {string} key Chave.
+ * @param {object|null} value Valor (cópia simples) ou null para apagar.
+ * @param {{indexedDBImpl?: IDBFactory}} [options] Dependências.
+ * @returns {Promise<boolean>} true se gravou.
+ */
+export async function writeDbKey(key, value, { indexedDBImpl = globalThis.indexedDB } = {}) {
+  const db = await openPlanDb(indexedDBImpl);
+  if (!db) return false;
+  try {
+    await runTransaction(db, 'readwrite', (store) => (value === null ? store.delete(key) : store.put(JSON.parse(JSON.stringify(value)), key)));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    db.close();
+  }
+}

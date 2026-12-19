@@ -277,6 +277,11 @@
               <button id="plan-day-end-secondary" class="text-button" type="button" hidden></button>
               <p id="plan-day-end-deep" class="plan-day-end-deep">Quer ir mais fundo? Toque no ✦ de um versículo de hoje para entender o contexto, as palavras e as ligações dele.</p>
               <p id="plan-day-end-tomorrow" class="plan-day-end-tomorrow" hidden></p>
+              <!-- Grupo de leitura: aviso de que o grupo já sabe (ou vai saber quando a internet voltar). -->
+              <div id="plan-day-end-group" class="plan-day-end-group" hidden>
+                <p id="plan-day-end-group-text" class="plan-day-end-group-text"></p>
+                <button id="plan-day-end-group-open" class="text-button" type="button">Ver o grupo</button>
+              </div>
             </div>
             <div class="reader-bottom-nav" aria-label="Navegação da leitura">
               <button id="back-to-top" class="text-button" type="button">↑ Voltar ao topo</button>
@@ -398,6 +403,11 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
                 Convidar pelo WhatsApp
               </a>
+              <!-- Grupo de leitura: criar um grupo com este plano (ou ver o grupo, se já está nele). -->
+              <button id="plan-detail-group" class="plan-invite-button plan-group-button" type="button" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.3 3-5.3 6-5.3s5.4 2 6 5.3"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.3c2.5.2 4.3 1.9 4.8 4.7"/></svg>
+                <span id="plan-detail-group-label">Ler com amigos num grupo</span>
+              </button>
               <p class="plan-detail-note">Sem cadastro. O andamento fica neste aparelho e conta para a sua ofensiva.</p>
               <div class="plan-detail-more">
                 <button id="plan-detail-now" class="text-button" type="button" hidden>Prefiro começar hoje</button>
@@ -409,6 +419,147 @@
               <h2 id="plan-days-title" class="plan-days-title">Os dias</h2>
               <ol id="plan-days-list" class="plan-days-list"></ol>
               <button id="plan-days-more" class="text-button plan-days-more" type="button" hidden></button>
+            </section>
+          </div>
+
+          <!-- Grupo de leitura: criar (ou escolher o próximo plano do grupo). Preenchido por app.mjs. -->
+          <div id="group-create" class="group-panel" hidden>
+            <button id="group-create-back" class="plan-back" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+              <span id="group-create-back-label">Voltar ao plano</span>
+            </button>
+            <div class="plan-hero">
+              <span class="plan-icon is-large is-green" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.3 3-5.3 6-5.3s5.4 2 6 5.3"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.3c2.5.2 4.3 1.9 4.8 4.7"/></svg></span>
+              <p id="group-create-eyebrow" class="eyebrow">LER COM AMIGOS</p>
+              <h1 id="group-create-title" tabindex="-1">Crie um grupo de leitura</h1>
+              <p id="group-create-intro" class="intro-copy">Todo mundo lê o mesmo capítulo no mesmo dia. Cada um vê quem já leu hoje e pode mandar um Amém para os outros.</p>
+            </div>
+            <div class="group-plan-chip">
+              <span id="group-create-plan-icon" class="plan-icon" aria-hidden="true"></span>
+              <span class="group-plan-chip-copy">
+                <span class="group-plan-chip-eyebrow">O PLANO DO GRUPO</span>
+                <span id="group-create-plan-title" class="group-plan-chip-title"></span>
+                <span id="group-create-plan-meta" class="group-plan-chip-meta"></span>
+              </span>
+            </div>
+            <form id="group-create-form" class="group-form" novalidate>
+              <div id="group-name-field" class="group-field">
+                <label for="group-name">Nome do grupo</label>
+                <input id="group-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ex.: Célula da quinta">
+              </div>
+              <fieldset class="group-field group-start">
+                <legend>Quando o grupo começa</legend>
+                <div id="group-start-options" class="group-start-options"></div>
+                <p class="group-help">Começar amanhã dá tempo de todo mundo entrar antes do Dia 1.</p>
+              </fieldset>
+              <div id="group-nickname-field" class="group-field">
+                <label for="group-nickname">Seu apelido no grupo</label>
+                <input id="group-nickname" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" aria-describedby="group-nickname-help">
+                <p id="group-nickname-help" class="group-help">É só isso que o grupo vê de você: o apelido e os dias que você leu.</p>
+              </div>
+              <p id="group-create-warning" class="group-warning" hidden></p>
+              <p id="group-create-error" class="group-error" role="alert" hidden></p>
+              <button id="group-create-submit" class="primary-button plan-main-button" type="submit">Criar grupo e convidar</button>
+            </form>
+            <p class="group-privacy">Sem cadastro, sem e-mail, sem telefone. O grupo guarda só os apelidos e quem leu cada dia. Grupos parados há 90 dias são apagados sozinhos.</p>
+          </div>
+
+          <!-- Grupo de leitura: convite aberto por um link ?grupo=CÓDIGO. -->
+          <div id="group-join" class="group-panel" hidden>
+            <p class="plan-invite-note">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+              <span>Você abriu um convite para um grupo de leitura.</span>
+            </p>
+            <p id="group-join-loading" class="empty-state" role="status">Abrindo o convite...</p>
+            <div id="group-join-content" class="group-join-content" hidden>
+              <div class="plan-hero">
+                <p class="eyebrow">CONVITE PARA UM GRUPO DE LEITURA</p>
+                <h1 id="group-join-title" tabindex="-1"></h1>
+                <p id="group-join-text" class="intro-copy"></p>
+              </div>
+              <dl class="plan-stats">
+                <div><dt>dias</dt><dd id="group-join-days"></dd></div>
+                <div><dt>por dia</dt><dd id="group-join-minutes"></dd></div>
+                <div><dt id="group-join-people-label">pessoas</dt><dd id="group-join-people"></dd></div>
+              </dl>
+              <p id="group-join-members" class="group-join-members"></p>
+              <p id="group-join-unavailable" class="group-warning" hidden></p>
+              <form id="group-join-form" class="group-form" novalidate>
+                <div class="group-field">
+                  <label for="group-join-nickname">Seu apelido no grupo</label>
+                  <input id="group-join-nickname" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" aria-describedby="group-join-help">
+                  <p id="group-join-help" class="group-help">O grupo vê só o seu apelido e os dias que você leu. Dá para sair quando quiser.</p>
+                </div>
+                <p id="group-join-warning" class="group-warning" hidden></p>
+                <p id="group-join-error" class="group-error" role="alert" hidden></p>
+                <button id="group-join-submit" class="primary-button plan-main-button" type="submit">Entrar no grupo</button>
+              </form>
+            </div>
+            <button id="group-join-cancel" class="text-button group-join-cancel" type="button">Agora não</button>
+          </div>
+
+          <!-- Grupo de leitura: a tela do grupo (quem leu hoje, Amém, os últimos dias, convite e opções). -->
+          <div id="group-view" class="group-panel" hidden>
+            <button id="group-back" class="plan-back" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+              Planos
+            </button>
+            <section id="group-created" class="group-created" aria-labelledby="group-created-title" hidden>
+              <span class="group-created-seal" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <p class="eyebrow">GRUPO CRIADO</p>
+              <h2 id="group-created-title">Agora chame quem vai ler com você</h2>
+              <p class="group-help">Quem abrir o link escolhe um apelido e entra. Cabem até 30 pessoas.</p>
+            </section>
+            <div class="group-heading">
+              <p class="eyebrow">GRUPO DE LEITURA</p>
+              <h1 id="group-title" tabindex="-1"></h1>
+              <p id="group-meta" class="group-meta"></p>
+            </div>
+            <p id="group-offline" class="group-warning" role="status" hidden></p>
+            <!-- Plano novo do grupo (ou o seu plano diferente do grupo): botão para começar junto. -->
+            <section id="group-sync" class="group-sync" aria-labelledby="group-sync-title" hidden>
+              <h2 id="group-sync-title"></h2>
+              <p id="group-sync-text"></p>
+              <button id="group-sync-action" class="primary-button plan-main-button" type="button"></button>
+            </section>
+            <section id="group-today" class="group-today" aria-labelledby="group-today-title">
+              <p id="group-today-eyebrow" class="group-today-eyebrow"></p>
+              <h2 id="group-today-title"></h2>
+              <p id="group-today-text" class="group-today-text"></p>
+              <button id="group-today-action" class="group-today-button" type="button" hidden></button>
+            </section>
+            <section class="group-members-section" aria-labelledby="group-members-title">
+              <div class="group-section-head">
+                <h2 id="group-members-title" class="group-section-title">HOJE NO GRUPO</h2>
+                <span id="group-members-count" class="group-members-count"></span>
+              </div>
+              <div id="group-members-bar" class="group-members-bar" role="img"></div>
+              <ul id="group-members" class="group-members"></ul>
+              <p id="group-members-note" class="group-help">Ninguém aparece como atrasado. Quem perde um dia continua de onde parou; o grupo só mostra quem já leu.</p>
+            </section>
+            <section id="group-days-section" class="group-days-section" aria-labelledby="group-days-title" hidden>
+              <h2 id="group-days-title" class="group-section-title">OS DIAS ATÉ AQUI</h2>
+              <div id="group-days" class="group-days"></div>
+            </section>
+            <section class="group-invite" aria-labelledby="group-invite-title">
+              <h2 id="group-invite-title" class="group-section-title">CONVIDAR</h2>
+              <p id="group-invite-text" class="group-invite-text"></p>
+              <a id="group-invite-whatsapp" class="primary-button plan-main-button group-whatsapp" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
+                Convidar pelo WhatsApp
+              </a>
+              <button id="group-invite-copy" class="plan-invite-button" type="button">Copiar link do convite</button>
+              <p id="group-invite-closed" class="group-help" hidden>O convite está fechado: ninguém novo entra até ele ser aberto de novo.</p>
+            </section>
+            <section class="group-options" aria-labelledby="group-options-title">
+              <h2 id="group-options-title" class="group-section-title">OPÇÕES DO GRUPO</h2>
+              <div class="group-options-list">
+                <button id="group-rename" class="group-option" type="button">Trocar meu apelido <span id="group-rename-current" class="group-option-value"></span></button>
+                <button id="group-toggle-invites" class="group-option" type="button" hidden></button>
+                <button id="group-manage" class="group-option" type="button" hidden>Tirar alguém do grupo</button>
+                <button id="group-leave" class="group-option is-danger" type="button">Sair do grupo</button>
+              </div>
+              <p id="group-options-note" class="group-help"></p>
             </section>
           </div>
         </section>
@@ -671,6 +822,42 @@
       </div>
       <h3 class="plan-done-next-title">E agora?</h3>
       <div id="plan-done-next" class="plan-done-next"></div>
+    </dialog>
+
+    <!-- Grupo de leitura: trocar o próprio apelido. -->
+    <dialog id="group-rename-dialog" class="note-dialog mood-sheet group-sheet" aria-labelledby="group-rename-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <form id="group-rename-form" method="dialog" novalidate>
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">GRUPO DE LEITURA</p>
+            <h2 id="group-rename-title">Trocar meu apelido</h2>
+          </div>
+          <button id="close-group-rename" class="icon-button" type="button" aria-label="Fechar">×</button>
+        </div>
+        <label for="group-rename-input" class="group-label">Apelido</label>
+        <input id="group-rename-input" type="text" maxlength="20" autocomplete="nickname" spellcheck="false">
+        <p id="group-rename-error" class="group-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="group-rename-cancel" class="secondary-button" type="button">Cancelar</button>
+          <button id="group-rename-save" class="primary-button" type="submit">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Grupo de leitura: quem criou tira alguém do grupo. -->
+    <dialog id="group-manage-dialog" class="note-dialog mood-sheet group-sheet" aria-labelledby="group-manage-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">GRUPO DE LEITURA</p>
+          <h2 id="group-manage-title">Tirar alguém do grupo</h2>
+        </div>
+        <button id="close-group-manage" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p class="group-help">Quem sair deixa de ver o grupo, e as leituras dessa pessoa somem da lista. Ela pode entrar de novo pelo convite, se ele estiver aberto.</p>
+      <ul id="group-manage-list" class="group-manage-list"></ul>
+      <p id="group-manage-error" class="group-error" role="alert" hidden></p>
     </dialog>
 
     <!-- Voz e velocidade do "Ouvir capítulo" (vale também para o "Ouvir" das emoções). As opções de

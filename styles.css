@@ -7111,3 +7111,980 @@ body.is-listening .streak-toast {
 :root[data-theme="dark"] .map-legend-read {
   background: var(--night-fill);
 }
+
+/* ---------- Grupo de leitura ----------
+   Criar o grupo (ou o próximo plano dele), entrar por um convite e a tela do grupo: quem leu hoje,
+   "Amém", os últimos dias, convite e opções. Ficam dentro da seção dos planos.
+   Marcação em index.html; montagem em app.mjs (renderGroupPanel e vizinhas). */
+
+.group-panel[hidden],
+.group-panel [hidden],
+.plan-group-button[hidden],
+.plan-day-end-group[hidden],
+.plan-status-group[hidden],
+.group-sheet [hidden] {
+  display: none;
+}
+
+.group-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 720px;
+}
+
+.group-panel h1:focus {
+  outline: none;
+}
+
+/* Plano do grupo, num cartão pequeno (tela de criar). */
+.group-plan-chip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.group-plan-chip-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.group-plan-chip-eyebrow,
+.group-section-title,
+.group-start legend,
+.group-field > label,
+.group-label {
+  color: #6f6a5a;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+}
+
+.group-field > label,
+.group-label,
+.group-start legend {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.group-plan-chip-title {
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+}
+
+.group-plan-chip-meta {
+  color: #5f6a60;
+  font-size: 14px;
+}
+
+/* Formulários (criar, entrar, trocar apelido). */
+.group-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.group-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group-field input,
+.group-sheet input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid #d5d2c6;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+}
+
+.group-field input:focus-visible,
+.group-sheet input[type="text"]:focus-visible {
+  border-color: var(--green);
+  outline: 3px solid rgba(53, 93, 75, 0.18);
+  outline-offset: 0;
+}
+
+.group-field.is-invalid input {
+  border-color: var(--rose);
+}
+
+.group-start-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.group-start-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 58px;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1.5px solid #d5d2c6;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.group-start-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.group-start-option strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.group-start-option span {
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+.group-start-option:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.group-start-option:has(input:focus-visible) {
+  outline: 3px solid rgba(194, 139, 69, 0.55);
+  outline-offset: 2px;
+}
+
+.group-help,
+.group-privacy {
+  margin: 0;
+  color: #5f6a60;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.group-privacy {
+  text-align: center;
+}
+
+.group-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #ead9b9;
+  border-radius: 12px;
+  background: #f6eedf;
+  color: #5c4520;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.group-error {
+  margin: 0;
+  color: #8a3b2e;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.group-form .plan-main-button {
+  width: 100%;
+  min-height: 50px;
+  font-size: 16px;
+}
+
+.group-form .plan-main-button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+/* Convite: dados do grupo, quem já está e o apelido. */
+.group-join-content:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.group-join-members {
+  margin: 0;
+  color: #4a554c;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.group-join-cancel {
+  align-self: center;
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* Grupo recém-criado. */
+.group-created {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid #cfe0d2;
+  border-radius: 18px;
+  background: var(--green-soft);
+  text-align: center;
+}
+
+.group-created h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.group-created .eyebrow {
+  margin: 0;
+}
+
+.group-created-seal {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.group-created-seal svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fffefa;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Cabeçalho da tela do grupo. */
+.group-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-heading .eyebrow,
+.group-heading h1 {
+  margin: 0;
+}
+
+.group-meta {
+  margin: 0;
+  color: #5f6a60;
+  font-size: 15px;
+}
+
+/* Plano novo do grupo: começar junto. */
+.group-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid #ead9b9;
+  border-radius: 18px;
+  background: #f6eedf;
+}
+
+.group-sync h2 {
+  margin: 0;
+  color: #4a3816;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.group-sync p {
+  margin: 0;
+  color: #5c4520;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.group-sync .plan-main-button {
+  margin-top: 6px;
+}
+
+/* "Hoje": cartão verde com a leitura. */
+.group-today {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 18px;
+  background: #2b4a3b;
+  color: #fffefa;
+}
+
+.group-today-eyebrow {
+  margin: 0;
+  color: #e2c08d;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+}
+
+.group-today h2 {
+  margin: 0;
+  color: #fffefa;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.group-today-text {
+  margin: 0;
+  color: #dfe8e1;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.group-today-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: #fffefa;
+  color: #2b4a3b;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.group-today-button:hover {
+  background: #f1efe6;
+}
+
+.group-today-button:focus-visible {
+  outline: 3px solid #e2c08d;
+  outline-offset: 2px;
+}
+
+/* Hoje no grupo. */
+.group-members-section,
+.group-days-section,
+.group-invite,
+.group-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.group-section-title {
+  margin: 0;
+  font-family: inherit;
+}
+
+.group-members-count {
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.group-members-bar {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
+.group-members-bar span {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.group-members-bar span.is-read {
+  background: var(--green);
+}
+
+.group-members {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-member {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.group-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #355d4b;
+  color: #fffefa;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.group-avatar.tone-1 { background: #8f6228; }
+.group-avatar.tone-2 { background: #765887; }
+.group-avatar.tone-3 { background: #56698a; }
+.group-avatar.tone-4 { background: #4b7563; }
+.group-avatar.tone-5 { background: #a44f47; }
+
+.group-member-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.group-member-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-member-name small {
+  color: #5f6a60;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.group-member-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #5f6a60;
+  font-size: 13px;
+}
+
+.group-member.is-read .group-member-status {
+  color: var(--green);
+}
+
+.group-member-status svg,
+.group-amen svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.group-amen {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid #cfd8cc;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.group-amen svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+.group-amen[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+}
+
+.group-amen:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* Améns que a sua leitura recebeu (na sua linha, sem botão). */
+.group-amen-received {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.group-amen-received svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Os dias até aqui. */
+.group-days {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.group-day-row {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-day-label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.group-day-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #ecebe3;
+}
+
+.group-day-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--green);
+}
+
+.group-day-count {
+  color: #5f6a60;
+  font-size: 13px;
+  text-align: right;
+}
+
+/* Convite e opções. */
+.group-invite-text {
+  margin: 0;
+  color: #4a554c;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.group-whatsapp {
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.group-whatsapp svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.group-whatsapp[hidden] {
+  display: none;
+}
+
+.group-options-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.group-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid #efede6;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-option:last-child {
+  border-bottom: 0;
+}
+
+.group-option:hover {
+  background: #f7f5ee;
+}
+
+.group-option:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.group-option-value {
+  overflow: hidden;
+  color: #5f6a60;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-option.is-danger {
+  color: #8a3b2e;
+}
+
+/* Janelas: trocar apelido e tirar alguém. */
+.group-sheet form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group-sheet .group-help {
+  margin: 4px 0 8px;
+}
+
+.group-manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-manage-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #efede6;
+}
+
+.group-manage-list li:last-child {
+  border-bottom: 0;
+}
+
+.group-manage-list .group-member-name {
+  flex: 1;
+}
+
+.group-manage-list .secondary-button {
+  min-height: 40px;
+  color: #8a3b2e;
+}
+
+/* Faixa do grupo no cartão do plano e linha no fim da leitura do dia. */
+.plan-status-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #cfe0d2;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-status-group svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-status-group span {
+  min-width: 0;
+  flex: 1;
+}
+
+.plan-day-end-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 50ch;
+  padding: 10px 16px 2px;
+  border-radius: 12px;
+  background: var(--green-soft);
+}
+
+.plan-day-end-group-text {
+  margin: 0;
+  color: #355d4b;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .group-panel {
+    gap: 18px;
+  }
+
+  .group-today h2 {
+    font-size: 24px;
+  }
+
+  .group-start-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .group-start-option {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .group-start-options {
+    grid-template-columns: 1fr;
+  }
+
+  .group-member {
+    flex-wrap: wrap;
+  }
+
+  .group-amen,
+  .group-amen-received {
+    margin-left: 52px;
+  }
+}
+
+/* Grupo de leitura no modo noturno. */
+:root[data-theme="dark"] .group-plan-chip,
+:root[data-theme="dark"] .group-start-option,
+:root[data-theme="dark"] .group-member,
+:root[data-theme="dark"] .group-days,
+:root[data-theme="dark"] .group-options-list,
+:root[data-theme="dark"] .group-field input,
+:root[data-theme="dark"] .group-sheet input[type="text"],
+:root[data-theme="dark"] .group-amen {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .group-field input,
+:root[data-theme="dark"] .group-sheet input[type="text"] {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .group-start-option:has(input:checked) {
+  border-color: var(--night-green-text);
+  background: var(--green-soft);
+  box-shadow: inset 0 0 0 1px var(--night-green-text);
+}
+
+:root[data-theme="dark"] .group-plan-chip-eyebrow,
+:root[data-theme="dark"] .group-section-title,
+:root[data-theme="dark"] .group-start legend,
+:root[data-theme="dark"] .group-field > label,
+:root[data-theme="dark"] .group-label {
+  color: #b3ab95;
+}
+
+:root[data-theme="dark"] .group-plan-chip-title,
+:root[data-theme="dark"] .group-start-option,
+:root[data-theme="dark"] .group-member-name,
+:root[data-theme="dark"] .group-day-label,
+:root[data-theme="dark"] .group-option,
+:root[data-theme="dark"] .group-created h2 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .group-plan-chip-meta,
+:root[data-theme="dark"] .group-start-option span,
+:root[data-theme="dark"] .group-help,
+:root[data-theme="dark"] .group-privacy,
+:root[data-theme="dark"] .group-meta,
+:root[data-theme="dark"] .group-member-status,
+:root[data-theme="dark"] .group-member-name small,
+:root[data-theme="dark"] .group-day-count,
+:root[data-theme="dark"] .group-option-value {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .group-join-members,
+:root[data-theme="dark"] .group-invite-text {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .group-members-count,
+:root[data-theme="dark"] .group-member.is-read .group-member-status,
+:root[data-theme="dark"] .group-amen,
+:root[data-theme="dark"] .group-amen-received,
+:root[data-theme="dark"] .group-join-cancel,
+:root[data-theme="dark"] .plan-day-end-group-text,
+:root[data-theme="dark"] .plan-status-group {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .group-amen[aria-pressed="true"] {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .group-members-bar span,
+:root[data-theme="dark"] .group-day-track {
+  background: var(--night-border);
+}
+
+:root[data-theme="dark"] .group-members-bar span.is-read,
+:root[data-theme="dark"] .group-day-fill {
+  background: #6fa384;
+}
+
+:root[data-theme="dark"] .group-today {
+  border: 1px solid #2f4a3c;
+  background: #1c2c24;
+}
+
+:root[data-theme="dark"] .group-today-eyebrow {
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .group-today h2 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .group-today-text {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .group-today-button {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .group-today-button:hover {
+  background: var(--night-fill-hover);
+}
+
+:root[data-theme="dark"] .group-created,
+:root[data-theme="dark"] .plan-status-group,
+:root[data-theme="dark"] .group-amen-received {
+  border-color: #2f4a3c;
+  background: var(--green-soft);
+}
+
+:root[data-theme="dark"] .group-created-seal {
+  background: var(--night-fill);
+}
+
+:root[data-theme="dark"] .group-warning,
+:root[data-theme="dark"] .group-sync {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .group-sync h2 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .group-sync p {
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .group-error,
+:root[data-theme="dark"] .group-option.is-danger,
+:root[data-theme="dark"] .group-manage-list .secondary-button {
+  color: var(--rose);
+}
+
+:root[data-theme="dark"] .group-option {
+  border-bottom-color: var(--night-divider);
+}
+
+:root[data-theme="dark"] .group-option:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .group-manage-list li {
+  border-bottom-color: var(--night-divider);
+}
+
+:root[data-theme="dark"] .plan-day-end-group {
+  background: var(--green-soft);
+}

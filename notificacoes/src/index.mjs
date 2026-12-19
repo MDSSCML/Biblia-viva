@@ -6,14 +6,17 @@
  * - POST /cancelar: apaga a inscrição (só com o "auth" do próprio aparelho).
  * - A cada 30 minutos (cron): manda o aviso para quem escolheu aquele horário, no fuso de cada um.
  *   O aviso vai sem conteúdo; o service worker do app mostra o versículo do dia.
+ * - POST /grupos/...: grupos de leitura com amigos, guardados no banco D1 (veja src/groups.mjs).
+ *   Uma vez por dia (rodada das 06:00 UTC), apaga os grupos parados há 90 dias.
  *
  * O que guarda (no KV, nos metadados de cada chave), e nada mais:
  *   e = endereço de notificação do aparelho, a = "auth" (para conferir o cancelamento),
  *   t = horário "HH:MM", z = fuso, d = dia da inscrição.
- * Sem nome, e-mail, IP ou leitura.
+ * Sem nome, e-mail, IP ou leitura. Os grupos ficam no D1 (env.GRUPOS), com apelidos e leituras do grupo.
  *
  * Configuração (wrangler.toml e segredos): veja notificacoes/README.md.
  */
+import { GROUP_ROUTES, groupsHealth, handleGroupRequest, isCleanupSlot, runGroupCleanup } from './groups.mjs';
 import { dueSubscriptions } from './schedule.mjs';
 import { parseCancel, parseSubscribe } from './validate.mjs';
 import { importVapidKeys, sendPush } from './webpush.mjs';
@@ -117,9 +120,11 @@ export async function handleRequest(request, env) {
     } catch {
       chaveVapid = env.VAPID_PRIVATE_JWK ? 'invalida' : 'ausente';
     }
-    return json(200, { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid });
+    // grupos: "ok", "ausente" (banco D1 não ligado) ou "sem-tabelas" (falta aplicar a migração).
+    return json(200, { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid, grupos: await groupsHealth(env) });
   }
-  if (!['/inscrever', '/cancelar'].includes(url.pathname)) return json(404, { error: 'Não encontrado.' });
+  const isGroupRoute = GROUP_ROUTES.includes(url.pathname);
+  if (!['/inscrever', '/cancelar'].includes(url.pathname) && !isGroupRoute) return json(404, { error: 'Não encontrado.' });
   // Só o próprio app (origens da lista) pode inscrever ou cancelar.
   if (!cors['Access-Control-Allow-Origin']) return json(403, { error: 'Origem não permitida.' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -127,6 +132,12 @@ export async function handleRequest(request, env) {
 
   const body = await readJson(request);
   if (body === undefined) return json(400, { error: 'Pedido inválido.' }, cors);
+
+  // Grupos de leitura (banco D1): as regras ficam em src/groups.mjs.
+  if (isGroupRoute) {
+    const result = await handleGroupRequest(url.pathname, body, env);
+    return json(result.status, result.body, cors);
+  }
 
   if (url.pathname === '/inscrever') {
     const parsed = parseSubscribe(body);
@@ -181,7 +192,7 @@ async function listSubscriptions(kv) {
  * @param {{env: object, scheduledTime: number, fetchImpl?: typeof fetch, log?: (summary: object) => void}} options Opções.
  * @returns {Promise<{due: number, sent: number, gone: number, failed: number, skipped: number}>} Resumo.
  */
-export async function runSchedule({ env, scheduledTime, fetchImpl = fetch, log = (summary) => console.log(JSON.stringify(summary)) }) {
+export async function runSchedule({ env, scheduledTime, fetchImpl = fetch, log = (summary) => console.log(JSON.stringify(summary)), reserved = 0 }) {
   const summary = { due: 0, sent: 0, gone: 0, failed: 0, skipped: 0 };
   const listed = await listSubscriptions(env.SUBS);
   const due = dueSubscriptions(listed.entries, scheduledTime);
@@ -192,7 +203,8 @@ export async function runSchedule({ env, scheduledTime, fetchImpl = fetch, log =
   }
   const vapid = await importVapidKeys({ privateJwk: env.VAPID_PRIVATE_JWK, publicKey: env.VAPID_PUBLIC_KEY });
   // Orçamento de pedidos desta execução: cada aviso e cada apagar gasta 1 (a listagem já gastou).
-  let budget = (Number(env.MAX_SUBREQUESTS) > 0 ? Number(env.MAX_SUBREQUESTS) : DEFAULT_MAX_SUBREQUESTS) - listed.calls;
+  // "reserved": pedidos já gastos nesta execução com outra coisa (a limpeza dos grupos).
+  let budget = (Number(env.MAX_SUBREQUESTS) > 0 ? Number(env.MAX_SUBREQUESTS) : DEFAULT_MAX_SUBREQUESTS) - listed.calls - reserved;
   const take = () => {
     if (budget <= 0) return false;
     budget -= 1;
@@ -232,6 +244,27 @@ export async function runSchedule({ env, scheduledTime, fetchImpl = fetch, log =
   return summary;
 }
 
+/**
+ * Uma execução do cron: na rodada das 06:00 UTC, primeiro a limpeza dos grupos (1 pedido ao banco),
+ * depois os avisos do horário. Uma falha na limpeza não impede os avisos.
+ * @param {object} env Variáveis.
+ * @param {number} scheduledTime Horário da rodada.
+ * @returns {Promise<object>} Resumo dos avisos.
+ */
+export async function runScheduled(env, scheduledTime) {
+  let reserved = 0;
+  if (env.GRUPOS && isCleanupSlot(scheduledTime)) {
+    reserved = 1;
+    try {
+      const removed = await runGroupCleanup(env.GRUPOS, scheduledTime);
+      console.log(JSON.stringify({ limpezaGrupos: new Date(scheduledTime).toISOString(), ...removed }));
+    } catch (error) {
+      console.error('Falha na limpeza dos grupos', error);
+    }
+  }
+  return runSchedule({ env, scheduledTime, reserved });
+}
+
 export default {
   async fetch(request, env) {
     try {
@@ -242,6 +275,6 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runSchedule({ env, scheduledTime: controller.scheduledTime }));
+    ctx.waitUntil(runScheduled(env, controller.scheduledTime));
   },
 };

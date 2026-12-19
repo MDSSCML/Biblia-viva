@@ -68,6 +68,43 @@ import {
 import { readPlanDb, readPlanMirror, writePlanState } from './plan-store.mjs';
 import { createPlanDoneCard, formatPlanDate, formatPlanDayMonth } from './plan-card.mjs';
 import {
+  GROUP_MAX_MEMBERS,
+  GROUP_START_MAX_AHEAD,
+  dateInZone,
+  daysBetweenKeys,
+  groupInviteLink,
+  groupPhase,
+  joinNames,
+  parseGroupLink,
+  validateGroupName,
+  validateNickname,
+} from './group-rules.mjs';
+import {
+  amenMessage,
+  applyGroupView,
+  avatarInitial,
+  avatarTone,
+  dropGroupReadings,
+  emptyGroupState,
+  groupBackup,
+  groupCredentials,
+  groupInviteMessage,
+  groupMemberRows,
+  groupStartChoices,
+  groupTodaySummary,
+  isInGroup,
+  joinedGroupState,
+  markAmensSeen,
+  needsPlanSync,
+  normalizeGroupState,
+  queueGroupReading,
+  startLabel,
+  unseenAmens,
+  withGroupInfo,
+} from './group.mjs';
+import { newestGroupState, readGroupDb, readGroupMirror, writeGroupState } from './group-store.mjs';
+import { createGroupApi, isGroupServer } from './group-api.mjs';
+import {
   drawPassages,
   emotions,
   formatPassageReference,
@@ -328,6 +365,90 @@ const elements = {
   planDayEndAction: document.querySelector('#plan-day-end-action'),
   planDayEndSecondary: document.querySelector('#plan-day-end-secondary'),
   planDayEndTomorrow: document.querySelector('#plan-day-end-tomorrow'),
+  // Grupo de leitura (telas dentro da seção dos planos e duas janelas).
+  planDetailGroup: document.querySelector('#plan-detail-group'),
+  planDetailGroupLabel: document.querySelector('#plan-detail-group-label'),
+  groupCreate: document.querySelector('#group-create'),
+  groupCreateBack: document.querySelector('#group-create-back'),
+  groupCreateBackLabel: document.querySelector('#group-create-back-label'),
+  groupCreateEyebrow: document.querySelector('#group-create-eyebrow'),
+  groupCreateTitle: document.querySelector('#group-create-title'),
+  groupCreateIntro: document.querySelector('#group-create-intro'),
+  groupCreatePlanIcon: document.querySelector('#group-create-plan-icon'),
+  groupCreatePlanTitle: document.querySelector('#group-create-plan-title'),
+  groupCreatePlanMeta: document.querySelector('#group-create-plan-meta'),
+  groupCreateForm: document.querySelector('#group-create-form'),
+  groupNameField: document.querySelector('#group-name-field'),
+  groupName: document.querySelector('#group-name'),
+  groupStartOptions: document.querySelector('#group-start-options'),
+  groupNicknameField: document.querySelector('#group-nickname-field'),
+  groupNickname: document.querySelector('#group-nickname'),
+  groupCreateWarning: document.querySelector('#group-create-warning'),
+  groupCreateError: document.querySelector('#group-create-error'),
+  groupCreateSubmit: document.querySelector('#group-create-submit'),
+  groupJoin: document.querySelector('#group-join'),
+  groupJoinLoading: document.querySelector('#group-join-loading'),
+  groupJoinContent: document.querySelector('#group-join-content'),
+  groupJoinTitle: document.querySelector('#group-join-title'),
+  groupJoinText: document.querySelector('#group-join-text'),
+  groupJoinDays: document.querySelector('#group-join-days'),
+  groupJoinMinutes: document.querySelector('#group-join-minutes'),
+  groupJoinPeopleLabel: document.querySelector('#group-join-people-label'),
+  groupJoinPeople: document.querySelector('#group-join-people'),
+  groupJoinMembers: document.querySelector('#group-join-members'),
+  groupJoinUnavailable: document.querySelector('#group-join-unavailable'),
+  groupJoinForm: document.querySelector('#group-join-form'),
+  groupJoinNickname: document.querySelector('#group-join-nickname'),
+  groupJoinWarning: document.querySelector('#group-join-warning'),
+  groupJoinError: document.querySelector('#group-join-error'),
+  groupJoinSubmit: document.querySelector('#group-join-submit'),
+  groupJoinCancel: document.querySelector('#group-join-cancel'),
+  groupView: document.querySelector('#group-view'),
+  groupBack: document.querySelector('#group-back'),
+  groupCreated: document.querySelector('#group-created'),
+  groupTitle: document.querySelector('#group-title'),
+  groupMeta: document.querySelector('#group-meta'),
+  groupOffline: document.querySelector('#group-offline'),
+  groupSync: document.querySelector('#group-sync'),
+  groupSyncTitle: document.querySelector('#group-sync-title'),
+  groupSyncText: document.querySelector('#group-sync-text'),
+  groupSyncAction: document.querySelector('#group-sync-action'),
+  groupToday: document.querySelector('#group-today'),
+  groupTodayEyebrow: document.querySelector('#group-today-eyebrow'),
+  groupTodayTitle: document.querySelector('#group-today-title'),
+  groupTodayText: document.querySelector('#group-today-text'),
+  groupTodayAction: document.querySelector('#group-today-action'),
+  groupMembersTitle: document.querySelector('#group-members-title'),
+  groupMembersCount: document.querySelector('#group-members-count'),
+  groupMembersBar: document.querySelector('#group-members-bar'),
+  groupMembers: document.querySelector('#group-members'),
+  groupMembersNote: document.querySelector('#group-members-note'),
+  groupDaysSection: document.querySelector('#group-days-section'),
+  groupDays: document.querySelector('#group-days'),
+  groupInviteText: document.querySelector('#group-invite-text'),
+  groupInviteWhatsapp: document.querySelector('#group-invite-whatsapp'),
+  groupInviteCopy: document.querySelector('#group-invite-copy'),
+  groupInviteClosed: document.querySelector('#group-invite-closed'),
+  groupRename: document.querySelector('#group-rename'),
+  groupRenameCurrent: document.querySelector('#group-rename-current'),
+  groupToggleInvites: document.querySelector('#group-toggle-invites'),
+  groupManage: document.querySelector('#group-manage'),
+  groupLeave: document.querySelector('#group-leave'),
+  groupOptionsNote: document.querySelector('#group-options-note'),
+  planDayEndGroup: document.querySelector('#plan-day-end-group'),
+  planDayEndGroupText: document.querySelector('#plan-day-end-group-text'),
+  planDayEndGroupOpen: document.querySelector('#plan-day-end-group-open'),
+  groupRenameDialog: document.querySelector('#group-rename-dialog'),
+  groupRenameForm: document.querySelector('#group-rename-form'),
+  closeGroupRename: document.querySelector('#close-group-rename'),
+  groupRenameInput: document.querySelector('#group-rename-input'),
+  groupRenameError: document.querySelector('#group-rename-error'),
+  groupRenameCancel: document.querySelector('#group-rename-cancel'),
+  groupRenameSave: document.querySelector('#group-rename-save'),
+  groupManageDialog: document.querySelector('#group-manage-dialog'),
+  closeGroupManage: document.querySelector('#close-group-manage'),
+  groupManageList: document.querySelector('#group-manage-list'),
+  groupManageError: document.querySelector('#group-manage-error'),
   planDoneDialog: document.querySelector('#plan-done-dialog'),
   planDoneTitle: document.querySelector('#plan-done-title'),
   planDoneText: document.querySelector('#plan-done-text'),
@@ -571,6 +692,26 @@ const state = {
   },
   // Mapa da leitura: resumo desenhado, livro aberto na janela de capítulos e versão que descarta desenhos atrasados.
   map: { summary: null, bookId: null, version: 0 },
+  // Grupo de leitura. data: estado guardado (src/group.mjs); panel: tela aberta na seção dos planos.
+  group: {
+    enabled: false,
+    ready: Promise.resolve(),
+    data: emptyGroupState(),
+    clients: new Map(),
+    panel: null,
+    createPlanId: null,
+    startChoice: 'amanha',
+    startKey: '',
+    invite: null,
+    busy: false,
+    optionBusy: false,
+    amenBusy: new Set(),
+    justCreated: false,
+    problem: null,
+    refreshing: null,
+    flushing: null,
+    lastRefresh: 0,
+  },
 };
 
 /**
@@ -896,6 +1037,8 @@ async function initializeApp() {
     const link = takeVerseLink();
     const params = new URLSearchParams(globalThis.location?.search ?? '');
     const planLink = params.has('plano') || params.has('leitura') ? (await state.plans.ready, takePlanLink()) : null;
+    // Convite para um grupo de leitura (?grupo=CÓDIGO).
+    const groupCode = params.has('grupo') ? takeGroupLink() : null;
     let loaded = false;
     if (planLink?.kind === 'reading') {
       const status = planStatus(state.plans.data, state.plans.list, planToday());
@@ -935,6 +1078,11 @@ async function initializeApp() {
     // Convite (ou leitura de um plano que não é o ativo): abre a página do plano.
     if (planLink && (planLink.kind === 'invite' || planStatus(state.plans.data, state.plans.list, planToday())?.plan.id !== planLink.planId)) {
       showPlanDetail(planLink.planId, { invite: planLink.kind === 'invite' });
+    }
+    if (groupCode) {
+      openGroupInvite(groupCode);
+    } else if (params.has('grupo')) {
+      showStatus('Este link de convite para grupo está incompleto. Peça o link de novo para quem convidou você.', true);
     }
   } catch (error) {
     console.error('[bible] Falha ao iniciar a leitura.', error);
@@ -2728,6 +2876,8 @@ function exportLocalBackup() {
     completedDays: legacy ? Array.from({ length: Math.min(legacy.done, 7) }, (_, index) => index + 1) : state.completedDays,
     position: state.position,
     plans: state.plans.data,
+    // Grupo de leitura: com ele, o backup leva também o acesso ao grupo (a chave do membro).
+    group: groupBackup(state.group.data),
   });
   const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(file);
@@ -2787,6 +2937,13 @@ async function importLocalBackup(file) {
       ? normalizePlanState(backup.plans, state.plans.list)
       : migrateLegacyProgress(emptyPlanState(), backup.completedDays, state.plans.list, planToday());
     await savePlans({ ...importedPlans, notifyMode: backup.plans ? importedPlans.notifyMode : state.plans.data.notifyMode });
+    // Grupo de leitura do backup (backup sem grupo não tira ninguém do grupo atual).
+    await state.group.ready;
+    const importedGroup = backup.group ? normalizeGroupState(backup.group) : null;
+    if (state.group.enabled && isInGroup(importedGroup)) {
+      await saveGroup({ ...importedGroup, pendentes: [], visao: null, visaoEm: null });
+      refreshGroup({ force: true });
+    }
 
     if (backup.position) {
       await loadChapter(backup.position.bookId, backup.position.chapter, { persistPosition: false });
@@ -5081,6 +5238,9 @@ function renderPlanStatusCard(container, place) {
   if (mood !== 'waiting') {
     container.append(createPlanProgress(progress.done, total, !status.finished && !status.doneToday));
   }
+  // Grupo de leitura deste plano: quantos já leram hoje (leva à tela do grupo).
+  const groupStrip = createPlanGroupStrip(plan);
+  if (groupStrip) container.append(groupStrip);
 
   const actions = planElement('div', 'plan-status-actions');
   if (['start', 'today', 'welcome-back'].includes(mood)) {
@@ -5107,6 +5267,12 @@ function renderPlanStatusCard(container, place) {
  * @returns {void}
  */
 function renderPlansView() {
+  // Tela do grupo aberta (criar, convite ou o grupo): ela toma o lugar do catálogo e da página do plano.
+  if (renderGroupPanel()) {
+    elements.plansCatalog.hidden = true;
+    elements.planDetail.hidden = true;
+    return;
+  }
   const detail = state.plans.detailId ? findPlan(state.plans.list, state.plans.detailId) : null;
   elements.plansCatalog.hidden = Boolean(detail);
   elements.planDetail.hidden = !detail;
@@ -5243,6 +5409,7 @@ function renderPlanDetail(plan) {
 
   const link = planInviteLink(appBaseUrl(), plan.id);
   elements.planDetailInvite.href = `https://wa.me/?text=${encodeURIComponent(planInviteMessage(plan, link))}`;
+  renderPlanGroupButton(plan);
   elements.planDetailRestart.hidden = !progress || progress.done === 0 || finished;
   elements.planDetailLeave.hidden = !isActive || finished;
 
@@ -5284,6 +5451,7 @@ function renderPlanDetail(plan) {
  */
 function showPlanDetail(planId, { invite = false } = {}) {
   if (!findPlan(state.plans.list, planId)) return;
+  state.group.panel = null;
   state.plans.detailId = planId;
   state.plans.daysExpanded = false;
   if (invite) state.plans.inviteId = planId;
@@ -5297,6 +5465,7 @@ function showPlanDetail(planId, { invite = false } = {}) {
  * @returns {void}
  */
 function showPlansCatalog() {
+  state.group.panel = null;
   state.plans.detailId = null;
   activateView('plan');
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -5443,6 +5612,7 @@ function renderPlanReading() {
     const notifyOn = state.notify.settings.enabled && state.plans.data.notifyMode === 'plan';
     elements.planDayEndTomorrow.textContent = `${done ? 'Amanhã' : 'Depois'}: ${tomorrow.label} · ${tomorrow.minutes} min.${notifyOn ? ` A notificação das ${formatNotifyTime(state.notify.settings.time)} já abre direto na leitura.` : ''}`;
   }
+  renderPlanDayEndGroup(plan, done);
 }
 
 /**
@@ -5456,6 +5626,8 @@ async function applyPlanResult(result) {
   if (result.completedDay) {
     // Concluir um dia do plano conta para a ofensiva de hoje (contar de novo no mesmo dia não faz nada).
     registerStreakReading();
+    // E, se o plano é o do grupo de leitura, o grupo fica sabendo.
+    reportGroupReading(planId, result.completedDay);
   }
   if (result.finishedPlan) openPlanDone(planId);
 }
@@ -5661,6 +5833,1346 @@ function takePlanLink() {
     }
   }
   return link;
+}
+
+// ===========================================================================
+// Grupo de leitura: amigos leem o mesmo plano, cada um no seu aparelho, e veem quem já leu hoje.
+// O servidor é o mesmo Worker das notificações (rotas /grupos/..., banco D1).
+// Regras em src/group.mjs e src/group-rules.mjs; conversa com o servidor em src/group-api.mjs;
+// armazenamento (IndexedDB + localStorage) em src/group-store.mjs.
+// Sem o servidor configurado em src/notify-config.mjs, nada do grupo aparece.
+// ===========================================================================
+
+/** Intervalo mínimo entre duas atualizações automáticas da tela do grupo (economiza o servidor). */
+const GROUP_REFRESH_MS = 20000;
+/** Último apelido usado: já vem preenchido no próximo grupo. */
+const GROUP_NICKNAME_KEY = 'biblia-viva:grupo-apelido';
+/** Desenhos usados no grupo (mesmo traço dos outros ícones do app). */
+const GROUP_ICONS = {
+  people: ['M5.8 8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0', 'M3 19.5c.6-3.3 3-5.3 6-5.3s5.4 2 6 5.3', 'M14.5 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0', 'M16.2 14.3c2.5.2 4.3 1.9 4.8 4.7'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
+  heart: ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
+};
+
+/**
+ * Cliente do servidor dos grupos. Usa o endereço guardado com o grupo (onde a chave do membro vale);
+ * sem grupo, o de src/notify-config.mjs.
+ * @param {string} [server] Endereço do Worker.
+ * @returns {Record<string, (body: object) => Promise<object>>} Rotas.
+ */
+function groupApi(server = state.group.data.servidor) {
+  const base = isGroupServer(server) ? server.replace(/\/+$/, '') : notifyConfig.workerUrl.replace(/\/+$/, '');
+  if (!state.group.clients.has(base)) state.group.clients.set(base, createGroupApi({ baseUrl: base }));
+  return state.group.clients.get(base);
+}
+
+/**
+ * Fuso horário do aparelho (o "hoje" do grupo é o do fuso de quem criou).
+ * @returns {string} Fuso IANA.
+ */
+function groupTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+  } catch {
+    return 'America/Sao_Paulo';
+  }
+}
+
+/**
+ * Hoje, dia e fase do grupo, pelo relógio deste aparelho no fuso do grupo.
+ * @param {object} [data] Estado do grupo.
+ * @returns {{today: string, dia: number, fase: 'antes'|'lendo'|'terminado'}} Situação.
+ */
+function groupNow(data = state.group.data) {
+  let today;
+  try {
+    today = dateInZone(Date.now(), data.grupo.fuso);
+  } catch {
+    today = planToday();
+  }
+  return { today, dia: daysBetweenKeys(data.grupo.inicio, today) + 1, fase: groupPhase(data.grupo, today) };
+}
+
+/**
+ * A última tela do grupo, valendo só para hoje: de outro dia, ninguém aparece como lido.
+ * @param {object} data Estado do grupo.
+ * @param {{today: string, dia: number, fase: string}} now Situação de hoje.
+ * @returns {object|null} Tela pronta para desenhar.
+ */
+function currentGroupView(data, now) {
+  const view = data.visao;
+  if (!view) return null;
+  if (view.grupo?.hoje === now.today) return view;
+  return {
+    ...view,
+    grupo: { ...view.grupo, hoje: now.today, dia: now.dia, fase: now.fase },
+    membros: (view.membros ?? []).map((member) => ({ ...member, hoje: null })),
+    amens: {},
+    meusAmens: [],
+    recebidos: [],
+  };
+}
+
+/**
+ * Hora local de uma leitura ("7:12").
+ * @param {string} iso Instante.
+ * @returns {string} Hora.
+ */
+function formatGroupTime(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', minute: '2-digit' }).format(date);
+}
+
+/**
+ * Quando a tela guardada foi atualizada ("às 7:12" ou "em 18 de dezembro").
+ * @param {string|null} iso Instante.
+ * @returns {string} Texto.
+ */
+function formatGroupWhen(iso) {
+  const date = new Date(iso ?? '');
+  if (Number.isNaN(date.getTime())) return '';
+  return dateKey(date) === planToday() ? `às ${formatGroupTime(iso)}` : `em ${formatPlanDayMonth(dateKey(date))}`;
+}
+
+/**
+ * "começa hoje", "começa amanhã" ou "começa em 21 de dezembro".
+ * @param {string} start Começo.
+ * @param {string} today Hoje.
+ * @returns {string} Texto.
+ */
+function groupStartText(start, today) {
+  const label = startLabel(start, today, formatPlanDayMonth);
+  return label === 'hoje' || label === 'amanhã' ? `começa ${label}` : `começa em ${label}`;
+}
+
+/**
+ * Data curta de uma opção de começo ("21 de dez.").
+ * @param {string} key Data.
+ * @returns {string} Texto.
+ */
+function formatGroupStartDate(key) {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' }).format(new Date(year, month - 1, day, 12));
+}
+
+/**
+ * Último apelido usado neste aparelho.
+ * @returns {string} Apelido ou vazio.
+ */
+function readLastNickname() {
+  try {
+    return localStorage.getItem(GROUP_NICKNAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Guarda o apelido para o próximo grupo.
+ * @param {string} value Apelido.
+ * @returns {void}
+ */
+function rememberNickname(value) {
+  try {
+    localStorage.setItem(GROUP_NICKNAME_KEY, value);
+  } catch {
+    // Sem armazenamento: o campo só não vem preenchido da próxima vez.
+  }
+}
+
+/**
+ * Ícone em SVG.
+ * @param {keyof GROUP_ICONS} name Ícone.
+ * @returns {SVGElement} Desenho.
+ */
+function groupIcon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const d of GROUP_ICONS[name]) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
+ * Carrega o grupo guardado (localStorage na hora, IndexedDB em seguida) e liga as atualizações.
+ * @returns {Promise<void>}
+ */
+function initializeGroup() {
+  if (!isGroupServer(notifyConfig.workerUrl)) {
+    state.group.ready = Promise.resolve();
+    return state.group.ready;
+  }
+  state.group.enabled = true;
+  state.group.ready = (async () => {
+    state.group.data = normalizeGroupState(readGroupMirror());
+    const fromDb = await readGroupDb();
+    state.group.data = normalizeGroupState(newestGroupState(fromDb, readGroupMirror()));
+    renderPlansEverywhere();
+  })();
+  // Atualiza ao abrir, quando a internet volta e quando o app volta para a tela.
+  state.group.ready.then(() => refreshGroup());
+  window.addEventListener('online', () => refreshGroup({ force: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshGroup();
+  });
+  return state.group.ready;
+}
+
+/**
+ * Guarda o grupo (IndexedDB + localStorage) e redesenha o que depende dele.
+ * @param {object} next Estado novo.
+ * @returns {Promise<void>}
+ */
+async function saveGroup(next) {
+  state.group.data = { ...next, updatedAt: new Date().toISOString() };
+  renderPlansEverywhere();
+  const saved = await writeGroupState(state.group.data);
+  if (!saved.db && !saved.storage) {
+    showStatus('O navegador não deixou salvar o grupo neste aparelho. Ele vale só enquanto esta página estiver aberta.', true);
+  }
+}
+
+/**
+ * Esquece o grupo neste aparelho (saiu, foi tirado ou o grupo foi apagado).
+ * @param {string} [message] Aviso para mostrar.
+ * @returns {Promise<void>}
+ */
+async function forgetGroup(message = '') {
+  const group = state.group;
+  if (group.panel === 'view' || group.panel === 'next') group.panel = null;
+  group.data = emptyGroupState();
+  group.justCreated = false;
+  group.problem = null;
+  if (elements.groupRenameDialog.open) elements.groupRenameDialog.close();
+  if (elements.groupManageDialog.open) elements.groupManageDialog.close();
+  renderPlansEverywhere();
+  await writeGroupState(null);
+  if (message) showStatus(message);
+}
+
+/**
+ * Erro de acesso: a pessoa não está mais no grupo (foi tirada, ou o grupo foi apagado). Esquece o grupo.
+ * @param {Error & {motivo?: string}} error Erro do servidor.
+ * @returns {Promise<boolean>} true quando era isso.
+ */
+async function handleGroupAccessError(error) {
+  if (error?.motivo !== 'sem-acesso' || !isInGroup(state.group.data)) return false;
+  await forgetGroup(`Você não faz mais parte do grupo “${state.group.data.grupo.nome}”. O andamento do plano continua neste aparelho.`);
+  return true;
+}
+
+/**
+ * Manda as leituras guardadas na fila (feitas sem internet, ou ainda não enviadas).
+ * @returns {Promise<void>} Rejeita com o erro que parou o envio (sem internet, por exemplo).
+ */
+function flushGroupReadings() {
+  const group = state.group;
+  if (group.flushing) return group.flushing;
+  group.flushing = (async () => {
+    if (!isInGroup(group.data) || !group.data.pendentes.length) return;
+    const groupId = group.data.grupo.id;
+    const done = [];
+    let failure = null;
+    for (const item of [...group.data.pendentes]) {
+      if (group.data.grupo?.id !== groupId) break;
+      try {
+        await groupApi().ler({ ...groupCredentials(group.data), rodada: item.rodada, dia: item.dia });
+        done.push(item);
+      } catch (error) {
+        // De outro plano do grupo (ou um dia que não existe mais): não vale mais, sai da fila.
+        if (error.motivo === 'outra-rodada' || error.motivo === 'invalido') {
+          done.push(item);
+          continue;
+        }
+        failure = error;
+        break;
+      }
+    }
+    if (done.length && group.data.grupo?.id === groupId) await saveGroup(dropGroupReadings(group.data, done));
+    if (failure) throw failure;
+  })().finally(() => {
+    group.flushing = null;
+  });
+  return group.flushing;
+}
+
+/**
+ * Busca a tela do grupo no servidor (depois de mandar as leituras da fila).
+ * @param {{force?: boolean}} [options] force: ignora o intervalo mínimo.
+ * @returns {Promise<void>}
+ */
+function refreshGroup({ force = false } = {}) {
+  const group = state.group;
+  if (!group.enabled || !isInGroup(group.data)) return Promise.resolve();
+  if (group.refreshing) return group.refreshing;
+  if (!force && Date.now() - group.lastRefresh < GROUP_REFRESH_MS) return Promise.resolve();
+  group.lastRefresh = Date.now();
+  group.refreshing = (async () => {
+    try {
+      await flushGroupReadings();
+      if (!isInGroup(group.data)) return;
+      const groupId = group.data.grupo.id;
+      const view = await groupApi().ver(groupCredentials(group.data));
+      if (group.data.grupo?.id !== groupId) return;
+      let next = applyGroupView(group.data, view, new Date().toISOString());
+      // "Amém" novos pela sua leitura de hoje: um aviso só, sem repetir.
+      const fresh = unseenAmens(next, view);
+      if (fresh.ids.length) {
+        showStreakToast(amenMessage(fresh.names));
+        next = markAmensSeen(next, view.grupo.hoje, fresh.ids);
+      }
+      group.problem = null;
+      await saveGroup(next);
+    } catch (error) {
+      if (!(await handleGroupAccessError(error))) {
+        group.problem = error?.motivo ?? 'rede';
+        renderPlansEverywhere();
+      }
+    } finally {
+      group.refreshing = null;
+    }
+  })();
+  return group.refreshing;
+}
+
+/**
+ * Um dia do plano foi concluído: se é o plano do grupo, a leitura vai para o grupo
+ * (na hora, ou quando a internet voltar).
+ * @param {string} planId Plano em que o dia foi concluído.
+ * @param {number} day Dia concluído.
+ * @returns {Promise<void>}
+ */
+async function reportGroupReading(planId, day) {
+  const data = state.group.data;
+  if (!state.group.enabled || !isInGroup(data) || planId !== data.grupo.plano || needsPlanSync(data)) return;
+  await saveGroup(queueGroupReading(data, day));
+  await refreshGroup({ force: true });
+}
+
+/**
+ * Andamento deste plano que vale continuar no grupo: já vinha sendo lido desde o começo do grupo
+ * (quem sai e volta, por exemplo). Fora isso, no grupo o plano começa do Dia 1.
+ * @param {object|undefined} progress Andamento do plano neste aparelho.
+ * @param {object} plan Plano.
+ * @param {string} start Começo do grupo.
+ * @returns {boolean} true para manter.
+ */
+function keepsGroupProgress(progress, plan, start) {
+  if (!progress || progress.done >= plan.days.length) return false;
+  const today = planToday();
+  const waiting = Boolean(progress.startsOn) && daysBetween(today, progress.startsOn) > 0;
+  return !waiting && daysBetween(today, start) <= 0 && progress.startedAt >= start;
+}
+
+/**
+ * Avisos antes de começar o plano do grupo: o plano atual fica guardado; o andamento deste recomeça.
+ * @param {object} plan Plano do grupo.
+ * @param {string} start Começo do grupo.
+ * @returns {string[]} Avisos.
+ */
+function groupPlanNotes(plan, start) {
+  const notes = [];
+  const status = planStatus(state.plans.data, state.plans.list, planToday());
+  if (status && status.plan.id !== plan.id && !status.finished && status.progress.done > 0) {
+    notes.push(`Seu plano atual, “${status.plan.title}”, fica guardado no Dia ${status.dayNumber}: dá para voltar a ele quando quiser.`);
+  }
+  const progress = state.plans.data.progress[plan.id];
+  if (progress && progress.done > 0 && progress.done < plan.days.length && !keepsGroupProgress(progress, plan, start)) {
+    notes.push(`Você já leu ${progress.done} ${progress.done === 1 ? 'dia' : 'dias'} deste plano. No grupo, todo mundo começa do Dia 1, então esse andamento recomeça.`);
+  }
+  return notes;
+}
+
+/**
+ * Prepara o plano deste aparelho para ler com o grupo: o plano do grupo fica ativo, do Dia 1
+ * (marcado para a data de começo, se ela ainda não chegou).
+ * @param {object} data Estado do grupo.
+ * @returns {Promise<object>} Estado do grupo com a rodada marcada como preparada.
+ */
+async function alignPlanWithGroup(data) {
+  await state.plans.ready;
+  const plan = findPlan(state.plans.list, data.grupo.plano);
+  // Plano que este aparelho não conhece (app desatualizado): fica para o botão "Começar junto".
+  if (!plan) return data;
+  const today = planToday();
+  const progress = state.plans.data.progress[plan.id];
+  let next;
+  if (daysBetween(today, data.grupo.inicio) > 0) {
+    next = startPlan(state.plans.data, state.plans.list, plan.id, today, { startsOn: data.grupo.inicio });
+  } else if (keepsGroupProgress(progress, plan, data.grupo.inicio)) {
+    next = startPlan(state.plans.data, state.plans.list, plan.id, today);
+  } else {
+    next = restartPlan(state.plans.data, state.plans.list, plan.id, today);
+  }
+  await savePlans(next);
+  return { ...data, alinhado: data.grupo.rodada };
+}
+
+/**
+ * Mostra uma tela do grupo dentro da seção de planos.
+ * @param {'create'|'next'|'join'|'view'} panel Tela.
+ * @returns {void}
+ */
+function showGroupPanel(panel) {
+  state.group.panel = panel;
+  activateView('plan');
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  const heading = panel === 'view' ? elements.groupTitle : panel === 'join' ? elements.groupJoinTitle : elements.groupCreateTitle;
+  heading.focus?.({ preventScroll: true });
+}
+
+/**
+ * Abre a tela do grupo e busca a versão mais nova.
+ * @returns {void}
+ */
+function openGroupView() {
+  showGroupPanel('view');
+  refreshGroup({ force: true });
+}
+
+/**
+ * Desenha a tela do grupo aberta (chamada por renderPlansView).
+ * @returns {boolean} false quando não há tela do grupo para mostrar (aí aparece o catálogo).
+ */
+function renderGroupPanel() {
+  const group = state.group;
+  let { panel } = group;
+  if ((panel === 'view' || panel === 'next') && !isInGroup(group.data)) panel = null;
+  if ((panel === 'create' || panel === 'next') && !findPlan(state.plans.list, group.createPlanId)) panel = null;
+  if (panel === 'join' && !group.invite) panel = null;
+  if (!group.enabled) panel = null;
+  group.panel = panel;
+  elements.groupCreate.hidden = panel !== 'create' && panel !== 'next';
+  elements.groupJoin.hidden = panel !== 'join';
+  elements.groupView.hidden = panel !== 'view';
+  if (panel === 'create' || panel === 'next') renderGroupCreate();
+  else if (panel === 'join') renderGroupJoin();
+  else if (panel === 'view') renderGroupView();
+  return Boolean(panel);
+}
+
+/**
+ * Botão "Ler com amigos" na página do plano.
+ * @param {object} plan Plano aberto.
+ * @returns {void}
+ */
+function renderPlanGroupButton(plan) {
+  const group = state.group;
+  elements.planDetailGroup.hidden = !group.enabled;
+  if (!group.enabled) return;
+  let action = 'create';
+  let label = 'Ler com amigos num grupo';
+  if (isInGroup(group.data)) {
+    const { grupo } = group.data;
+    if (grupo.plano !== plan.id && grupo.dono && groupNow().fase !== 'lendo') {
+      action = 'next';
+      label = `Ler este plano com o grupo ${grupo.nome}`;
+    } else {
+      action = 'view';
+      label = `Ver o grupo ${grupo.nome}`;
+    }
+  }
+  elements.planDetailGroup.dataset.action = action;
+  elements.planDetailGroupLabel.textContent = label;
+}
+
+/**
+ * Abre a tela de criar um grupo (ou de escolher o próximo plano do grupo).
+ * @param {string} planId Plano.
+ * @param {'create'|'next'} mode Criar ou próximo plano.
+ * @returns {void}
+ */
+function openGroupCreate(planId, mode) {
+  const group = state.group;
+  group.createPlanId = planId;
+  group.startChoice = 'amanha';
+  group.startKey = '';
+  group.busy = false;
+  showGroupError(elements.groupCreateError, '');
+  if (mode === 'create' && !elements.groupNickname.value) elements.groupNickname.value = readLastNickname();
+  showGroupPanel(mode);
+}
+
+/**
+ * Opções de começo: hoje, amanhã, a próxima segunda e, nos planos de época, o dia ideal.
+ * @param {object} plan Plano.
+ * @returns {Array<{id: string, label: string, date: string}>} Opções.
+ */
+function groupStartOptionsFor(plan) {
+  const today = planToday();
+  const choices = groupStartChoices(today);
+  const ideal = idealStart(plan, today);
+  const ahead = ideal ? daysBetween(today, ideal.date) : 0;
+  if (ideal && ahead > 1 && ahead <= GROUP_START_MAX_AHEAD && !choices.some((choice) => choice.date === ideal.date)) {
+    choices.push({ id: 'ideal', label: ideal.name || 'Dia ideal', date: ideal.date });
+  }
+  return choices;
+}
+
+/**
+ * Mostra (ou limpa) o erro de um formulário, marcando o campo com problema.
+ * @param {HTMLElement} target Parágrafo do erro.
+ * @param {string} message Erro (vazio limpa).
+ * @param {HTMLInputElement|null} [input] Campo com problema.
+ * @returns {void}
+ */
+function showGroupError(target, message, input = null) {
+  target.textContent = message;
+  target.hidden = !message;
+  for (const field of [elements.groupName, elements.groupNickname, elements.groupJoinNickname, elements.groupRenameInput]) {
+    field.removeAttribute('aria-invalid');
+    field.parentElement?.classList?.toggle('is-invalid', false);
+  }
+  if (input && message) {
+    input.setAttribute('aria-invalid', 'true');
+    input.parentElement?.classList?.toggle('is-invalid', true);
+    input.focus?.();
+  }
+}
+
+/**
+ * Tela de criar o grupo (mode "create") ou de escolher o próximo plano dele (mode "next").
+ * @returns {void}
+ */
+function renderGroupCreate() {
+  const group = state.group;
+  const plan = findPlan(state.plans.list, group.createPlanId);
+  const next = group.panel === 'next';
+  const nome = group.data.grupo?.nome ?? '';
+  elements.groupCreateBackLabel.textContent = 'Voltar ao plano';
+  elements.groupCreateEyebrow.textContent = next ? 'PRÓXIMO PLANO DO GRUPO' : 'LER COM AMIGOS';
+  elements.groupCreateTitle.textContent = next ? `O próximo plano de ${nome}` : 'Crie um grupo de leitura';
+  elements.groupCreateIntro.textContent = next
+    ? 'O grupo continua o mesmo, com as mesmas pessoas. Todo mundo vê o plano novo na tela do grupo e começa junto.'
+    : 'Todo mundo lê o mesmo capítulo no mesmo dia. Cada um vê quem já leu hoje e pode mandar um Amém para os outros.';
+  elements.groupCreatePlanIcon.className = `plan-icon is-${plan.tint}`;
+  elements.groupCreatePlanIcon.replaceChildren(createPlanIcon(plan.icon));
+  elements.groupCreatePlanTitle.textContent = plan.title;
+  elements.groupCreatePlanMeta.textContent = `${plan.days.length} ${plan.days.length === 1 ? 'dia' : 'dias'} · cerca de ${plan.minutesPerDay} min por dia`;
+  elements.groupNameField.hidden = next;
+  elements.groupNicknameField.hidden = next;
+
+  // Opções de começo (só redesenha quando mudam, para não tirar o foco de quem está escolhendo).
+  const choices = groupStartOptionsFor(plan);
+  if (!choices.some((choice) => choice.id === group.startChoice)) group.startChoice = choices[1].id;
+  const key = `${plan.id}|${choices.map((choice) => choice.date).join(',')}`;
+  if (group.startKey !== key) {
+    group.startKey = key;
+    elements.groupStartOptions.replaceChildren(...choices.map((choice) => {
+      const option = planElement('label', 'group-start-option');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'group-start';
+      input.value = choice.id;
+      input.checked = choice.id === group.startChoice;
+      option.append(input, planElement('strong', '', choice.label), planElement('span', '', formatGroupStartDate(choice.date)));
+      return option;
+    }));
+  }
+  const start = choices.find((choice) => choice.id === group.startChoice) ?? choices[0];
+  const notes = groupPlanNotes(plan, start.date);
+  elements.groupCreateWarning.hidden = !notes.length;
+  elements.groupCreateWarning.textContent = notes.join(' ');
+  elements.groupCreateSubmit.disabled = group.busy;
+  elements.groupCreateSubmit.textContent = group.busy
+    ? (next ? 'Salvando...' : 'Criando o grupo...')
+    : (next ? 'Começar este plano com o grupo' : 'Criar grupo e convidar');
+}
+
+/**
+ * Cria o grupo, ou troca o plano dele (quem criou, depois que o plano anterior terminou).
+ * @param {SubmitEvent} event Envio do formulário.
+ * @returns {Promise<void>}
+ */
+async function submitGroupCreate(event) {
+  event.preventDefault();
+  const group = state.group;
+  const mode = group.panel;
+  const plan = findPlan(state.plans.list, group.createPlanId);
+  if (group.busy || !plan || (mode !== 'create' && mode !== 'next')) return;
+  const start = groupStartOptionsFor(plan).find((choice) => choice.id === group.startChoice) ?? groupStartOptionsFor(plan)[1];
+  const planFields = { plano: plan.id, titulo: plan.title, dias: plan.days.length, inicio: start.date };
+  let name = null;
+  let nickname = null;
+  if (mode === 'create') {
+    name = validateGroupName(elements.groupName.value);
+    if (!name.ok) {
+      showGroupError(elements.groupCreateError, name.error, elements.groupName);
+      return;
+    }
+    nickname = validateNickname(elements.groupNickname.value);
+    if (!nickname.ok) {
+      showGroupError(elements.groupCreateError, nickname.error, elements.groupNickname);
+      return;
+    }
+  }
+  showGroupError(elements.groupCreateError, '');
+  group.busy = true;
+  renderGroupCreate();
+  try {
+    let next;
+    if (mode === 'create') {
+      const response = await groupApi(notifyConfig.workerUrl).criar({ nome: name.value, ...planFields, fuso: groupTimeZone(), apelido: nickname.value });
+      rememberNickname(nickname.value);
+      next = joinedGroupState(notifyConfig.workerUrl, response);
+    } else {
+      const response = await groupApi().plano({ ...groupCredentials(group.data), ...planFields });
+      next = withGroupInfo(group.data, response.grupo);
+    }
+    next = await alignPlanWithGroup(next);
+    group.busy = false;
+    group.justCreated = mode === 'create';
+    elements.groupName.value = '';
+    await saveGroup(next);
+    showGroupPanel('view');
+    if (mode === 'next') showStatus(`Combinado! O grupo vai ler “${plan.title}”. Todo mundo vê o plano novo na tela do grupo.`);
+    refreshGroup({ force: true });
+  } catch (error) {
+    group.busy = false;
+    if (await handleGroupAccessError(error)) return;
+    renderGroupCreate();
+    const field = error.motivo === 'nome' ? elements.groupName : error.motivo === 'apelido' ? elements.groupNickname : null;
+    showGroupError(elements.groupCreateError, error.message || 'Não foi possível salvar agora. Tente de novo.', field);
+  }
+}
+
+/**
+ * Abre um convite (?grupo=CÓDIGO): mostra o grupo e pede o apelido.
+ * @param {string} code Código do convite.
+ * @returns {Promise<void>}
+ */
+async function openGroupInvite(code) {
+  const group = state.group;
+  await Promise.all([state.plans.ready, group.ready]);
+  if (!group.enabled) {
+    showStatus('Este é um convite para um grupo de leitura, mas os grupos ainda não estão ligados neste app.', true);
+    return;
+  }
+  if (isInGroup(group.data) && group.data.grupo.codigo === code) {
+    openGroupView();
+    return;
+  }
+  const invite = { codigo: code, info: null, error: '', loading: true };
+  group.invite = invite;
+  group.busy = false;
+  showGroupError(elements.groupJoinError, '');
+  if (!elements.groupJoinNickname.value) elements.groupJoinNickname.value = readLastNickname();
+  showGroupPanel('join');
+  try {
+    invite.info = await groupApi(notifyConfig.workerUrl).convite({ codigo: code });
+  } catch (error) {
+    invite.error = error.message || 'Não foi possível abrir o convite agora. Tente de novo.';
+  }
+  invite.loading = false;
+  if (group.invite === invite && state.activeView === 'plan') renderPlansView();
+}
+
+/**
+ * Tela do convite.
+ * @returns {void}
+ */
+function renderGroupJoin() {
+  const group = state.group;
+  const invite = group.invite;
+  const info = invite.info;
+  elements.groupJoinLoading.hidden = Boolean(info);
+  elements.groupJoinLoading.textContent = invite.loading ? 'Abrindo o convite...' : invite.error;
+  elements.groupJoinContent.hidden = !info;
+  elements.groupJoinCancel.textContent = info ? 'Agora não' : 'Ver os planos';
+  if (!info) return;
+  const plan = findPlan(state.plans.list, info.plano);
+  const when = info.fase === 'antes' ? `O grupo ${groupStartText(info.inicio, info.hoje)}.`
+    : info.fase === 'lendo' ? `O grupo está no Dia ${info.dia} de ${info.dias}.`
+      : 'O grupo terminou este plano e logo escolhe o próximo.';
+  elements.groupJoinTitle.textContent = info.nome;
+  elements.groupJoinText.textContent = `Um grupo para ler “${info.titulo}” juntos, cada um no seu celular. ${when}`;
+  elements.groupJoinDays.textContent = String(info.dias);
+  elements.groupJoinMinutes.textContent = plan ? `${plan.minutesPerDay} min` : '–';
+  elements.groupJoinPeople.textContent = String(info.total);
+  elements.groupJoinPeopleLabel.textContent = info.total === 1 ? 'pessoa' : 'pessoas';
+  elements.groupJoinMembers.hidden = !info.membros.length;
+  elements.groupJoinMembers.textContent = `Já ${info.membros.length === 1 ? 'está' : 'estão'} no grupo: ${joinNames(info.membros, 4)}.`;
+
+  // Quando não dá para entrar, a explicação toma o lugar do formulário.
+  let blocked = '';
+  if (isInGroup(group.data)) blocked = `Você já está no grupo “${group.data.grupo.nome}”. Cada aparelho fica em um grupo por vez: para entrar neste, saia do outro primeiro (em Opções do grupo).`;
+  else if (!plan) blocked = 'Este aparelho ainda não tem o plano deste grupo. Atualize o app e abra o convite de novo.';
+  else if (!info.aberto) blocked = 'Este grupo não está aceitando pessoas novas agora. Peça para quem criou o grupo abrir o convite.';
+  else if (info.cheio) blocked = `Este grupo já tem ${GROUP_MAX_MEMBERS} pessoas, o máximo de um grupo.`;
+  elements.groupJoinUnavailable.hidden = !blocked;
+  elements.groupJoinUnavailable.textContent = blocked;
+  elements.groupJoinForm.hidden = Boolean(blocked);
+  if (blocked) return;
+  const notes = info.fase === 'terminado' ? [] : groupPlanNotes(plan, info.inicio);
+  if (info.fase === 'lendo' && info.dia > 1) notes.unshift(`O grupo já está no Dia ${info.dia}. Você começa do Dia 1 e lê no seu ritmo; ninguém aparece como atrasado.`);
+  elements.groupJoinWarning.hidden = !notes.length;
+  elements.groupJoinWarning.textContent = notes.join(' ');
+  elements.groupJoinSubmit.disabled = group.busy;
+  elements.groupJoinSubmit.textContent = group.busy ? 'Entrando...' : 'Entrar no grupo';
+}
+
+/**
+ * Entra no grupo do convite.
+ * @param {SubmitEvent} event Envio do formulário.
+ * @returns {Promise<void>}
+ */
+async function submitGroupJoin(event) {
+  event.preventDefault();
+  const group = state.group;
+  const invite = group.invite;
+  if (group.busy || !invite?.info || isInGroup(group.data)) return;
+  const nickname = validateNickname(elements.groupJoinNickname.value);
+  if (!nickname.ok) {
+    showGroupError(elements.groupJoinError, nickname.error, elements.groupJoinNickname);
+    return;
+  }
+  showGroupError(elements.groupJoinError, '');
+  group.busy = true;
+  renderGroupJoin();
+  try {
+    const response = await groupApi(notifyConfig.workerUrl).entrar({ codigo: invite.codigo, apelido: nickname.value });
+    rememberNickname(nickname.value);
+    let next = joinedGroupState(notifyConfig.workerUrl, response);
+    // Grupo com o plano terminado: espera o próximo plano, sem mexer no plano deste aparelho.
+    next = response.grupo?.fase === 'terminado' ? { ...next, alinhado: next.grupo.rodada } : await alignPlanWithGroup(next);
+    group.busy = false;
+    group.invite = null;
+    group.justCreated = false;
+    await saveGroup(next);
+    showGroupPanel('view');
+    showStreakToast(`Você entrou no grupo ${next.grupo.nome}`);
+    refreshGroup({ force: true });
+  } catch (error) {
+    group.busy = false;
+    if (error.motivo === 'grupo-cheio') invite.info = { ...invite.info, cheio: true };
+    if (error.motivo === 'convites-fechados') invite.info = { ...invite.info, aberto: false };
+    renderGroupJoin();
+    if (error.motivo !== 'grupo-cheio' && error.motivo !== 'convites-fechados') {
+      const field = error.motivo === 'apelido' || error.motivo === 'apelido-em-uso' ? elements.groupJoinNickname : null;
+      showGroupError(elements.groupJoinError, error.message || 'Não foi possível entrar agora. Tente de novo.', field);
+    }
+  }
+}
+
+/**
+ * Cartão de cima da tela do grupo: o plano novo para começar junto, ou o seu plano diferente do grupo.
+ * @param {object} data Estado do grupo.
+ * @param {{today: string, dia: number, fase: string}} now Situação de hoje.
+ * @param {object|null} plan Plano do grupo.
+ * @returns {null|{title: string, text: string, action: string, kind: 'align'|'resume'}} Cartão.
+ */
+function groupSyncCard(data, now, plan) {
+  const { grupo } = data;
+  if (now.fase === 'terminado') return null;
+  if (!plan) {
+    return needsPlanSync(data)
+      ? { title: `O grupo vai ler “${grupo.titulo}”`, text: 'Este aparelho ainda não tem esse plano. Atualize o app para começar junto.', action: '', kind: 'align' }
+      : null;
+  }
+  const progress = state.plans.data.progress[plan.id];
+  if (needsPlanSync(data) || !progress) {
+    return {
+      title: now.fase === 'antes' ? `O grupo vai ler “${grupo.titulo}”` : `O grupo está lendo “${grupo.titulo}”`,
+      text: now.fase === 'antes'
+        ? `O plano ${groupStartText(grupo.inicio, now.today)}. Toque abaixo e ele fica marcado aqui também.`
+        : `O grupo está no Dia ${now.dia}. Você começa do Dia 1 e lê no seu ritmo.`,
+      action: 'Começar junto',
+      kind: 'align',
+    };
+  }
+  if (state.plans.data.activeId !== plan.id && progress.done < plan.days.length) {
+    return {
+      title: 'Você está lendo outro plano',
+      text: `O plano do grupo, “${grupo.titulo}”, ficou guardado${progress.done ? ` no Dia ${progress.done + 1}` : ''}. Volte a ele para a sua leitura aparecer no grupo.`,
+      action: 'Voltar ao plano do grupo',
+      kind: 'resume',
+    };
+  }
+  return null;
+}
+
+/**
+ * Tela do grupo: hoje, quem já leu, "Amém", os últimos dias, convite e opções.
+ * @returns {void}
+ */
+function renderGroupView() {
+  const group = state.group;
+  const data = group.data;
+  const { grupo } = data;
+  const now = groupNow(data);
+  const view = currentGroupView(data, now);
+  const plan = findPlan(state.plans.list, grupo.plano);
+  const members = view?.membros ?? [];
+  const total = members.length;
+
+  elements.groupCreated.hidden = !group.justCreated;
+  elements.groupTitle.textContent = grupo.nome;
+  elements.groupMeta.textContent = `${grupo.titulo}${total ? ` · ${total} ${total === 1 ? 'pessoa' : 'pessoas'}` : ''}`;
+
+  // Sem conexão ou limite do servidor: mostra o que estava guardado, dizendo de quando é.
+  let notice = '';
+  if (group.problem === 'limite') notice = 'O servidor dos grupos chegou ao limite de uso de hoje. A tela volta a atualizar mais tarde.';
+  else if (group.problem) notice = data.visao ? `Sem conexão com o grupo agora. Mostrando como estava ${formatGroupWhen(data.visaoEm)}.` : 'Sem conexão com o grupo agora. Confira a internet e abra esta tela de novo.';
+  if (group.problem && data.pendentes.length) notice += ' A sua leitura vai para o grupo assim que a conexão voltar.';
+  elements.groupOffline.hidden = !notice;
+  elements.groupOffline.textContent = notice;
+
+  // Plano novo do grupo, ou o seu plano diferente do grupo.
+  const sync = groupSyncCard(data, now, plan);
+  elements.groupSync.hidden = !sync;
+  if (sync) {
+    elements.groupSyncTitle.textContent = sync.title;
+    elements.groupSyncText.textContent = sync.text;
+    elements.groupSyncAction.hidden = !sync.action;
+    elements.groupSyncAction.textContent = sync.action;
+    elements.groupSyncAction.dataset.kind = sync.kind;
+    elements.groupSyncAction.disabled = group.busy;
+  }
+
+  // Hoje.
+  const status = planStatus(state.plans.data, state.plans.list, planToday());
+  const mine = status && status.plan.id === grupo.plano && !needsPlanSync(data) ? status : null;
+  let eyebrow;
+  let title;
+  let text;
+  let action = null;
+  if (now.fase === 'antes') {
+    eyebrow = groupStartText(grupo.inicio, now.today).toUpperCase();
+    title = grupo.titulo;
+    text = 'No Dia 1, todo mundo começa junto. Até lá, chame quem vai ler com você.';
+  } else if (now.fase === 'lendo') {
+    eyebrow = `HOJE · DIA ${now.dia} DE ${grupo.dias} DO GRUPO`;
+    if (!mine) {
+      title = plan?.days[now.dia - 1]?.label ?? grupo.titulo;
+      text = 'Comece junto pelo botão acima para a sua leitura aparecer no grupo.';
+    } else if (mine.finished) {
+      title = 'Você terminou o plano ✓';
+      text = 'Agora é acompanhar o grupo e mandar um Amém para quem leu.';
+    } else if (mine.doneToday) {
+      title = 'Você já leu hoje ✓';
+      text = `Amanhã: ${mine.day.label} · cerca de ${mine.day.minutes} min.`;
+    } else {
+      title = mine.day.label;
+      text = `Seu Dia ${mine.dayNumber} · cerca de ${mine.day.minutes} min.${mine.dayNumber !== now.dia ? ` O grupo está no Dia ${now.dia}: cada um no seu ritmo.` : ''}`;
+      action = { label: mine.progress.done === 0 && !mine.progress.partial.length ? 'Começar a leitura →' : 'Ler agora →', kind: 'read' };
+    }
+  } else {
+    eyebrow = 'PLANO CONCLUÍDO';
+    title = `O grupo terminou ${grupo.titulo}`;
+    text = grupo.dono
+      ? 'Escolha o próximo plano para continuarem juntos. O grupo continua o mesmo.'
+      : 'Quem criou o grupo pode escolher o próximo plano. Ele aparece aqui para você começar junto.';
+    if (grupo.dono) action = { label: 'Escolher o próximo plano', kind: 'next' };
+  }
+  elements.groupTodayEyebrow.textContent = eyebrow;
+  elements.groupTodayTitle.textContent = title;
+  elements.groupTodayText.textContent = text;
+  elements.groupTodayAction.hidden = !action;
+  if (action) {
+    elements.groupTodayAction.textContent = action.label;
+    elements.groupTodayAction.dataset.kind = action.kind;
+  }
+
+  renderGroupMembers(view, now, total);
+  renderGroupDays(view, now, total);
+  renderGroupInvite(data, now, plan, total);
+
+  // Opções.
+  elements.groupRenameCurrent.textContent = data.membro.apelido;
+  elements.groupToggleInvites.hidden = !grupo.dono;
+  elements.groupToggleInvites.textContent = grupo.aberto ? 'Parar de aceitar pessoas novas' : 'Voltar a aceitar pessoas novas';
+  elements.groupManage.hidden = !grupo.dono || total < 2;
+  for (const button of [elements.groupRename, elements.groupToggleInvites, elements.groupManage, elements.groupLeave]) {
+    button.disabled = group.optionBusy;
+  }
+  elements.groupOptionsNote.textContent = grupo.dono
+    ? 'Se você sair, quem entrou primeiro depois de você passa a cuidar do grupo. Ao sair, o seu apelido e as suas leituras somem do grupo.'
+    : 'Quem criou o grupo pode tirar alguém e parar de aceitar pessoas novas. Ao sair, o seu apelido e as suas leituras somem do grupo.';
+}
+
+/**
+ * Lista "Hoje no grupo" (ou "Quem está no grupo", antes do começo e depois do fim).
+ * @param {object|null} view Tela de hoje.
+ * @param {{fase: string}} now Situação de hoje.
+ * @param {number} total Pessoas no grupo.
+ * @returns {void}
+ */
+function renderGroupMembers(view, now, total) {
+  const reading = now.fase === 'lendo';
+  const summary = groupTodaySummary(view);
+  elements.groupMembersTitle.textContent = reading ? 'HOJE NO GRUPO' : 'QUEM ESTÁ NO GRUPO';
+  elements.groupMembersCount.textContent = !view ? '' : reading ? summary.text : `${total} de ${GROUP_MAX_MEMBERS} pessoas`;
+  elements.groupMembersBar.hidden = !reading || !view;
+  if (reading && view) {
+    elements.groupMembersBar.setAttribute('aria-label', `${summary.read} de ${summary.total} pessoas já leram hoje`);
+    elements.groupMembersBar.replaceChildren(...Array.from({ length: Math.min(total, GROUP_MAX_MEMBERS) }, (_, index) => planElement('span', index < summary.read ? 'is-read' : '')));
+  }
+  elements.groupMembersNote.textContent = now.fase === 'antes'
+    ? 'Quando o plano começar, aqui aparece quem já leu cada dia. Ninguém aparece como atrasado.'
+    : 'Ninguém aparece como atrasado. Quem perde um dia continua de onde parou; o grupo só mostra quem já leu.';
+  if (!view) {
+    elements.groupMembers.replaceChildren(planElement('li', 'group-help', state.group.problem ? 'Sem conexão para mostrar quem está no grupo.' : 'Carregando quem está no grupo...'));
+    return;
+  }
+  const busy = state.group.amenBusy;
+  elements.groupMembers.replaceChildren(...groupMemberRows(view, formatGroupTime).map((row) => {
+    const item = planElement('li', `group-member${row.read ? ' is-read' : ''}`);
+    const avatar = planElement('span', `group-avatar tone-${row.tone}`, row.initial);
+    avatar.setAttribute('aria-hidden', 'true');
+    const copy = planElement('span', 'group-member-copy');
+    const name = planElement('span', 'group-member-name', row.apelido);
+    if (row.self) name.append(' ', planElement('small', '', '(você)'));
+    const status = planElement('span', 'group-member-status');
+    if (row.read) status.append(groupIcon('check'));
+    status.append(row.status);
+    copy.append(name, status);
+    item.append(avatar, copy);
+    if (row.canAmen) {
+      const amen = planElement('button', 'group-amen');
+      amen.type = 'button';
+      amen.setAttribute('aria-pressed', String(row.amenMine));
+      amen.setAttribute('aria-label', `Amém para ${row.apelido}${row.amenCount ? ` (${row.amenCount} ${row.amenCount === 1 ? 'Amém' : 'Améns'})` : ''}`);
+      amen.disabled = busy.has(row.id);
+      amen.append(groupIcon('heart'), row.amenCount ? `Amém · ${row.amenCount}` : 'Amém');
+      amen.addEventListener('click', () => toggleGroupAmen(row.id));
+      item.append(amen);
+    } else if (row.self && row.amenCount) {
+      const received = planElement('span', 'group-amen-received');
+      received.setAttribute('aria-label', `${row.amenCount} ${row.amenCount === 1 ? 'Amém' : 'Améns'} pela sua leitura`);
+      received.append(groupIcon('heart'), String(row.amenCount));
+      item.append(received);
+    }
+    return item;
+  }));
+}
+
+/**
+ * "Os dias até aqui": quantos leram cada um dos últimos dias.
+ * @param {object|null} view Tela de hoje.
+ * @param {{dia: number, fase: string}} now Situação de hoje.
+ * @param {number} total Pessoas no grupo.
+ * @returns {void}
+ */
+function renderGroupDays(view, now, total) {
+  const days = now.fase === 'antes' || !view ? [] : (view.dias ?? []);
+  elements.groupDaysSection.hidden = !days.length;
+  elements.groupDays.replaceChildren(...days.map((day) => {
+    const row = planElement('div', 'group-day-row');
+    const share = total ? Math.min(100, Math.round((day.leram / total) * 100)) : 0;
+    const track = planElement('span', 'group-day-track');
+    track.setAttribute('aria-hidden', 'true');
+    const fill = planElement('span', 'group-day-fill');
+    fill.style.width = `${share}%`;
+    track.append(fill);
+    row.append(
+      planElement('span', 'group-day-label', `Dia ${day.dia}${day.dia === now.dia ? ' · hoje' : ''}`),
+      track,
+      planElement('span', 'group-day-count', `${day.leram}/${total}`),
+    );
+    row.setAttribute('aria-label', `Dia ${day.dia}: ${day.leram} de ${total} leram`);
+    return row;
+  }));
+}
+
+/**
+ * Convite: WhatsApp e copiar o link (somem com o convite fechado ou o grupo cheio).
+ * @param {object} data Estado do grupo.
+ * @param {{today: string, fase: string}} now Situação de hoje.
+ * @param {object|null} plan Plano do grupo.
+ * @param {number} total Pessoas no grupo.
+ * @returns {void}
+ */
+function renderGroupInvite(data, now, plan, total) {
+  const { grupo } = data;
+  const full = total >= GROUP_MAX_MEMBERS;
+  const open = grupo.aberto && !full;
+  const link = groupInviteLink(appBaseUrl(), grupo.codigo);
+  elements.groupInviteText.hidden = !grupo.aberto;
+  elements.groupInviteText.textContent = full
+    ? `O grupo está completo: ${GROUP_MAX_MEMBERS} pessoas.`
+    : `Quem abrir o link escolhe um apelido e entra. ${total ? `${total} de ${GROUP_MAX_MEMBERS} pessoas até agora.` : `Cabem até ${GROUP_MAX_MEMBERS} pessoas.`}`;
+  elements.groupInviteWhatsapp.hidden = !open;
+  elements.groupInviteCopy.hidden = !open;
+  elements.groupInviteClosed.hidden = grupo.aberto;
+  const quando = now.fase === 'antes' ? startLabel(grupo.inicio, now.today, formatPlanDayMonth) : '';
+  const message = groupInviteMessage({ nome: grupo.nome, titulo: grupo.titulo, dias: grupo.dias, minutos: plan?.minutesPerDay ?? 10, quando, link });
+  elements.groupInviteWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(message)}`;
+  elements.groupInviteCopy.dataset.link = link;
+}
+
+/**
+ * Faixa do grupo no cartão do plano ("Grupo Célula da quinta · 3 de 5 já leram hoje").
+ * @param {object} plan Plano do cartão.
+ * @returns {HTMLElement|null} Botão, ou null quando o plano não é o do grupo.
+ */
+function createPlanGroupStrip(plan) {
+  const data = state.group.data;
+  if (!state.group.enabled || !isInGroup(data) || data.grupo.plano !== plan.id) return null;
+  const now = groupNow(data);
+  const view = currentGroupView(data, now);
+  const text = `Grupo ${data.grupo.nome}${view && now.fase === 'lendo' ? ` · ${groupTodaySummary(view).text}` : ''}`;
+  const button = planElement('button', 'plan-status-group');
+  button.type = 'button';
+  button.append(groupIcon('people'), planElement('span', '', text));
+  button.addEventListener('click', openGroupView);
+  return button;
+}
+
+/**
+ * Linha do grupo no fim da leitura do dia.
+ * @param {object} plan Plano da leitura aberta.
+ * @param {boolean} done O dia já foi concluído hoje.
+ * @returns {void}
+ */
+function renderPlanDayEndGroup(plan, done) {
+  const data = state.group.data;
+  let text = '';
+  if (state.group.enabled && isInGroup(data) && data.grupo.plano === plan.id && !needsPlanSync(data)) {
+    const now = groupNow(data);
+    const view = currentGroupView(data, now);
+    const summary = groupTodaySummary(view);
+    if (done) {
+      text = !data.pendentes.length ? `O grupo ${data.grupo.nome} já sabe que você leu hoje.`
+        : state.group.problem ? `A sua leitura vai para o grupo ${data.grupo.nome} assim que a conexão voltar.`
+          : `Mandando a sua leitura para o grupo ${data.grupo.nome}...`;
+    } else if (view && summary.read > 0 && now.fase === 'lendo') {
+      text = `${summary.text} no grupo ${data.grupo.nome}.`;
+    }
+  }
+  elements.planDayEndGroup.hidden = !text;
+  elements.planDayEndGroupText.textContent = text;
+}
+
+/**
+ * Atualiza a tela guardada com um "Amém" (total e se é seu).
+ * @param {object} view Tela do grupo.
+ * @param {string} memberId Para quem.
+ * @param {boolean} mine Se é seu.
+ * @param {number} total Total de "Amém" dessa pessoa hoje.
+ * @returns {object} Tela nova.
+ */
+function withAmen(view, memberId, mine, total) {
+  const set = new Set(view.meusAmens ?? []);
+  if (mine) set.add(memberId);
+  else set.delete(memberId);
+  return { ...view, amens: { ...(view.amens ?? {}), [memberId]: Math.max(0, total) }, meusAmens: [...set] };
+}
+
+/**
+ * Diz (ou desfaz) "Amém" para quem já leu hoje. Aparece na hora; o servidor confirma o total.
+ * @param {string} memberId Para quem.
+ * @returns {Promise<void>}
+ */
+async function toggleGroupAmen(memberId) {
+  const group = state.group;
+  const view = group.data.visao;
+  if (!isInGroup(group.data) || !view || group.amenBusy.has(memberId)) return;
+  const mine = (view.meusAmens ?? []).includes(memberId);
+  const before = view.amens?.[memberId] ?? 0;
+  group.amenBusy.add(memberId);
+  group.data = { ...group.data, visao: withAmen(view, memberId, !mine, before + (mine ? -1 : 1)) };
+  renderPlansEverywhere();
+  try {
+    const response = await groupApi().amem({ ...groupCredentials(group.data), para: memberId, desfazer: mine });
+    if (group.data.visao) await saveGroup({ ...group.data, visao: withAmen(group.data.visao, memberId, response.seu, response.total) });
+  } catch (error) {
+    if (await handleGroupAccessError(error)) return;
+    if (group.data.visao) group.data = { ...group.data, visao: withAmen(group.data.visao, memberId, mine, before) };
+    showStatus(error.motivo === 'sem-leitura' ? 'Essa pessoa ainda não leu hoje.' : error.message, true);
+    if (error.motivo === 'sem-leitura') refreshGroup({ force: true });
+  } finally {
+    group.amenBusy.delete(memberId);
+    renderPlansEverywhere();
+  }
+}
+
+/**
+ * Botões de cima da tela do grupo ("Começar junto" e "Voltar ao plano do grupo").
+ * @returns {Promise<void>}
+ */
+async function handleGroupSync() {
+  const group = state.group;
+  const data = group.data;
+  const plan = isInGroup(data) ? findPlan(state.plans.list, data.grupo.plano) : null;
+  if (!plan || group.busy) return;
+  if (elements.groupSyncAction.dataset.kind === 'resume') {
+    await savePlans(startPlan(state.plans.data, state.plans.list, plan.id, planToday()));
+    return;
+  }
+  const notes = groupPlanNotes(plan, data.grupo.inicio);
+  if (notes.length && !window.confirm(`${notes.join(' ')} Começar junto com o grupo?`)) return;
+  group.busy = true;
+  renderPlansEverywhere();
+  try {
+    const next = await alignPlanWithGroup(state.group.data);
+    await saveGroup(next);
+  } finally {
+    group.busy = false;
+    renderPlansEverywhere();
+  }
+}
+
+/**
+ * Botão do cartão "Hoje" (ler agora ou escolher o próximo plano).
+ * @returns {Promise<void>}
+ */
+async function handleGroupTodayAction() {
+  if (elements.groupTodayAction.dataset.kind === 'next') {
+    showPlansCatalog();
+    showStatus('Abra o plano que o grupo vai ler e toque em “Ler este plano com o grupo”.');
+    return;
+  }
+  await openPlanReading();
+}
+
+/**
+ * Copia o link do convite.
+ * @returns {Promise<void>}
+ */
+async function copyGroupLink() {
+  const link = elements.groupInviteCopy.dataset.link;
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    showStatus('Link do convite copiado. É só colar na conversa.');
+  } catch {
+    window.prompt('Copie o link do convite:', link);
+  }
+}
+
+/**
+ * Abre a janela de trocar o apelido.
+ * @returns {void}
+ */
+function openGroupRename() {
+  if (!isInGroup(state.group.data)) return;
+  elements.groupRenameInput.value = state.group.data.membro.apelido;
+  showGroupError(elements.groupRenameError, '');
+  elements.groupRenameSave.disabled = false;
+  elements.groupRenameDialog.showModal();
+  elements.groupRenameInput.focus();
+}
+
+/**
+ * Troca o próprio apelido.
+ * @param {SubmitEvent} event Envio.
+ * @returns {Promise<void>}
+ */
+async function submitGroupRename(event) {
+  event.preventDefault();
+  const data = state.group.data;
+  if (!isInGroup(data) || elements.groupRenameSave.disabled) return;
+  const nickname = validateNickname(elements.groupRenameInput.value);
+  if (!nickname.ok) {
+    showGroupError(elements.groupRenameError, nickname.error, elements.groupRenameInput);
+    return;
+  }
+  if (nickname.value === data.membro.apelido) {
+    elements.groupRenameDialog.close();
+    return;
+  }
+  elements.groupRenameSave.disabled = true;
+  try {
+    const response = await groupApi().apelido({ ...groupCredentials(data), apelido: nickname.value });
+    rememberNickname(response.apelido);
+    const current = state.group.data;
+    await saveGroup({
+      ...current,
+      membro: { ...current.membro, apelido: response.apelido },
+      visao: current.visao ? { ...current.visao, membros: current.visao.membros.map((member) => (member.voce ? { ...member, apelido: response.apelido } : member)) } : null,
+    });
+    elements.groupRenameDialog.close();
+    showStatus(`Pronto: no grupo, agora você é ${response.apelido}.`);
+  } catch (error) {
+    if (await handleGroupAccessError(error)) return;
+    showGroupError(elements.groupRenameError, error.message, error.motivo === 'apelido' || error.motivo === 'apelido-em-uso' ? elements.groupRenameInput : null);
+  } finally {
+    elements.groupRenameSave.disabled = false;
+  }
+}
+
+/**
+ * Abre a janela de tirar alguém do grupo (só para quem criou).
+ * @returns {void}
+ */
+function openGroupManage() {
+  if (!isInGroup(state.group.data) || !state.group.data.grupo.dono) return;
+  showGroupError(elements.groupManageError, '');
+  renderGroupManage();
+  elements.groupManageDialog.showModal();
+}
+
+/**
+ * Lista de quem pode ser tirado do grupo.
+ * @returns {void}
+ */
+function renderGroupManage() {
+  const others = (state.group.data.visao?.membros ?? []).filter((member) => !member.voce);
+  if (!others.length) {
+    elements.groupManageList.replaceChildren(planElement('li', 'group-help', 'Só você está no grupo.'));
+    return;
+  }
+  elements.groupManageList.replaceChildren(...others.map((member) => {
+    const item = planElement('li');
+    const avatar = planElement('span', `group-avatar tone-${avatarTone(member.id)}`, avatarInitial(member.apelido));
+    avatar.setAttribute('aria-hidden', 'true');
+    const remove = planElement('button', 'secondary-button', 'Tirar do grupo');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Tirar ${member.apelido} do grupo`);
+    remove.addEventListener('click', () => removeGroupMember(member, remove));
+    item.append(avatar, planElement('span', 'group-member-name', member.apelido), remove);
+    return item;
+  }));
+}
+
+/**
+ * Tira alguém do grupo.
+ * @param {{id: string, apelido: string}} member Quem sai.
+ * @param {HTMLButtonElement} button Botão (fica desligado enquanto espera).
+ * @returns {Promise<void>}
+ */
+async function removeGroupMember(member, button) {
+  if (!window.confirm(`Tirar ${member.apelido} do grupo? As leituras dessa pessoa somem da lista.`)) return;
+  button.disabled = true;
+  try {
+    await groupApi().remover({ ...groupCredentials(state.group.data), alvo: member.id });
+    const current = state.group.data;
+    if (current.visao) {
+      await saveGroup({ ...current, visao: { ...current.visao, membros: current.visao.membros.filter((item) => item.id !== member.id) } });
+    }
+    renderGroupManage();
+    showStatus(`${member.apelido} saiu do grupo.`);
+    refreshGroup({ force: true });
+  } catch (error) {
+    if (await handleGroupAccessError(error)) return;
+    button.disabled = false;
+    if (error.motivo === 'nao-encontrado') {
+      refreshGroup({ force: true }).then(renderGroupManage);
+    }
+    showGroupError(elements.groupManageError, error.message);
+  }
+}
+
+/**
+ * Abre ou fecha o convite (só para quem criou).
+ * @returns {Promise<void>}
+ */
+async function toggleGroupInvites() {
+  const group = state.group;
+  if (!isInGroup(group.data) || !group.data.grupo.dono || group.optionBusy) return;
+  group.optionBusy = true;
+  renderPlansEverywhere();
+  try {
+    const response = await groupApi().convites({ ...groupCredentials(group.data), aberto: !group.data.grupo.aberto });
+    const current = state.group.data;
+    await saveGroup({
+      ...current,
+      grupo: { ...current.grupo, aberto: response.aberto },
+      visao: current.visao ? { ...current.visao, grupo: { ...current.visao.grupo, aberto: response.aberto } } : null,
+    });
+    showStatus(response.aberto ? 'O convite está aberto de novo.' : 'Pronto: ninguém novo entra até você abrir o convite de novo.');
+  } catch (error) {
+    if (!(await handleGroupAccessError(error))) showStatus(error.message, true);
+  } finally {
+    group.optionBusy = false;
+    renderPlansEverywhere();
+  }
+}
+
+/**
+ * Sai do grupo (o andamento do plano continua neste aparelho).
+ * @returns {Promise<void>}
+ */
+async function leaveGroup() {
+  const group = state.group;
+  const data = group.data;
+  if (!isInGroup(data) || group.optionBusy) return;
+  const { nome } = data.grupo;
+  const total = data.visao?.membros?.length ?? 0;
+  const message = total === 1
+    ? `Sair do grupo “${nome}”? Você é a última pessoa nele, então o grupo será apagado.`
+    : data.grupo.dono
+      ? `Sair do grupo “${nome}”? Quem entrou primeiro depois de você passa a cuidar do grupo. O seu apelido e as suas leituras somem dele.`
+      : `Sair do grupo “${nome}”? O seu apelido e as suas leituras somem do grupo. O andamento do plano continua neste aparelho.`;
+  if (!window.confirm(message)) return;
+  group.optionBusy = true;
+  renderPlansEverywhere();
+  try {
+    await groupApi().sair(groupCredentials(data));
+  } catch (error) {
+    // "Sem acesso": já não estava no grupo. Qualquer outro erro: continua no grupo e avisa.
+    if (error.motivo !== 'sem-acesso') {
+      group.optionBusy = false;
+      renderPlansEverywhere();
+      showStatus(error.message, true);
+      return;
+    }
+  }
+  group.optionBusy = false;
+  await forgetGroup(`Você saiu do grupo “${nome}”. O andamento do plano continua neste aparelho.`);
+  showPlansCatalog();
+}
+
+/**
+ * Liga os botões e formulários do grupo.
+ * @returns {void}
+ */
+function bindGroupEvents() {
+  elements.planDetailGroup.addEventListener('click', () => {
+    const plan = findPlan(state.plans.list, state.plans.detailId);
+    if (!plan) return;
+    const { action } = elements.planDetailGroup.dataset;
+    if (action === 'view') openGroupView();
+    else openGroupCreate(plan.id, action === 'next' ? 'next' : 'create');
+  });
+  elements.groupCreateBack.addEventListener('click', () => showPlanDetail(state.group.createPlanId));
+  elements.groupStartOptions.addEventListener('change', (event) => {
+    if (event.target?.name !== 'group-start') return;
+    state.group.startChoice = event.target.value;
+    renderGroupCreate();
+  });
+  elements.groupCreateForm.addEventListener('submit', submitGroupCreate);
+  elements.groupJoinForm.addEventListener('submit', submitGroupJoin);
+  elements.groupJoinCancel.addEventListener('click', () => {
+    state.group.invite = null;
+    showPlansCatalog();
+  });
+  elements.groupBack.addEventListener('click', showPlansCatalog);
+  elements.groupSyncAction.addEventListener('click', handleGroupSync);
+  elements.groupTodayAction.addEventListener('click', handleGroupTodayAction);
+  elements.groupInviteCopy.addEventListener('click', copyGroupLink);
+  elements.groupRename.addEventListener('click', openGroupRename);
+  elements.groupToggleInvites.addEventListener('click', toggleGroupInvites);
+  elements.groupManage.addEventListener('click', openGroupManage);
+  elements.groupLeave.addEventListener('click', leaveGroup);
+  elements.planDayEndGroupOpen.addEventListener('click', openGroupView);
+  elements.groupRenameForm.addEventListener('submit', submitGroupRename);
+  elements.groupRenameCancel.addEventListener('click', () => elements.groupRenameDialog.close());
+  elements.closeGroupRename.addEventListener('click', () => elements.groupRenameDialog.close());
+  elements.closeGroupManage.addEventListener('click', () => elements.groupManageDialog.close());
+  closeDialogOnBackdrop(elements.groupRenameDialog);
+  closeDialogOnBackdrop(elements.groupManageDialog);
+}
+
+/**
+ * Convite de grupo no endereço (?grupo=CÓDIGO). Tira o parâmetro do endereço.
+ * @returns {string|null} Código.
+ */
+function takeGroupLink() {
+  const code = parseGroupLink(globalThis.location?.search ?? '');
+  try {
+    globalThis.history?.replaceState(null, '', `${location.pathname}${location.hash}`);
+  } catch {
+    // Sem histórico: o parâmetro fica, sem problema.
+  }
+  return code;
 }
 
 // ===========================================================================
@@ -6724,9 +8236,11 @@ initializeConnection();
 initializeInstall();
 initializeNotify();
 initializePlans();
+initializeGroup();
 initializeListen();
 bindEvents();
 bindPlanEvents();
+bindGroupEvents();
 bindMapEvents();
 initializeDailyVerse();
 initializeApp();
