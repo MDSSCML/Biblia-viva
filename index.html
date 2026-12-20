@@ -232,6 +232,29 @@
                   <span id="listen-chapter-label">Ouvir</span>
                 </button>
               </div>
+              <!-- Passagens ligadas: barra de volta enquanto a pessoa percorre as ligações de um versículo.
+                   Fica dentro do título do capítulo, que acompanha a rolagem, para estar sempre à mão. Aparece
+                   depois de tocar numa passagem do painel (ou numa referência do estudo) e some ao voltar ou
+                   fechar. app.mjs preenche (renderCrossRefTrail). -->
+              <nav id="cross-ref-bar" class="cross-ref-bar" aria-label="Voltar ao versículo de origem" hidden>
+                <div class="cross-ref-bar-row">
+                  <button id="cross-ref-back" class="cross-ref-back" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                    <span id="cross-ref-back-label">Voltar</span>
+                  </button>
+                  <div class="cross-ref-bar-tools">
+                    <button id="cross-ref-list" class="cross-ref-list" type="button" aria-haspopup="dialog" aria-controls="links-dialog">Lista</button>
+                    <button id="cross-ref-close" class="cross-ref-close" type="button" aria-label="Fechar a barra das passagens ligadas">×</button>
+                  </div>
+                </div>
+                <div class="cross-ref-bar-row is-secondary">
+                  <span id="cross-ref-position" class="cross-ref-position"></span>
+                  <button id="cross-ref-next" class="cross-ref-next" type="button">
+                    <span id="cross-ref-next-label"></span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>
+                  </button>
+                </div>
+              </nav>
             </div>
 
             <!-- Modo de leitura: "Conversa" mostra o capítulo em balões. Só aparece nos capítulos
@@ -644,7 +667,7 @@
       <div class="study-info-grid">
         <section class="study-info-card" aria-labelledby="study-privacy-title">
           <h3 id="study-privacy-title"><span aria-hidden="true">⌑</span> Privacidade do envio</h3>
-          <p>Somente a referência e o texto bíblico serão enviados ao Google Gemini (no estudo de um versículo, também até 5 versículos antes e depois dele, para situá-lo). Suas anotações, seus favoritos e seus dados pessoais não são enviados.</p>
+          <p>Somente a referência e o texto bíblico serão enviados ao Google Gemini (no estudo de um versículo, também até 5 versículos antes e depois dele, para situá-lo, e o texto das passagens bíblicas ligadas a ele). Suas anotações, seus favoritos e seus dados pessoais não são enviados.</p>
           <p>No site publicado, o Firebase e o reCAPTCHA verificam se o pedido vem deste aplicativo.</p>
         </section>
         <section class="study-info-card study-care-card" aria-labelledby="study-care-title">
@@ -672,6 +695,31 @@
         <button id="cancel-study" class="secondary-button" type="button">Cancelar</button>
         <button id="generate-study" class="primary-button" type="button" disabled>Gerar estudo</button>
       </div>
+    </dialog>
+
+    <!-- Passagens ligadas a um versículo (referências cruzadas da OpenBible.info, com o texto da BPM).
+         Abre pelo botão de elo do versículo; no celular vira folha de baixo para cima (formato do
+         "Como você está hoje?"). Lista, filtros e contagens são preenchidos por app.mjs (openCrossRefs). -->
+    <dialog id="links-dialog" class="note-dialog mood-sheet links-sheet" aria-labelledby="links-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p id="links-reference" class="eyebrow"></p>
+          <h2 id="links-title">Passagens ligadas</h2>
+        </div>
+        <button id="close-links" class="icon-button" type="button" aria-label="Fechar passagens ligadas">×</button>
+      </div>
+      <p id="links-verse" class="links-verse"></p>
+      <p id="links-summary" class="links-summary" role="status" aria-live="polite"></p>
+      <div id="links-filters" class="links-filters" role="group" aria-label="Filtrar passagens" hidden></div>
+      <ul id="links-list" class="links-list" aria-label="Passagens ligadas"></ul>
+      <button id="links-more" class="secondary-button links-more" type="button" hidden></button>
+      <section id="links-study" class="links-study" aria-labelledby="links-study-title" hidden>
+        <h3 id="links-study-title"><span aria-hidden="true">✦</span> Por que essas passagens se ligam?</h3>
+        <p>No estudo do versículo, a IA explica as ligações mais fortes desta lista.</p>
+        <button id="links-study-button" class="primary-button" type="button">Estudar a fundo</button>
+      </section>
+      <p class="links-credit">Ligações: <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer">OpenBible.info</a>, a partir do Treasury of Scripture Knowledge (licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener noreferrer">CC BY</a>).</p>
     </dialog>
 
     <!-- Ofensiva: detalhes da semana, congelamentos e melhor marca. -->

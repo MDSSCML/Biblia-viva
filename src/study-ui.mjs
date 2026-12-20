@@ -22,7 +22,8 @@ const STUDY_SECTION_TITLES = new Map([
 /**
  * Só envia após consentimento expresso e ignora o filtro visual do capítulo.
  * Capítulo: vai a referência e o texto completo. Versículo: vai também kind 'verse' e, quando
- * houver, o trecho ao redor (state.surrounding), numerado, só para a IA situar o versículo.
+ * houver, o trecho ao redor (state.surrounding), numerado, só para a IA situar o versículo, e a
+ * lista de passagens ligadas (state.links), para a IA escolher as Ligações na Bíblia.
  */
 export async function runStudy(state, request) {
   if (state.consent !== true) return null;
@@ -37,6 +38,10 @@ export async function runStudy(state, request) {
   };
   if (Array.isArray(state.surrounding) && state.surrounding.length) {
     data.context = numbered(state.surrounding);
+  }
+  // Passagens ligadas (lista pronta de src/cross-refs.mjs): a IA escolhe nelas as Ligações na Bíblia.
+  if (typeof state.links === 'string' && state.links.trim()) {
+    data.links = state.links;
   }
   return request(data);
 }

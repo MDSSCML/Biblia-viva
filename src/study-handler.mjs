@@ -1,5 +1,5 @@
 import { MAX_HISTORY_ANSWER_LENGTH, MAX_HISTORY_TURNS, MAX_QUESTION_LENGTH } from './ask.mjs';
-import { MAX_VERSE_CONTEXT_LENGTH } from './study-prompt.mjs';
+import { MAX_VERSE_CONTEXT_LENGTH, MAX_VERSE_LINKS_LENGTH } from './study-prompt.mjs';
 
 /**
  * Valida apenas a passagem autorizada antes de chamar o provedor.
@@ -9,13 +9,16 @@ export function createStudyHandler({ generateStudy }) {
     if (path !== '/api/study') return { status: 404, body: { error: 'Não encontrado.' } };
     if (method !== 'POST') return { status: 405, body: { error: 'Método não permitido.' } };
     if (!body || typeof body !== 'object' || Array.isArray(body)
-        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context'].includes(key))
+        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context', 'links'].includes(key))
         || typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 200
         || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 100000
         // kind: 'chapter' (padrão) ou 'verse'. O trecho ao redor só existe no estudo de versículo.
         || (body.kind !== undefined && !['chapter', 'verse'].includes(body.kind))
         || (body.context !== undefined && (body.kind !== 'verse' || typeof body.context !== 'string'
-          || !body.context.trim() || body.context.length > MAX_VERSE_CONTEXT_LENGTH))) {
+          || !body.context.trim() || body.context.length > MAX_VERSE_CONTEXT_LENGTH))
+        // Passagens ligadas (referências cruzadas): também só no estudo de versículo.
+        || (body.links !== undefined && (body.kind !== 'verse' || typeof body.links !== 'string'
+          || !body.links.trim() || body.links.length > MAX_VERSE_LINKS_LENGTH))) {
       return { status: 400, body: { error: 'Passagem inválida.' } };
     }
     try {
@@ -23,6 +26,7 @@ export function createStudyHandler({ generateStudy }) {
       if (body.kind === 'verse') {
         passage.kind = 'verse';
         if (body.context !== undefined) passage.context = body.context;
+        if (body.links !== undefined) passage.links = body.links;
       }
       const study = await generateStudy(passage, signal);
       if (typeof study !== 'string' || !study.trim()) throw new Error('Resposta vazia');

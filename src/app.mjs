@@ -19,7 +19,20 @@ import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer 
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
 import { runStudy, splitStudySections } from './study-ui.mjs';
-import { VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
+import { MAX_VERSE_LINKS_LENGTH, VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
+// Passagens ligadas (referências cruzadas da OpenBible.info, filtradas e conferidas com a BPM).
+import {
+  CROSS_REFS_PREVIEW,
+  countByTestament,
+  createCrossRefStore,
+  crossRefIncludes,
+  crossRefLabel,
+  crossRefsOverlap,
+  crossRefVerseCount,
+  formatLinksForStudy,
+  isOldTestament,
+  readLeadingReference,
+} from './cross-refs.mjs';
 // Aplicativo instalável e leitura sem internet (PWA).
 import { canUseLocalCopy, connectionNotice, localBibleResponse } from './offline-bible.mjs';
 import { INSTALL_DISMISS_KEY, installOffer, isIosDevice } from './install.mjs';
@@ -195,6 +208,8 @@ const STREAK_STORAGE_KEY = 'biblia-viva:streak-v1';
 const MIN_CHAPTER_READ_MS = 15000;
 // Capítulos já terminados no leitor (primeiro e último dia), para avisar e não contar releitura na ofensiva.
 const READING_LOG_STORAGE_KEY = 'biblia-viva:reading-log-v1';
+// Dica "NOVO" do botão de elo (passagens ligadas): aparece uma vez por aparelho.
+const CROSS_REF_HINT_KEY = 'biblia-viva:ligacoes-dica-v1';
 const STORAGE_KEYS = {
   favorites: 'biblia-viva:favorites',
   notes: 'biblia-viva:notes',
@@ -215,6 +230,16 @@ const STUDY_MODE = selectStudyMode(firebaseStudyConfig, globalThis.location?.hos
 const requestFirebaseStudy = STUDY_MODE === 'firebase'
   ? createFirebaseStudy({ config: firebaseStudyConfig })
   : null;
+
+// Passagens ligadas: um arquivo por livro em data/referencias, baixado só quando o livro é aberto
+// (com a Bíblia do aparelho pronta) e guardado pelo service worker para usar sem internet.
+const crossRefStore = createCrossRefStore({
+  fetchJson: async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`As passagens ligadas responderam com erro (${response.status}).`);
+    return response.json();
+  },
+});
 
 // Leitura em voz alta ("Ouvir") pela Web Speech API do próprio navegador, sem rede nem chave.
 // Em navegadores sem suporte, os botões de ouvir simplesmente não aparecem.
@@ -318,6 +343,25 @@ const elements = {
   studyStatus: document.querySelector('#study-status'),
   studyResult: document.querySelector('#study-result'),
   generateStudy: document.querySelector('#generate-study'),
+  // Passagens ligadas: painel, barra de volta no leitor e seus controles.
+  linksDialog: document.querySelector('#links-dialog'),
+  linksReference: document.querySelector('#links-reference'),
+  linksVerse: document.querySelector('#links-verse'),
+  linksSummary: document.querySelector('#links-summary'),
+  linksFilters: document.querySelector('#links-filters'),
+  linksList: document.querySelector('#links-list'),
+  linksMore: document.querySelector('#links-more'),
+  linksStudy: document.querySelector('#links-study'),
+  linksStudyButton: document.querySelector('#links-study-button'),
+  closeLinks: document.querySelector('#close-links'),
+  crossRefBar: document.querySelector('#cross-ref-bar'),
+  crossRefBack: document.querySelector('#cross-ref-back'),
+  crossRefBackLabel: document.querySelector('#cross-ref-back-label'),
+  crossRefList: document.querySelector('#cross-ref-list'),
+  crossRefClose: document.querySelector('#cross-ref-close'),
+  crossRefPosition: document.querySelector('#cross-ref-position'),
+  crossRefNext: document.querySelector('#cross-ref-next'),
+  crossRefNextLabel: document.querySelector('#cross-ref-next-label'),
   favoriteCount: document.querySelector('#favorite-count'),
   favoritesList: document.querySelector('#favorites-list'),
   // Planos de leitura.
@@ -614,8 +658,18 @@ const state = {
   studyTarget: null,
   studyController: null,
   studyVersion: 0,
+  // Passagens ligadas que foram junto no último estudo de versículo (para o cartão "Ligações na Bíblia").
+  studyLinks: null,
   // Leitura única do corpus local, compartilhada pelo versículo do dia e pelas emoções.
   localCorpusPromise: null,
+  // true depois que o arquivo BPM do aparelho foi lido (as passagens ligadas só aparecem com ele).
+  localCorpusReady: false,
+  // Passagens ligadas: ligações já carregadas por livro, painel aberto, caminho de volta e dica.
+  crossRefBooks: new Map(),
+  crossRefPanel: null,
+  crossRefVersion: 0,
+  crossRefTrail: null,
+  crossRefHintShown: false,
   // Modo de leitura escolhido ("texto" ou "conversa") e conversa do capítulo aberto
   // (null quando o capítulo não tem o botão "Conversa").
   readingMode: 'texto',
@@ -1199,7 +1253,14 @@ async function loadSearchCorpus(availableBooks = null) {
  * @returns {Promise<Array<object>>} Corpus local estruturado.
  */
 function getLocalCorpus() {
-  state.localCorpusPromise ??= loadSearchCorpus().catch((error) => {
+  state.localCorpusPromise ??= loadSearchCorpus().then((books) => {
+    // Com a Bíblia do aparelho pronta, as passagens ligadas do livro aberto podem aparecer.
+    if (!state.localCorpusReady) {
+      state.localCorpusReady = true;
+      ensureCrossRefs(state.currentBookId);
+    }
+    return books;
+  }).catch((error) => {
     state.localCorpusPromise = null;
     throw error;
   });
@@ -1374,6 +1435,8 @@ function renderChapter() {
   // Botão "Ouvir" e, depois de desenhar, o destaque do versículo que a voz está lendo.
   renderListenButton();
   scheduleListenHighlight();
+  // Barra "Voltar para ..." enquanto a pessoa percorre as passagens ligadas.
+  renderCrossRefTrail();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
   // (favoritar ou anotar redesenha o capítulo).
@@ -1395,6 +1458,7 @@ function renderChapter() {
   elements.verseList.classList.toggle('is-chat', showChat);
   if (showChat) {
     renderConversation(conversation, bookName, chatFocus);
+    syncCrossRefs();
     return;
   }
 
@@ -1405,8 +1469,9 @@ function renderChapter() {
   }
 
   for (const verse of verses) {
-    elements.verseList.append(createVerseRow(verse, bookName));
+    elements.verseList.append(createVerseRow(verse, bookName, state.currentBookId, state.currentChapter, { crossRefs: true }));
   }
+  syncCrossRefs();
 }
 
 /**
@@ -1457,9 +1522,11 @@ function renderGlobalSearchResults() {
  * @param {string} bookName Nome do livro para a referência.
  * @param {string} bookId Livro do versículo.
  * @param {number} chapter Capítulo do versículo.
+ * @param {{crossRefs?: boolean}} [options] crossRefs: no leitor, mostra o botão de elo (passagens
+ *   ligadas) e destaca o trecho aberto por uma ligação. Buscas, temas e favoritos não usam.
  * @returns {HTMLElement} Linha acessível com ações de favorito e anotação.
  */
-function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter = state.currentChapter) {
+function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter = state.currentChapter, options = {}) {
   const row = document.createElement('article');
   const key = makeVerseKey(bookId, chapter, verse.number);
   row.className = 'verse-row';
@@ -1519,6 +1586,10 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   studyButton.addEventListener('click', () => openStudy({ bookId, bookName, chapter, verse: { number: verse.number, text: verse.text } }));
 
   actions.append(favoriteButton, noteButton, shareButton, studyButton);
+  if (options.crossRefs) {
+    actions.append(createCrossRefButton(bookId, bookName, chapter, verse));
+    markCrossRefTarget(row, text, bookId, chapter, verse.number);
+  }
   row.append(number, text, actions);
   return row;
 }
@@ -1678,8 +1749,9 @@ function openChatActions(verseNumber, bookName, { focusIndex = -1 } = {}) {
   const title = document.createElement('span');
   title.className = 'chat-actions-title';
   title.textContent = `${bookName} ${state.currentChapter}:${verseNumber}`;
-  // Reaproveita os quatro botões do modo texto (o texto do versículo é o da tela).
-  const actions = createVerseRow(verse, bookName).querySelector('.verse-actions');
+  // Reaproveita os botões do modo texto, com o elo das passagens ligadas (o texto é o da tela).
+  const actions = createVerseRow(verse, bookName, state.currentBookId, state.currentChapter, { crossRefs: true })
+    .querySelector('.verse-actions');
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'chat-actions-close';
@@ -2246,11 +2318,12 @@ function renderEmptyVerses(message) {
  */
 function openStudy(target) {
   state.studyTarget = target;
+  state.studyLinks = null;
   // Versículo sozinho: "versículo a fundo" (frase por frase). Capítulo: o estudo de sempre.
   const isVerse = Boolean(target.verse);
   elements.studyTitle.textContent = isVerse ? 'Versículo a fundo' : 'Estudar passagem';
   elements.studyIntro.textContent = isVerse
-    ? 'A IA explica este versículo parte por parte, sem inventar. Os versículos ao redor vão junto só para ela saber quem fala e o que está acontecendo.'
+    ? 'A IA explica este versículo parte por parte, sem inventar. Os versículos ao redor vão junto só para ela saber quem fala e o que está acontecendo; as passagens ligadas a ele, para ela escolher as ligações na Bíblia.'
     : 'Prepare um estudo com apoio da inteligência artificial. Leia as informações abaixo antes de continuar.';
   elements.generateStudy.textContent = isVerse ? 'Explicar versículo' : 'Gerar estudo';
   elements.studyReference.textContent = target.verse
@@ -2300,24 +2373,96 @@ function requestStudy(data, signal) {
  * @param {string} text Conteúdo textual da seção.
  * @returns {void}
  */
-function appendStudyParagraphs(container, text, { quotes = false } = {}) {
+function appendStudyParagraphs(container, text, { quotes = false, references = null } = {}) {
   // Parágrafos separados por linha em branco; em "Frase por frase", cada linha também é um trecho.
-  const separator = quotes ? /\n\s*\n|\n(?=\s*[“"])/ : /\n\s*\n/;
+  // Em "Ligações na Bíblia", cada linha que começa com uma referência também é uma ligação.
+  const separator = quotes ? /\n\s*\n|\n(?=\s*[“"”])/ : (references ? /\n\s*\n|\n/ : /\n\s*\n/);
   for (const paragraphText of text.split(separator).map((part) => part.trim()).filter(Boolean)) {
     const paragraph = document.createElement('p');
     // “trecho” — explicação: o trecho vira uma linha de destaque e a explicação segue abaixo.
-    const quote = quotes ? paragraphText.match(/^(“[^”]+”|"[^"]+")\s*(?:[—–-]+\s*|:\s*)?([\s\S]*)$/) : null;
-    if (quote) {
+    // Às vezes a IA abre o trecho com a aspa de fechar (” diz o SENHOR,”), copiando as aspas internas da BPM.
+    const quote = quotes ? paragraphText.match(/^(“[^”]+”|"[^"]+"|”[^”“]+”)\s*(?:[—–-]+\s*|:\s*)?([\s\S]*)$/) : null;
+    // Referência — explicação: a referência vira um botão que abre a passagem no leitor.
+    const found = references ? readLeadingReference(paragraphText, state.books) : null;
+    if (found) {
+      paragraph.className = 'study-link-piece';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'study-link-ref';
+      button.textContent = found.text;
+      button.setAttribute('aria-label', `Abrir ${found.text} no leitor`);
+      const position = references.length;
+      references.push(found);
+      button.addEventListener('click', () => openStudyReference(references, position));
+      // Como no leitor de ligações: a referência numa linha e a explicação logo abaixo.
+      const explanation = document.createElement('span');
+      explanation.className = 'study-link-text';
+      explanation.textContent = found.rest;
+      paragraph.append(button, explanation);
+    } else if (quote) {
       paragraph.className = 'study-piece';
       const excerpt = document.createElement('span');
       excerpt.className = 'study-quote';
-      excerpt.textContent = quote[1];
+      excerpt.textContent = quote[1].replace(/^”\s*/, '“');
       paragraph.append(excerpt, quote[2]);
     } else {
       paragraph.textContent = paragraphText;
     }
     container.append(paragraph);
   }
+}
+
+/**
+ * Cartão "Ligações na Bíblia" do estudo de versículo: selo dizendo de onde vieram as passagens,
+ * nota sobre a fonte e botão para ver todas as passagens ligadas (quando a lista foi junto).
+ * @param {HTMLElement} card Cartão da parte.
+ * @param {HTMLElement} heading Título do cartão (o selo vai logo abaixo).
+ * @param {Array<object>} found Referências lidas no começo de cada ligação.
+ * @returns {void}
+ */
+function decorateStudyLinks(card, heading, found) {
+  const links = state.studyLinks?.target === state.studyTarget ? state.studyLinks : null;
+  if (!links) return;
+  const total = links.refs.length;
+  const fromList = found.length > 0
+    && found.every((ref) => links.refs.some((listed) => crossRefsOverlap(ref, listed)));
+  const badge = document.createElement('p');
+  badge.className = 'study-link-badge';
+  if (total === 1) {
+    badge.textContent = fromList ? 'Tirada da passagem ligada' : 'Com apoio da passagem ligada';
+  } else {
+    badge.textContent = fromList ? `Escolhidas entre as ${total} passagens ligadas` : `Com apoio das ${total} passagens ligadas`;
+  }
+  heading.after(badge);
+  const note = document.createElement('p');
+  note.className = 'study-link-note';
+  note.textContent = `A lista de passagens ligadas vem da OpenBible.info; a escolha e a explicação são da IA.${found.length ? ' Toque numa referência para abrir no leitor.' : ''}`;
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'secondary-button study-link-all';
+  all.textContent = total === 1 ? 'Ver a passagem ligada' : `Ver as ${total} passagens ligadas`;
+  const target = links.target;
+  all.addEventListener('click', () => openCrossRefs({
+    bookId: target.bookId, bookName: target.bookName, chapter: target.chapter,
+    verse: { number: target.verse.number, text: target.verse.text },
+  }));
+  card.append(note, all);
+}
+
+/**
+ * Abre no leitor uma referência citada no estudo, com a barra para voltar ao versículo estudado.
+ * @param {Array<{book: string, chapter: number, verse: number, text: string}>} found Referências do cartão.
+ * @param {number} index Referência tocada.
+ * @returns {void}
+ */
+function openStudyReference(found, index) {
+  const target = state.studyTarget;
+  if (!target?.verse || !target.bookId) return;
+  const origin = {
+    bookId: target.bookId, bookName: target.bookName, chapter: target.chapter,
+    verse: { number: target.verse.number, text: target.verse.text },
+  };
+  startCrossRefTrail(origin, found.map((ref) => ({ ref, label: ref.text })), index);
 }
 
 /**
@@ -2387,13 +2532,20 @@ function renderStudyResult(study) {
     cardHeading.append(number, sectionTitle);
     card.append(cardHeading);
 
+    const isLinks = section.title === 'Ligações na Bíblia' && Boolean(target?.verse);
+    const studyRefs = [];
     if (section.text) {
       const copy = document.createElement('div');
       copy.className = 'study-section-copy';
       // Em "Frase por frase", o trecho citado no começo de cada parágrafo ganha destaque.
-      appendStudyParagraphs(copy, section.text, { quotes: section.title === 'Frase por frase' });
+      // Em "Ligações na Bíblia", a referência do começo de cada ligação abre a passagem no leitor.
+      appendStudyParagraphs(copy, section.text, {
+        quotes: section.title === 'Frase por frase',
+        references: isLinks ? studyRefs : null,
+      });
       card.append(copy);
     }
+    if (isLinks) decorateStudyLinks(card, cardHeading, studyRefs);
 
     for (const subsection of section.subsections) {
       const subsectionBlock = document.createElement('section');
@@ -2428,10 +2580,14 @@ async function generateStudy() {
   elements.studyStatus.textContent = target.verse ? 'Lendo o versículo e o que vem ao redor...' : 'Gerando estudo...';
   elements.studyResult.replaceChildren();
   try {
-    // Versículo: junta até 5 versículos antes e depois, do mesmo capítulo, só para situar.
+    // Versículo: junta até 5 versículos antes e depois, do mesmo capítulo, só para situar,
+    // e as passagens ligadas a ele (a IA escolhe nelas as "Ligações na Bíblia").
     const surrounding = target.verse ? await findVerseSurroundings(target) : [];
     if (version !== state.studyVersion) return;
-    const result = await runStudy({ ...target, surrounding, consent: true },
+    state.studyLinks = null;
+    const links = target.verse ? await findStudyLinks(target) : '';
+    if (version !== state.studyVersion) return;
+    const result = await runStudy({ ...target, surrounding, links, consent: true },
       (data) => requestStudy(data, controller.signal));
     if (version !== state.studyVersion) return;
     renderStudyResult(result.study);
@@ -2840,6 +2996,420 @@ function saveNote(value) {
 async function openVerse(bookId, chapter, verse) {
   activateView('reader');
   await loadChapter(bookId, chapter, { focusVerse: verse });
+}
+
+/* ---------- Passagens ligadas (referências cruzadas) ---------- */
+
+/**
+ * Diz se o versículo tem passagens ligadas, pelas ligações do livro já carregadas.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @param {number} number Versículo.
+ * @returns {boolean} true quando há ao menos uma ligação (false enquanto o livro não carregou).
+ */
+function hasCrossRefs(bookId, chapter, number) {
+  return state.crossRefBooks.get(bookId)?.has(`${chapter}:${number}`) ?? false;
+}
+
+/**
+ * Botão de elo de um versículo do leitor. Ocupa o lugar desde o começo (sem pular a linha), mas só
+ * aparece quando as ligações do livro chegam e o versículo tem alguma (classe is-ready).
+ * @param {string} bookId Livro.
+ * @param {string} bookName Nome do livro na tela.
+ * @param {number} chapter Capítulo.
+ * @param {{number: number, text: string}} verse Versículo.
+ * @returns {HTMLButtonElement} Botão.
+ */
+function createCrossRefButton(bookId, bookName, chapter, verse) {
+  const button = document.createElement('button');
+  button.className = 'verse-action verse-link-action';
+  button.type = 'button';
+  button.dataset.crossRef = `${bookId}.${chapter}.${verse.number}`;
+  button.setAttribute('aria-label', `Passagens ligadas a ${bookName} ${chapter}:${verse.number}`);
+  button.setAttribute('aria-haspopup', 'dialog');
+  const icon = document.createElement('span');
+  icon.className = 'verse-link-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  button.append(icon);
+  button.classList.toggle('is-ready', hasCrossRefs(bookId, chapter, verse.number));
+  button.addEventListener('click', () => {
+    // Quem já tocou no elo não precisa mais da dica.
+    document.querySelector('.cross-ref-hint')?.remove();
+    button.classList.remove('is-hinted');
+    openCrossRefs({ bookId, bookName, chapter, verse: { number: verse.number, text: verse.text } });
+  });
+  return button;
+}
+
+/**
+ * Destaca no leitor o trecho aberto por uma ligação e põe a etiqueta "Ligado a ..." no primeiro versículo.
+ * @param {HTMLElement} row Linha do versículo.
+ * @param {HTMLElement} text Parágrafo do texto (recebe a etiqueta).
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @param {number} number Versículo.
+ * @returns {void}
+ */
+function markCrossRefTarget(row, text, bookId, chapter, number) {
+  const trail = state.crossRefTrail;
+  const item = trail?.items[trail.index];
+  if (!item || !crossRefIncludes(item.ref, bookId, chapter, number)) return;
+  row.classList.add('is-linked');
+  if (item.ref.chapter === chapter && item.ref.verse === number) {
+    row.classList.add('is-linked-start');
+    text.dataset.linkTag = `Ligado a ${trail.originLabel}`;
+  }
+}
+
+/**
+ * Depois de desenhar o capítulo: carrega as ligações do livro, se ainda não vieram, ou mostra a dica.
+ * @returns {void}
+ */
+function syncCrossRefs() {
+  if (state.crossRefBooks.has(state.currentBookId)) {
+    showCrossRefHint();
+  } else {
+    ensureCrossRefs(state.currentBookId);
+  }
+}
+
+/**
+ * Busca as ligações de um livro (uma vez) e mostra os botões de elo dos versículos que têm alguma.
+ * Só busca com a Bíblia do aparelho pronta: é dela que vem o texto das passagens no painel.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function ensureCrossRefs(bookId) {
+  if (!bookId || state.crossRefBooks.has(bookId) || !state.localCorpusReady) return;
+  crossRefStore.forBook(bookId).then((links) => {
+    state.crossRefBooks.set(bookId, links);
+    revealCrossRefButtons(bookId);
+  }, (error) => {
+    // Sem internet e sem cópia guardada: os elos continuam escondidos; a próxima abertura tenta de novo.
+    console.info('[links] Passagens ligadas indisponíveis agora.', error.message);
+  });
+}
+
+/**
+ * Mostra os botões de elo do livro que acabou de carregar (o capítulo já está na tela).
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function revealCrossRefButtons(bookId) {
+  for (const button of document.querySelectorAll(`.verse-link-action[data-cross-ref^="${bookId}."]`)) {
+    const [, chapter, number] = button.dataset.crossRef.split('.');
+    button.classList.toggle('is-ready', hasCrossRefs(bookId, Number(chapter), Number(number)));
+  }
+  if (bookId === state.currentBookId) showCrossRefHint();
+}
+
+/**
+ * Dica "NOVO" embaixo de um versículo com ligações, uma vez por aparelho (no versículo em foco,
+ * se ele tiver ligações; senão, no primeiro que tiver).
+ * @returns {void}
+ */
+function showCrossRefHint() {
+  if (state.crossRefHintShown || state.globalSearch || state.activeView !== 'reader') return;
+  try {
+    if (localStorage.getItem(CROSS_REF_HINT_KEY)) return;
+  } catch {
+    return;
+  }
+  const buttons = [...document.querySelectorAll('#verse-list .verse-row .verse-link-action.is-ready')];
+  const focused = `${state.currentBookId}.${state.currentChapter}.${state.focusedVerse}`;
+  const button = buttons.find((item) => item.dataset.crossRef === focused) ?? buttons[0];
+  const row = button?.closest('.verse-row');
+  if (!row) return;
+  state.crossRefHintShown = true;
+  try {
+    localStorage.setItem(CROSS_REF_HINT_KEY, 'vista');
+  } catch {
+    // Sem armazenamento: a dica só não volta nesta visita.
+  }
+  button.classList.add('is-hinted');
+  const hint = document.createElement('div');
+  hint.className = 'cross-ref-hint';
+  hint.setAttribute('role', 'note');
+  const label = document.createElement('p');
+  label.className = 'cross-ref-hint-label';
+  label.textContent = 'NOVO';
+  const copy = document.createElement('p');
+  copy.textContent = 'Toque no elo para ver as passagens da Bíblia que se ligam a este versículo.';
+  hint.append(label, copy);
+  row.after(hint);
+}
+
+/**
+ * Nome do livro na tela; sem a lista de livros, usa o nome do arquivo BPM.
+ * @param {string} bookId Livro.
+ * @param {{name?: string}} [corpusBook] Livro do arquivo BPM.
+ * @returns {string} Nome.
+ */
+function crossRefBookName(bookId, corpusBook) {
+  const name = getBookName(bookId);
+  return name !== bookId ? name : (corpusBook?.name || bookId);
+}
+
+/**
+ * Passagens ligadas a um versículo, com rótulo e texto da BPM (do arquivo do aparelho).
+ * @param {{bookId: string, chapter: number, verse: {number: number}}} target Versículo.
+ * @returns {Promise<Array<{ref: object, label: string, text: string, rangeText: string, count: number}>>} Passagens.
+ */
+async function loadCrossRefItems(target) {
+  const links = await crossRefStore.forBook(target.bookId);
+  state.crossRefBooks.set(target.bookId, links);
+  const refs = links.get(`${target.chapter}:${target.verse.number}`) ?? [];
+  let books = [];
+  if (refs.length) {
+    try {
+      books = await getLocalCorpus();
+    } catch (error) {
+      // Sem o arquivo BPM: o painel mostra só as referências.
+      console.warn('[links] Texto das passagens indisponível; aparecem só as referências.', error);
+    }
+  }
+  const byId = new Map(books.map((book) => [book.id, book]));
+  return refs.map((ref) => {
+    const book = byId.get(ref.book);
+    const versesOf = (chapter) => book?.chapters.find((item) => item.chapter === chapter)?.verses ?? [];
+    // Até 4 versículos do trecho: o primeiro vai para a lista; o trecho, para a IA.
+    const texts = [];
+    for (let chapter = ref.chapter; chapter <= ref.endChapter && texts.length < 4; chapter += 1) {
+      for (const verse of versesOf(chapter)) {
+        const afterStart = chapter > ref.chapter || verse.number >= ref.verse;
+        const beforeEnd = chapter < ref.endChapter || verse.number <= ref.endVerse;
+        if (afterStart && beforeEnd && texts.length < 4) texts.push(verse.text);
+      }
+    }
+    return {
+      ref,
+      label: crossRefLabel(ref, crossRefBookName(ref.book, book)),
+      text: texts[0] ?? '',
+      rangeText: texts.join(' '),
+      count: crossRefVerseCount(ref, (chapter) => versesOf(chapter).length),
+    };
+  });
+}
+
+/**
+ * Abre o painel "Passagens ligadas" de um versículo.
+ * @param {{bookId: string, bookName: string, chapter: number, verse: {number: number, text: string}}} target Versículo.
+ * @param {{filter?: 'all'|'old'|'new'}} [options] Filtro inicial (o de antes, quando volta pela "Lista").
+ * @returns {Promise<void>}
+ */
+async function openCrossRefs(target, { filter = 'all' } = {}) {
+  const version = ++state.crossRefVersion;
+  const label = `${target.bookName} ${target.chapter}:${target.verse.number}`;
+  state.crossRefPanel = { target, items: [], filter, expanded: false };
+  elements.linksReference.textContent = label.toLocaleUpperCase('pt-BR');
+  elements.linksVerse.textContent = `“${target.verse.text}”`;
+  elements.linksSummary.textContent = 'Procurando as passagens ligadas...';
+  elements.linksFilters.hidden = true;
+  elements.linksFilters.replaceChildren();
+  elements.linksList.replaceChildren();
+  elements.linksMore.hidden = true;
+  elements.linksStudy.hidden = true;
+  if (!elements.linksDialog.open) elements.linksDialog.showModal();
+  try {
+    const items = await loadCrossRefItems(target);
+    if (version !== state.crossRefVersion) return;
+    state.crossRefPanel.items = items;
+    renderCrossRefPanel();
+  } catch (error) {
+    if (version !== state.crossRefVersion) return;
+    console.warn('[links] Não foi possível carregar as passagens ligadas.', error);
+    elements.linksSummary.textContent = navigator.onLine === false
+      ? 'Sem internet, e as ligações deste livro ainda não estão guardadas no aparelho. Tente de novo quando estiver on-line.'
+      : 'Não foi possível carregar as passagens ligadas agora. Tente de novo.';
+  }
+}
+
+/**
+ * Desenha o painel: resumo, filtros por testamento, as 6 mais fortes (ou todas) e o convite ao estudo.
+ * @param {{focusFilter?: string}} [options] Filtro que recebe o foco depois de redesenhar.
+ * @returns {void}
+ */
+function renderCrossRefPanel({ focusFilter = null } = {}) {
+  const panel = state.crossRefPanel;
+  if (!panel) return;
+  const { items, filter, target } = panel;
+  const counts = countByTestament(items.map(({ ref }) => ref));
+  if (!items.length) {
+    elements.linksSummary.textContent = 'Este versículo não tem passagens ligadas na base que o app usa.';
+    elements.linksFilters.hidden = true;
+    elements.linksList.replaceChildren();
+    elements.linksMore.hidden = true;
+    elements.linksStudy.hidden = true;
+    return;
+  }
+  elements.linksSummary.textContent = counts.all === 1
+    ? '1 passagem da Bíblia se liga a este versículo.'
+    : `${counts.all} passagens da Bíblia se ligam a este versículo. As mais fortes aparecem primeiro.`;
+
+  // Filtros só quando há passagens dos dois testamentos.
+  const chips = [['all', 'Todas', counts.all], ['old', 'Antigo Testamento', counts.old], ['new', 'Novo Testamento', counts.new]];
+  elements.linksFilters.hidden = !counts.old || !counts.new;
+  elements.linksFilters.replaceChildren(...chips.map(([key, name, count]) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'links-filter';
+    chip.dataset.filter = key;
+    chip.textContent = `${name} · ${count}`;
+    chip.setAttribute('aria-pressed', String(filter === key));
+    chip.addEventListener('click', () => {
+      panel.filter = key;
+      renderCrossRefPanel({ focusFilter: key });
+    });
+    return chip;
+  }));
+
+  const visible = items.filter(({ ref }) => filter === 'all' || (filter === 'old') === isOldTestament(ref.book));
+  // Em "Todas", começa pelas 6 mais fortes; um filtro mostra todas as daquele testamento.
+  const shown = panel.expanded || filter !== 'all' ? visible : visible.slice(0, CROSS_REFS_PREVIEW);
+  elements.linksList.replaceChildren(...shown.map((item, index) => createCrossRefItem(item, () => {
+    startCrossRefTrail(target, visible, index, filter);
+  })));
+  const remaining = visible.length - shown.length;
+  elements.linksMore.hidden = remaining <= 0;
+  elements.linksMore.textContent = remaining === 1 ? 'Ver mais 1 passagem' : `Ver mais ${remaining} passagens`;
+  elements.linksStudy.hidden = STUDY_MODE === 'unavailable';
+  elements.linksStudyButton.textContent = `Estudar ${target.bookName} ${target.chapter}:${target.verse.number} a fundo`;
+  if (focusFilter) elements.linksFilters.querySelector(`[data-filter="${focusFilter}"]`)?.focus();
+}
+
+/**
+ * Uma passagem da lista: referência, quantos versículos (nos trechos), começo do texto e a seta.
+ * @param {{label: string, text: string, count: number}} item Passagem.
+ * @param {Function} onOpen Abre a passagem no leitor.
+ * @returns {HTMLLIElement} Item da lista.
+ */
+function createCrossRefItem(item, onOpen) {
+  const entry = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'links-item';
+  const copy = document.createElement('span');
+  copy.className = 'links-item-copy';
+  const head = document.createElement('span');
+  head.className = 'links-item-head';
+  const reference = document.createElement('span');
+  reference.className = 'links-item-ref';
+  reference.textContent = item.label;
+  head.append(reference);
+  if (item.count > 1) {
+    const count = document.createElement('span');
+    count.className = 'links-item-count';
+    count.textContent = `${item.count} versículos`;
+    head.append(count);
+  }
+  copy.append(head);
+  if (item.text) {
+    const text = document.createElement('span');
+    text.className = 'links-item-text';
+    // Trecho: mostra o primeiro versículo e "…" (o resto aparece no leitor).
+    text.textContent = item.count > 1 ? `${item.text} …` : item.text;
+    copy.append(text);
+  }
+  const arrow = document.createElement('span');
+  arrow.className = 'links-item-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  button.append(copy, arrow);
+  button.addEventListener('click', onOpen);
+  entry.append(button);
+  return entry;
+}
+
+/**
+ * Fecha o painel e descarta carregamentos atrasados.
+ * @returns {void}
+ */
+function closeCrossRefs() {
+  state.crossRefVersion += 1;
+  if (elements.linksDialog.open) elements.linksDialog.close();
+}
+
+/**
+ * Começa a percorrer as passagens: abre uma no leitor e mostra a barra "Voltar para ...".
+ * @param {{bookId: string, bookName: string, chapter: number, verse: {number: number, text: string}}} origin Versículo de origem.
+ * @param {Array<{ref: object, label: string}>} items Passagens na ordem da lista vista.
+ * @param {number} index Passagem tocada.
+ * @param {'all'|'old'|'new'} [filter] Filtro da lista, para a "Lista" voltar igual.
+ * @returns {void}
+ */
+function startCrossRefTrail(origin, items, index, filter = 'all') {
+  state.crossRefTrail = {
+    origin,
+    originLabel: `${origin.bookName} ${origin.chapter}:${origin.verse.number}`,
+    items: items.map(({ ref, label }) => ({ ref, label })),
+    index,
+    filter,
+  };
+  closeCrossRefs();
+  goToCrossRef(index);
+}
+
+/**
+ * Abre no leitor a passagem de número index do caminho atual.
+ * @param {number} index Posição na lista.
+ * @returns {void}
+ */
+function goToCrossRef(index) {
+  const trail = state.crossRefTrail;
+  const item = trail?.items[index];
+  if (!item) return;
+  trail.index = index;
+  openVerse(item.ref.book, item.ref.chapter, item.ref.verse);
+}
+
+/**
+ * Mostra ou esconde a barra de volta e atualiza "Ligação i de n" e "Próxima: ...".
+ * @returns {void}
+ */
+function renderCrossRefTrail() {
+  const trail = state.crossRefTrail;
+  const show = Boolean(trail) && !state.globalSearch;
+  elements.crossRefBar.hidden = !show;
+  if (!show) return;
+  elements.crossRefBackLabel.textContent = `Voltar para ${trail.originLabel}`;
+  elements.crossRefPosition.textContent = `Ligação ${trail.index + 1} de ${trail.items.length}`;
+  const next = trail.items[trail.index + 1];
+  elements.crossRefNext.hidden = !next;
+  elements.crossRefNextLabel.textContent = next ? `Próxima: ${next.label}` : '';
+}
+
+/**
+ * Sai do caminho das passagens: volta ao versículo de origem ou só fecha a barra.
+ * @param {{goBack: boolean}} options goBack: abre de novo o versículo de origem.
+ * @returns {void}
+ */
+function leaveCrossRefTrail({ goBack }) {
+  const trail = state.crossRefTrail;
+  state.crossRefTrail = null;
+  if (!trail) return;
+  if (goBack) {
+    openVerse(trail.origin.bookId, trail.origin.chapter, trail.origin.verse.number);
+  } else {
+    renderChapter();
+  }
+}
+
+/**
+ * Lista de passagens ligadas que vai para a IA no "versículo a fundo" (texto da BPM, cortado).
+ * Guarda as referências em state.studyLinks para o cartão "Ligações na Bíblia".
+ * @param {{bookId?: string, chapter: number, verse: {number: number}}} target Versículo do estudo.
+ * @returns {Promise<string>} Lista pronta, ou '' quando não há (o estudo segue sem ela).
+ */
+async function findStudyLinks(target) {
+  if (!target.bookId) return '';
+  try {
+    const items = await loadCrossRefItems(target);
+    if (!items.length) return '';
+    state.studyLinks = { target, refs: items.map(({ ref }) => ref) };
+    return formatLinksForStudy(items.map(({ label, rangeText, text }) => ({ label, text: rangeText || text })), MAX_VERSE_LINKS_LENGTH);
+  } catch (error) {
+    console.warn('[study] Passagens ligadas indisponíveis; o estudo segue sem a lista.', error);
+    return '';
+  }
 }
 
 /**
@@ -4195,6 +4765,41 @@ function bindEvents() {
   elements.generateStudy.addEventListener('click', generateStudy);
   document.querySelector('#close-study').addEventListener('click', closeStudy);
   document.querySelector('#cancel-study').addEventListener('click', closeStudy);
+  // Passagens ligadas: painel (×, Esc e toque fora), "Ver mais", estudo e barra de volta.
+  elements.closeLinks.addEventListener('click', closeCrossRefs);
+  elements.linksDialog.addEventListener('close', () => {
+    state.crossRefVersion += 1;
+  });
+  elements.linksDialog.addEventListener('click', (event) => {
+    if (event.target !== elements.linksDialog) return;
+    const box = elements.linksDialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      closeCrossRefs();
+    }
+  });
+  elements.linksMore.addEventListener('click', () => {
+    if (!state.crossRefPanel) return;
+    state.crossRefPanel.expanded = true;
+    renderCrossRefPanel();
+    // Leva o foco para a primeira passagem nova.
+    elements.linksList.children[CROSS_REFS_PREVIEW]?.querySelector('button')?.focus();
+  });
+  elements.linksStudyButton.addEventListener('click', () => {
+    const target = state.crossRefPanel?.target;
+    if (!target) return;
+    closeCrossRefs();
+    openStudy(target);
+  });
+  elements.crossRefBack.addEventListener('click', () => leaveCrossRefTrail({ goBack: true }));
+  elements.crossRefClose.addEventListener('click', () => leaveCrossRefTrail({ goBack: false }));
+  elements.crossRefList.addEventListener('click', () => {
+    const trail = state.crossRefTrail;
+    if (trail) openCrossRefs(trail.origin, { filter: trail.filter });
+  });
+  elements.crossRefNext.addEventListener('click', () => {
+    const trail = state.crossRefTrail;
+    if (trail) goToCrossRef(trail.index + 1);
+  });
   elements.studyDialog.addEventListener('cancel', (event) => {
     event.preventDefault();
     closeStudy();

@@ -6,6 +6,8 @@
  *   "preso" numa versão velha); sem internet ou com a rede lenta (4 s), a cópia guardada.
  * - Arquivo da Bíblia, imagem e ícones: CÓPIA PRIMEIRO. Abre na hora e atualiza a cópia em
  *   segundo plano (o arquivo da Bíblia tem 5,8 MB e quase nunca muda).
+ * - Passagens ligadas (data/referencias/<LIVRO>.json, 66 arquivos): não entram na instalação;
+ *   cada livro é guardado na primeira vez que é aberto, e daí em diante vale a CÓPIA PRIMEIRO.
  * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *
@@ -56,6 +58,7 @@ const APP_FILES = [
   './src/group-store.mjs',
   './src/group-api.mjs',
   './data/planos.json',
+  './src/cross-refs.mjs',
   './sw.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',
@@ -320,9 +323,10 @@ async function openApp(url) {
   return self.clients.openWindow(url);
 }
 
-/** Arquivos grandes ou que quase não mudam: cópia primeiro. */
+/** Arquivos grandes ou que quase não mudam: cópia primeiro (passagens ligadas: um livro por vez). */
 function isLongLived(url) {
-  return url.pathname.endsWith('/corpus/por-bpm.usfx.xml') || url.pathname.includes('/assets/');
+  return url.pathname.endsWith('/corpus/por-bpm.usfx.xml') || url.pathname.includes('/assets/')
+    || url.pathname.includes('/data/referencias/');
 }
 
 self.addEventListener('install', (event) => {

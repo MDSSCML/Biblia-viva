@@ -142,6 +142,12 @@ test('versículo sem trecho ao redor: o pedido avisa a IA para não adivinhar', 
   assert.doesNotMatch(prompt, /undefined/);
 });
 
+test('versículo a fundo: o contexto descreve a situação de quando o texto foi dito, não o que veio depois', () => {
+  const prompt = buildVerseStudyPrompt(verse);
+  const context = prompt.split('\n').find((line) => line.startsWith('CONTEXTO:'));
+  assert.match(context, /Descreva a situação como estava quando o texto foi dito ou escrito: o que aconteceu depois \(uma derrota, uma destruição, uma volta\) não entra como se já tivesse acontecido\./);
+});
+
 test('buildStudyPrompt escolhe o pedido: capítulo usa o estudo de sempre, versículo usa o "a fundo"', () => {
   assert.equal(buildStudyPrompt(verse), buildVerseStudyPrompt(verse));
   const chapter = buildStudyPrompt({ reference: 'Jonas 4', text: '1 Mas isso...' });

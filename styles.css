@@ -3268,6 +3268,42 @@ h1 {
   }
 }
 
+/* Celular estreito: com o elo das passagens ligadas são cinco botões, que não cabem numa pílula
+   ao lado da referência. A barra vira um cartão de duas linhas: referência e × em cima, botões embaixo. */
+@media (max-width: 480px) {
+  .chat-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-self: stretch;
+    gap: 0 4px;
+    padding: 4px 4px 4px 14px;
+    border-radius: 16px;
+  }
+
+  .chat-actions-title {
+    grid-row: 1;
+    grid-column: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-actions-close {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .chat-actions .verse-actions {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-left: -10px;
+  }
+
+  .chat-actions .verse-action {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
 /* ==========================================================================
    Pergunte sobre o capítulo (IA guiada)
    Chave "Perguntas com IA", campo fixo embaixo da leitura e painel de perguntas.
@@ -8087,4 +8123,676 @@ body.is-listening .streak-toast {
 
 :root[data-theme="dark"] .plan-day-end-group {
   background: var(--green-soft);
+}
+
+/* ---------- Passagens ligadas (referências cruzadas) ---------- */
+
+/* Botão de elo do versículo: ocupa o lugar desde o começo (a linha não pula quando as ligações
+   chegam) e só aparece no versículo que tem passagens ligadas (classe is-ready, posta pelo app). */
+.verse-link-action:not(.is-ready) {
+  visibility: hidden;
+}
+
+.verse-link-icon {
+  display: block;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Dica "NOVO": o elo do versículo apontado fica marcado. */
+.verse-link-action.is-hinted {
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+
+.cross-ref-hint {
+  width: fit-content;
+  max-width: 260px;
+  margin: 4px 0 8px auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #2b4a3b;
+  color: #fffefa;
+}
+
+.cross-ref-hint p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cross-ref-hint .cross-ref-hint-label {
+  margin-bottom: 4px;
+  color: #e2c08d;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+/* Trecho aberto por uma ligação: mesmo fundo do versículo em foco, e a etiqueta "Ligado a ..." no primeiro. */
+.verse-row.is-linked {
+  margin: 0 -12px;
+  padding-right: 12px;
+  padding-left: 12px;
+  border-radius: 7px;
+  background: #fbf5e9;
+}
+
+.verse-row.is-linked + .verse-row.is-linked {
+  margin-top: -1px;
+}
+
+.verse-row.is-linked-start .verse-text::before {
+  content: attr(data-link-tag);
+  display: block;
+  width: fit-content;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f3e6cf;
+  color: #7a5a2a;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Barra de volta no leitor, enquanto a pessoa percorre as ligações. Fica na última linha do título
+   do capítulo, que acompanha a rolagem: a volta está sempre à mão. */
+.cross-ref-bar {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 0;
+  margin: 14px 0 0;
+  padding: 2px 6px 4px;
+  border: 1px solid #cfe0d2;
+  border-radius: 12px;
+  background: var(--green-soft);
+}
+
+/* O título é uma linha só (nome à esquerda, "Ouvir" à direita); com a barra, ela desce para baixo. */
+.chapter-heading:has(> .cross-ref-bar:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+.cross-ref-bar[hidden],
+.cross-ref-next[hidden],
+.links-filters[hidden],
+.links-more[hidden],
+.links-study[hidden] {
+  display: none;
+}
+
+.cross-ref-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cross-ref-bar-row.is-secondary {
+  padding: 0 8px;
+}
+
+.cross-ref-bar-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.cross-ref-back,
+.cross-ref-list,
+.cross-ref-close,
+.cross-ref-next {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cross-ref-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  color: #294b3b;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.cross-ref-back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cross-ref-back svg,
+.cross-ref-next svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cross-ref-list {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cross-ref-close {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: #5f6a60;
+  font-size: 20px;
+}
+
+.cross-ref-back:hover,
+.cross-ref-list:hover,
+.cross-ref-close:hover,
+.cross-ref-next:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cross-ref-close:hover {
+  background: rgba(53, 93, 75, 0.1);
+  text-decoration: none;
+}
+
+.cross-ref-position {
+  color: #3e4d44;
+  font-size: 13px;
+}
+
+.cross-ref-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 36px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.cross-ref-next svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+/* Painel (folha de baixo para cima no celular; a base vem de .mood-sheet). */
+.links-sheet .dialog-heading .eyebrow {
+  margin: 0 0 6px;
+  color: #6f6a5a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.links-sheet .dialog-heading h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.links-sheet .dialog-heading .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 22px;
+}
+
+.links-verse {
+  margin: 16px 0 0;
+  color: #4a544c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.6;
+}
+
+.links-summary {
+  margin: 12px 0 0;
+  color: #5f6a60;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.links-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.links-filter {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #d5d2c6;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.links-filter:hover {
+  border-color: var(--green);
+}
+
+.links-filter[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+}
+
+.links-list {
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px solid #efede6;
+  list-style: none;
+}
+
+.links-list:empty {
+  display: none;
+}
+
+.links-list li {
+  border-bottom: 1px solid #efede6;
+}
+
+.links-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.links-item:hover .links-item-ref {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.links-item-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.links-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.links-item-ref {
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.links-item-count {
+  color: #6f6a5a;
+  font-size: 12px;
+}
+
+.links-item-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #4a544c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.links-item-arrow {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: #9aa096;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.links-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  border-color: #d5d2c6;
+  border-radius: 12px;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.links-study {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #cfe0d2;
+  border-radius: 16px;
+  background: var(--green-soft);
+}
+
+.links-study h3 {
+  margin: 0;
+  color: #294b3b;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.links-study p {
+  margin: 0;
+  color: #3e4d44;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.links-study .primary-button {
+  min-height: 46px;
+  margin-top: 4px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.links-credit {
+  margin: 16px 0 0;
+  color: #6f6a5a;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.links-credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+/* Estudo: parte "Ligações na Bíblia". */
+.study-link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: #294b3b;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.study-link-badge::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.study-section-copy .study-link-piece + .study-link-piece {
+  margin-top: 16px;
+}
+
+.study-link-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.study-link-ref::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.study-link-ref:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.study-link-text {
+  display: block;
+}
+
+.study-link-note {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #efede6;
+  color: #5f6a60;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.study-link-all {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border-color: #d5d2c6;
+  border-radius: 12px;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .links-sheet .dialog-heading h2 {
+    font-size: 26px;
+  }
+
+  /* No celular o título é uma grade: a barra ocupa a largura toda, embaixo. */
+  .chapter-heading > .cross-ref-bar {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+  }
+
+  .cross-ref-back {
+    min-height: 40px;
+    font-size: 14.5px;
+  }
+
+  .cross-ref-list {
+    min-height: 40px;
+  }
+
+  .cross-ref-next {
+    min-height: 32px;
+  }
+
+  .cross-ref-hint {
+    margin-right: -4px;
+  }
+}
+
+/* Tela média (521 a 720 px): com o elo são cinco botões, e ao lado do texto eles deixavam a linha
+   estreita demais para ler. Ficam embaixo do texto, como no celular. */
+@media (min-width: 521px) and (max-width: 720px) {
+  .verse-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .verse-actions {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Passagens ligadas no modo noturno. */
+:root[data-theme="dark"] .verse-link-action.is-hinted {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+  box-shadow: inset 0 0 0 1.5px var(--night-green-text);
+}
+
+:root[data-theme="dark"] .cross-ref-hint {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .cross-ref-hint .cross-ref-hint-label {
+  color: #e8c995;
+}
+
+:root[data-theme="dark"] .verse-row.is-linked {
+  background: #29251b;
+}
+
+:root[data-theme="dark"] .verse-row.is-linked-start .verse-text::before {
+  background: var(--night-warm-line);
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .cross-ref-bar {
+  border-color: var(--night-border);
+  background: var(--green-soft);
+}
+
+:root[data-theme="dark"] .cross-ref-back {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .cross-ref-list,
+:root[data-theme="dark"] .cross-ref-next {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .cross-ref-close,
+:root[data-theme="dark"] .cross-ref-position {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .cross-ref-close:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .links-sheet .dialog-heading .eyebrow {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .links-sheet .dialog-heading h2 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .links-verse,
+:root[data-theme="dark"] .links-item-text {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .links-summary,
+:root[data-theme="dark"] .links-item-count,
+:root[data-theme="dark"] .links-credit,
+:root[data-theme="dark"] .study-link-note {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .links-filter {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .links-filter[aria-pressed="true"] {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .links-list,
+:root[data-theme="dark"] .links-list li {
+  border-color: var(--night-divider);
+}
+
+:root[data-theme="dark"] .links-item {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .links-item-ref,
+:root[data-theme="dark"] .study-link-ref {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .links-item-arrow {
+  background: var(--night-faint);
+}
+
+:root[data-theme="dark"] .links-more,
+:root[data-theme="dark"] .study-link-all {
+  border-color: var(--night-border);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .links-study {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .links-study h3 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .links-study p {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .study-link-badge {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-link-note {
+  border-top-color: var(--night-divider);
 }

@@ -4,6 +4,9 @@ export const VERSE_CONTEXT_RADIUS = 5;
 /** Limite de caracteres do trecho ao redor aceito pelo servidor (11 versículos cabem com folga). */
 export const MAX_VERSE_CONTEXT_LENGTH = 6000;
 
+/** Limite de caracteres da lista de passagens ligadas aceita pelo servidor (15 passagens cabem com folga). */
+export const MAX_VERSE_LINKS_LENGTH = 6000;
+
 /**
  * Monta o pedido de estudo só com a referência e o texto bíblico escolhidos.
  * É usado pelos dois caminhos do estudo por IA: o servidor Node local (gemini-provider.mjs)
@@ -14,7 +17,7 @@ export const MAX_VERSE_CONTEXT_LENGTH = 6000;
  * Os seis títulos continuam fixos porque a tela monta um cartão para cada um:
  * se mudar algum, atualize também STUDY_SECTION_TITLES em study-ui.mjs.
  * Um versículo sozinho (kind: 'verse') usa outro pedido: buildVerseStudyPrompt, logo abaixo.
- * @param {{reference: string, text: string, kind?: 'chapter'|'verse', context?: string}} passage Passagem autorizada pela pessoa usuária.
+ * @param {{reference: string, text: string, kind?: 'chapter'|'verse', context?: string, links?: string}} passage Passagem autorizada pela pessoa usuária.
  * @returns {string} Texto enviado ao modelo.
  */
 export function buildStudyPrompt(passage) {
@@ -80,13 +83,39 @@ ${text}`;
  * e pelo versículo do dia. O trecho ao redor (até VERSE_CONTEXT_RADIUS versículos antes e
  * depois, do mesmo capítulo) vai junto só para a IA saber quem fala e o que acontece.
  * Os títulos precisam existir em STUDY_SECTION_TITLES (study-ui.mjs) para virar cartões.
- * @param {{reference: string, text: string, context?: string}} passage Versículo e trecho ao redor.
+ *
+ * Passagens ligadas (links): lista opcional, uma por linha ("Hebreus 11:3 — texto na BPM"), das
+ * referências cruzadas da OpenBible.info (src/cross-refs.mjs). Com ela, LIGAÇÕES NA BÍBLIA escolhe
+ * na lista e só usa uma passagem de fora com certeza absoluta, e (v4) uma ideia que a IA ia tirar de
+ * uma palavra, mas que está dita numa das passagens, é atribuída à passagem. v5: o texto da lista é só
+ * para conferir (nos testes, em Jeremias 29:11, a IA copiou o texto das passagens no lugar da
+ * explicação), e o Frase por frase cita passagem só quando a ideia vem dela, sem repetir nas Ligações.
+ * v6: a proibição de repetir foi para a própria linha das LIGAÇÕES (na v5, 2 de 3 testes repetiram) e o
+ * Frase por frase cita no máximo uma passagem da lista. Também na v6, com ou sem lista: o CONTEXTO
+ * descreve a situação de quando o texto foi dito, não o que veio depois (um teste de Jeremias 29:11
+ * deu o templo como destruído numa carta escrita antes da destruição).
+ * Sem a lista, o pedido fica igual ao de antes, palavra por palavra.
+ * @param {{reference: string, text: string, context?: string, links?: string}} passage Versículo, trecho ao redor e passagens ligadas.
  * @returns {string} Texto enviado ao modelo.
  */
-export function buildVerseStudyPrompt({ reference, text, context }) {
+export function buildVerseStudyPrompt({ reference, text, context, links }) {
   const surroundings = context && context.trim()
     ? `Trecho ao redor, do mesmo capítulo (só para situar; explique apenas o versículo acima):\n${context.trim()}`
     : 'Trecho ao redor: não disponível. Situe o versículo só com o que for seguro e diga quando não der para saber.';
+  const hasLinks = typeof links === 'string' && links.trim() !== '';
+  // Só com a lista: a regra de LIGAÇÕES ganha uma frase e a lista vai no fim, depois do trecho ao redor.
+  // v4: com a lista, uma ideia que a IA ia tirar de uma palavra e que está dita numa das passagens
+  // passa a ser atribuída à passagem. Nos testes, a IA citava a passagem certa nas Ligações e, mesmo
+  // assim, punha a ideia na palavra do versículo no Frase por frase.
+  const linksWordRule = hasLinks
+    ? ' Se essa ideia está dita numa das passagens ligadas (lista no fim), atribua-a à passagem, com a referência completa, e não à palavra.'
+    : '';
+  const linksRule = hasLinks
+    ? ' Veio abaixo uma lista de passagens ligadas a este versículo: escolha as suas nela, das que melhor mostram a ligação, mesmo que não sejam as primeiras. Só use uma passagem de fora da lista se tiver certeza absoluta de que ela existe e diz o que você afirma. Não copie o texto que vem na lista: depois da referência e do travessão, diga com suas palavras o que liga a passagem a este versículo. Não repita uma passagem que você já citou no FRASE POR FRASE.'
+    : '';
+  const linksBlock = hasLinks
+    ? `\n\nPassagens ligadas a este versículo (referências cruzadas da OpenBible.info, das mais fortes para as mais fracas, com o texto da BPM; o texto pode vir cortado):\n${links.trim()}\nUse a lista para escolher as LIGAÇÕES NA BÍBLIA. Estar na lista não basta: a passagem precisa dizer, ela mesma, o que você afirma dela. O texto de cada passagem está aqui só para você conferir o que ela diz; nas LIGAÇÕES, não o copie: escreva uma ou duas frases suas dizendo o que liga a passagem a este versículo. A lista vale também para o FRASE POR FRASE: o que uma palavra do versículo não diz sozinha, mas uma destas passagens diz, vem da passagem; diga isso com a referência. No FRASE POR FRASE, cite no máximo uma passagem da lista, e só quando a ideia vier dela; essa passagem não volta nas LIGAÇÕES.`
+    : '';
   return `Explique a fundo um único versículo da Bíblia, em português do Brasil, para uma pessoa leiga que quer entender de verdade. Escreva como um bom professor de escola bíblica, que estudou o texto a fundo (história, cultura, idiomas originais, interpretação) e explica com calma e palavras do dia a dia, como numa conversa. Quero uma explicação rica em informação: a pessoa deve terminar sabendo onde o versículo está, o mundo em que ele foi escrito, o que cada parte quer dizer e como ele se liga ao resto da Bíblia.
 
 Pense como quem estudou este texto a vida inteira e fale como quem conversa à mesa. A profundidade está no que você percebe e liga, não em palavras difíceis: a pessoa deve achar fácil de ler e, ao mesmo tempo, sentir que entendeu algo que não tinha visto.
@@ -105,7 +134,7 @@ Não invente nada:
 - Use só o que é amplamente aceito pelos estudiosos da Bíblia. Fora disso, não afirme.
 - Só cite uma palavra em hebraico, aramaico ou grego quando tiver certeza dela e ela mudar o entendimento. Escreva-a com letras comuns (por exemplo, hesed) e diga o sentido. Na dúvida, explique só a palavra em português. De onde uma palavra vem, só quando isso for bem estabelecido; se for um jogo de palavras do próprio texto, chame de jogo de palavras.
 - Datas, números, medidas, fatos históricos e as seções ou divisões de um livro: só os bem estabelecidos. Quando a data for aproximada ou debatida, diga isso ("por volta do século VIII a.C., segundo a tradição"). Não acrescente detalhes só para enriquecer.
-- Não atribua a uma palavra mais do que ela diz sozinha. Se uma ideia vem de outras passagens ou da teologia cristã, diga de onde vem. Evite "literalmente", "sempre", "nunca" e "exclusivamente" sobre o sentido e o uso das palavras, a não ser que tenha certeza.
+- Não atribua a uma palavra mais do que ela diz sozinha. Se uma ideia vem de outras passagens ou da teologia cristã, diga de onde vem. Evite "literalmente", "sempre", "nunca" e "exclusivamente" sobre o sentido e o uso das palavras, a não ser que tenha certeza.${linksWordRule}
 - Referências: só passagens que você tem certeza de que existem e dizem o que você afirma.
 - Não cite frases de estudiosos, pregadores ou livros e não atribua opiniões a pessoas pelo nome.
 - Diga o que é certo, provável ou incerto dentro da frase, como uma pessoa falaria: "muitos estudiosos entendem que...", "não dá para ter certeza, mas...".
@@ -148,15 +177,15 @@ LIGAÇÕES NA BÍBLIA
 PARA HOJE
 
 O que cada parte faz:
-CONTEXTO: dois ou três parágrafos curtos. Primeiro, o livro: tipo de texto, autoria segundo a tradição, público e época, com o debate quando houver. Depois, o momento: em que ponto do livro estamos, quem fala, para quem, o que acabou de acontecer, o que vem logo depois e qual é o assunto maior do trecho. Por fim, quando houver, o pano de fundo: pessoas, lugares, povos, costumes ou situação histórica por trás do versículo que um leitor de hoje não conhece.
+CONTEXTO: dois ou três parágrafos curtos. Primeiro, o livro: tipo de texto, autoria segundo a tradição, público e época, com o debate quando houver. Depois, o momento: em que ponto do livro estamos, quem fala, para quem, o que acabou de acontecer, o que vem logo depois e qual é o assunto maior do trecho. Por fim, quando houver, o pano de fundo: pessoas, lugares, povos, costumes ou situação histórica por trás do versículo que um leitor de hoje não conhece. Descreva a situação como estava quando o texto foi dito ou escrito: o que aconteceu depois (uma derrota, uma destruição, uma volta) não entra como se já tivesse acontecido.
 FRASE POR FRASE: divida o versículo nos seus pedaços de sentido, na ordem do texto, sem pular nenhum. Cada pedaço é um parágrafo que começa com o trecho exato do versículo entre aspas curvas (“ ”), seguido de um travessão (—) e da explicação: o que as palavras querem dizer, por que estão ali, o que diz a palavra do idioma original quando ajudar e o que passaria despercebido numa leitura rápida. Mostre o que cada pedaço acrescenta ao anterior (causa, contraste, consequência, sequência); numa lista ou genealogia, a lógica é a própria ordem dos nomes.
 SENTIDO DO VERSÍCULO: junte as partes e diga o que o versículo inteiro quer dizer no seu lugar na história ou no argumento, e o que ele acrescenta ao capítulo e ao livro. Se houver leituras diferentes, mostre-as como possibilidades. Não repita o frase por frase: mostre o movimento do versículo inteiro e, quando o trecho ao redor permitir, como ele se liga ao versículo anterior e ao seguinte. Feche esta parte com uma frase que recolha o versículo inteiro, de preferência na imagem do próprio texto: uma frase que fique na cabeça, sem ser resumo nem frase de efeito vazia, e sem afirmar mais do que você acabou de explicar.
-LIGAÇÕES NA BÍBLIA: até quatro passagens que citam, repetem ou ecoam o versículo ou tratam do mesmo assunto, e que você tem certeza de que existem. Quando houver, prefira as que mostram de onde o versículo vem (o que ele retoma de textos mais antigos) e para onde vai (onde é citado ou retomado depois). Se a própria Bíblia registra o cumprimento de uma promessa ou profecia deste versículo, essa é a ligação mais valiosa. Cada uma começa com a referência completa (livro capítulo:versículo), nunca só o nome do livro ou do autor, seguida de um travessão (—) e de uma ou duas frases suas dizendo a ligação, sem copiar o texto delas. A passagem citada precisa dizer, ela mesma, o que você afirma dela: se a ideia está num versículo vizinho, cite o vizinho. Não junte versículos só porque costumam ser citados juntos. Se não tiver certeza de nenhuma, deixe esta parte de fora, junto com o título.
+LIGAÇÕES NA BÍBLIA: até quatro passagens que citam, repetem ou ecoam o versículo ou tratam do mesmo assunto, e que você tem certeza de que existem. Quando houver, prefira as que mostram de onde o versículo vem (o que ele retoma de textos mais antigos) e para onde vai (onde é citado ou retomado depois). Se a própria Bíblia registra o cumprimento de uma promessa ou profecia deste versículo, essa é a ligação mais valiosa. Cada uma começa com a referência completa (livro capítulo:versículo), nunca só o nome do livro ou do autor, seguida de um travessão (—) e de uma ou duas frases suas dizendo a ligação, sem copiar o texto delas. A passagem citada precisa dizer, ela mesma, o que você afirma dela: se a ideia está num versículo vizinho, cite o vizinho. Não junte versículos só porque costumam ser citados juntos. Se não tiver certeza de nenhuma, deixe esta parte de fora, junto com o título.${linksRule}
 PARA HOJE: uma ou duas frases, falando com a pessoa ("você"), sem cobrança e sem moralismo. A aplicação nasce do que Deus faz no texto e sai deste versículo, não dos vizinhos, nem das imagens deles. Não passe de duas frases, além da pergunta. Não prometa à pessoa o que o texto prometeu a outro povo ou em outra situação; o que vale para ela é o que o versículo mostra sobre Deus. Em vez de mandar fazer algo, prefira mostrar em que a pessoa confia ou o que o texto revela no coração; quando couber, o mesmo texto consola quem sofre e alerta quem está seguro demais. Pode terminar com uma pergunta aberta, se ela nascer do texto; senão, a frase basta. Em genealogias, listas e leis rituais, a aplicação pode ser só o que o texto mostra sobre Deus ou sobre o povo.
 
 Versículo para explicar:
 ${reference}
 ${text}
 
-${surroundings}`;
+${surroundings}${linksBlock}`;
 }

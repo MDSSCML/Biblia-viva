@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createAskHandler, createStudyHandler } from './study-handler.mjs';
+import { CROSS_REF_BOOKS } from './cross-refs.mjs';
 
 // Rotas da IA: aceitam só POST JSON da própria página (mesma origem).
 const API_PATHS = new Set(['/api/study', '/api/ask']);
@@ -54,6 +55,8 @@ const PUBLIC_FILES = new Map([
   ['/src/group-store.mjs', ['./group-store.mjs', 'text/javascript; charset=utf-8']],
   ['/src/group-api.mjs', ['./group-api.mjs', 'text/javascript; charset=utf-8']],
   ['/data/planos.json', ['../data/planos.json', 'application/json; charset=utf-8']],
+  // Passagens ligadas: o módulo; os 66 arquivos de dados ficam em crossRefFile, logo abaixo.
+  ['/src/cross-refs.mjs', ['./cross-refs.mjs', 'text/javascript; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],
@@ -62,6 +65,19 @@ const PUBLIC_FILES = new Map([
   ['/assets/icons/apple-touch-icon.png', ['../assets/icons/apple-touch-icon.png', 'image/png']],
   ['/assets/icons/favicon-32.png', ['../assets/icons/favicon-32.png', 'image/png']],
 ]);
+
+/**
+ * Passagens ligadas: data/referencias/<LIVRO>.json. São 66 arquivos, então ficam fora da lista
+ * fechada, mas só passa um código de livro conhecido (nada de caminho livre, nem "..").
+ * @param {string} path Caminho pedido (sem a query).
+ * @returns {[string, string]|null} Arquivo e tipo, ou null se não for um desses arquivos.
+ */
+function crossRefFile(path) {
+  const book = /^\/data\/referencias\/([1-3A-Z][A-Z0-9]{2})\.json$/.exec(path)?.[1];
+  return book && CROSS_REF_BOOKS.includes(book)
+    ? [`../data/referencias/${book}.json`, 'application/json; charset=utf-8']
+    : null;
+}
 
 export function checkRequest({ method, url, headers }, port) {
   const host = headers.host;
@@ -75,7 +91,7 @@ export function checkRequest({ method, url, headers }, port) {
         || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) return 403;
     return 200;
   }
-  if (!PUBLIC_FILES.has(path)) return 404;
+  if (!PUBLIC_FILES.has(path) && !crossRefFile(path)) return 404;
   return method === 'GET' ? 200 : 405;
 }
 
@@ -110,7 +126,7 @@ export function createRequestListener({ port, generateStudy, generateAnswer }) {
     const path = request.url.split('?')[0];
     if (!API_PATHS.has(path)) {
       try {
-        const [file, type] = PUBLIC_FILES.get(path);
+        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path);
         const contents = await readFile(new URL(file, import.meta.url));
         response.writeHead(200, { 'Content-Type': type });
         response.end(contents);
