@@ -80,6 +80,62 @@ test('versículo a fundo: o fio da explicação liga as partes, sem tirar nada d
   assert.doesNotMatch(buildStudyPrompt({ reference: 'Jonas 4', text: '1 Mas isso...' }), /O fio da explicação/);
 });
 
+test('versículo a fundo: o olhar da explicação junta profundidade e linguagem simples, para qualquer passagem', () => {
+  const prompt = buildVerseStudyPrompt(verse);
+  // O bloco fica depois do fio e antes da lista das partes.
+  const block = prompt.indexOf('O olhar da explicação:');
+  assert.ok(block > prompt.indexOf('O fio da explicação:'));
+  assert.ok(block < prompt.indexOf('Organize a explicação nestas partes'));
+  // As duas vozes juntas: pensar fundo, falar simples, sem tom solene.
+  assert.match(prompt, /Pense como quem estudou este texto a vida inteira e fale como quem conversa à mesa/);
+  assert.match(prompt, /Pense fundo e fale simples/);
+  assert.match(prompt, /não de tom solene/);
+  // Escolher as lentes que o versículo pede, para não virar checklist.
+  assert.match(prompt, /use só as uma ou duas que este versículo mais pedir/);
+  assert.match(prompt, /Não transforme a explicação numa lista de cuidados/);
+  // As lentes.
+  for (const lens of ['Deus no centro:', 'O passo no trecho:', 'Primeiro a época:', 'A imagem no mundo dela:', 'Duas verdades juntas:', 'A coisa e o uso:', 'O que o texto não autoriza:', 'Citações:', 'Peso com esperança:']) {
+    assert.ok(prompt.indexOf(lens) > block, lens);
+  }
+  // Duas checagens obrigatórias antes das lentes (no teste com o Gemini, as lentes de correção opcionais eram puladas).
+  assert.match(prompt, /Antes de escrever, faça duas checagens/);
+  assert.ok(prompt.indexOf('- A quem foi dito:') > block && prompt.indexOf('- A quem foi dito:') < prompt.indexOf('Deus no centro:'));
+  assert.ok(prompt.indexOf('- Como se traduz:') > block && prompt.indexOf('- Como se traduz:') < prompt.indexOf('Deus no centro:'));
+  assert.match(prompt, /não viram garantia pessoal automática/);
+  assert.match(prompt, /sem desprezo por quem o lê assim/);
+  // Contra o excesso de confiança: palavra não diz mais do que diz; referência diz o que se afirma dela.
+  assert.match(prompt, /Não atribua a uma palavra mais do que ela diz sozinha/);
+  assert.match(prompt, /Evite "literalmente", "sempre", "nunca" e "exclusivamente"/);
+  assert.match(prompt, /se a ideia está num versículo vizinho, cite o vizinho/);
+  assert.match(prompt, /Não prometa à pessoa o que o texto prometeu a outro povo ou em outra situação/);
+  assert.match(prompt, /"Em resumo"/);
+  // Ajustes finais, tirados da comparação com o pedido antigo em quatro tipos de texto.
+  assert.match(prompt, /De onde uma palavra vem, só quando isso for bem estabelecido/);
+  assert.match(prompt, /as seções ou divisões de um livro: só os bem estabelecidos/);
+  assert.match(prompt, /No máximo uma comparação por parte/);
+  assert.match(prompt, /sem afirmar mais do que você acabou de explicar/);
+  assert.match(prompt, /registra o cumprimento de uma promessa ou profecia deste versículo, essa é a ligação mais valiosa/);
+  assert.match(prompt, /Cada uma começa com a referência completa \(livro capítulo:versículo\), nunca só o nome do livro ou do autor/);
+  assert.match(prompt, /Não passe de duas frases, além da pergunta/);
+  // Travas: nada atribuído a Deus sem o texto, ligação com Cristo só quando a Bíblia a faz, sem inventar esperança.
+  assert.match(prompt, /Não atribua a Deus o que o texto não atribui/);
+  assert.match(prompt, /só quando a própria Bíblia faz a ligação/);
+  assert.match(prompt, /Se a Bíblia não faz a ligação, não force/);
+  assert.match(prompt, /e você tiver certeza disso, mostre a diferença/);
+  assert.match(prompt, /Se o trecho não oferecer, não invente/);
+  assert.match(prompt, /Só quando o risco for real/);
+  // Nas partes: assunto do trecho, frase final com peso, de onde vem e para onde vai, aplicação que olha o coração.
+  assert.match(prompt, /o que vem logo depois e qual é o assunto maior do trecho/);
+  assert.match(prompt, /Feche esta parte com uma frase que recolha o versículo inteiro/);
+  assert.match(prompt, /de onde o versículo vem \(o que ele retoma de textos mais antigos\) e para onde vai/);
+  assert.match(prompt, /A aplicação nasce do que Deus faz no texto/);
+  assert.match(prompt, /consola quem sofre e alerta quem está seguro demais/);
+  // Universal: nada do comentário de Miqueias que serviu de modelo.
+  assert.doesNotMatch(prompt, /Miqueias|Belém|Assíria|Jacó|orvalho|leão/i);
+  // O estudo do capítulo não muda.
+  assert.doesNotMatch(buildStudyPrompt({ reference: 'Jonas 4', text: '1 Mas isso...' }), /O olhar da explicação/);
+});
+
 test('versículo sem trecho ao redor: o pedido avisa a IA para não adivinhar', () => {
   const prompt = buildVerseStudyPrompt({ reference: 'Jonas 4:2', text: 'Ele orou ao SENHOR.' });
   assert.match(prompt, /Trecho ao redor: não disponível/);
