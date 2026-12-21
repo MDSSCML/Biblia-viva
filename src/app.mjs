@@ -5,8 +5,11 @@ import {
   bibleTopics,
   advanceDailyVerseWithLock,
   formatVerseForSharing,
+  findBookByName,
   normalizeText,
+  parseWordQuery,
   persistSnapshot,
+  prepareBibleSearch,
   prepareDailyCorpus,
   searchBible,
   searchBibleByTerms,
@@ -316,6 +319,7 @@ const elements = {
   searchSummary: document.querySelector('#search-summary'),
   searchSummaryText: document.querySelector('#search-summary-text'),
   searchLoadMore: document.querySelector('#search-load-more'),
+  searchPrefix: document.querySelector('#search-prefix'),
   topicGrid: document.querySelector('#topic-grid'),
   topicCount: document.querySelector('#topic-count'),
   topicResults: document.querySelector('#topic-results'),
@@ -1078,6 +1082,8 @@ async function initializeApp() {
     try {
       // Lendo do aparelho, a cópia já está pronta: não lê o arquivo de novo.
       state.searchBooks = state.bibleSource === 'local' ? await getLocalCorpus() : await loadSearchCorpus(state.books);
+      // Monta antes, sem pressa, a lista de palavras que a primeira busca usaria (fica mais rápida).
+      setTimeout(() => prepareBibleSearch(state.searchBooks), 1500);
     } catch (error) {
       // A falha do corpus local não impede a leitura normal dos capítulos.
       console.error('[bible] Não foi possível preparar a busca local.', error);
@@ -1319,6 +1325,7 @@ async function loadChapter(bookId, chapter, options = {}) {
   elements.searchSummary.hidden = true;
   elements.searchSummaryText.textContent = '';
   elements.searchLoadMore.hidden = true;
+  elements.searchPrefix.hidden = true;
   try {
     const chapters = await getChapters(bookId);
     if (requestVersion !== state.requestVersion
@@ -1511,7 +1518,17 @@ function renderGlobalSearchResults() {
     }
   }
 
-  elements.searchSummaryText.textContent = `Busca na Bíblia: “${term}” · mostrando ${results.length} de ${total} resultado(s)`;
+  // A busca acha palavras inteiras (e o plural). Com uma palavra só, o botão refaz a busca com "*",
+  // que acha também as palavras que começam com ela ("amar" → "amarás", "amaram").
+  const words = parseWordQuery(term)?.words ?? [];
+  const single = words.length === 1 ? words[0] : null;
+  // A palavra como a pessoa escreveu ("Deus", não "deus"), sem o "*" e a pontuação.
+  const typed = single ? term.replace(/[^\p{L}\p{N}]+/gu, '') || single.text : '';
+  const searched = single?.prefix ? `palavras que começam com “${typed}”` : `“${term}”`;
+  elements.searchSummaryText.textContent = `Busca na Bíblia: ${searched} · mostrando ${results.length} de ${total} resultado(s)`;
+  const offerPrefix = Boolean(single) && !single.prefix && single.text.length >= 3 && !/^\d+$/.test(single.text);
+  elements.searchPrefix.hidden = !offerPrefix;
+  elements.searchPrefix.textContent = offerPrefix ? `Incluir palavras que começam com “${typed}”` : '';
   elements.searchLoadMore.hidden = results.length >= total;
   elements.searchSummary.hidden = false;
 }
@@ -4010,17 +4027,18 @@ function activateView(view) {
  * @returns {{book: string, chapter: number, firstVerse: number|null, lastVerse: number|null}|null} Referência ou nulo.
  */
 function parseReference(query) {
-  const match = query.trim().match(/^(.+?)\s+(\d{1,3})(?::(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?)?$/);
+  // Aceita "João 3:16", "João 3.16", "joao 3,16", "João3:16", "Jo 3:16", "1Co 13", "Salmo 23"...
+  // (os nomes e abreviações ficam em findBookByName, de bible-core.mjs).
+  const match = query.trim().match(/^(.+?)\s*(\d{1,3})(?:\s*[:.,]\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?)?$/);
   if (!match) {
     return null;
   }
-  const normalizedBook = normalizeText(match[1]);
-  const book = state.books.find((item) => normalizeText(item.name) === normalizedBook);
+  const book = findBookByName(match[1], state.books);
   if (!book) {
     return null;
   }
   return {
-    book: book.id,
+    book,
     chapter: Number(match[2]),
     firstVerse: match[3] ? Number(match[3]) : null,
     lastVerse: match[4] ? Number(match[4]) : (match[3] ? Number(match[3]) : null),
@@ -4049,6 +4067,12 @@ async function runSearch(query, searchRequestVersion) {
     if (searchRequestVersion !== state.searchRequestVersion) {
       return;
     }
+    // Livro de um capítulo só (Obadias, Filemom, 2 e 3 João, Judas): "Judas 5" é o versículo 5.
+    if (chapters.length === 1 && reference.firstVerse === null && reference.chapter > 1) {
+      reference.firstVerse = reference.chapter;
+      reference.lastVerse = reference.chapter;
+      reference.chapter = Number(chapters[0].chapter);
+    }
     if (!chapters.some((item) => Number(item.chapter) === reference.chapter)) {
       throw new Error('Esse capítulo não existe na Bíblia selecionada.');
     }
@@ -4056,6 +4080,8 @@ async function runSearch(query, searchRequestVersion) {
     if (reference.firstVerse !== null) {
       chapterOptions.focusVerse = reference.firstVerse;
     }
+    // A busca pode ter vindo de outra aba (Temas, Favoritos...): o resultado aparece no leitor.
+    activateView('reader');
     const loaded = await loadChapter(reference.book, reference.chapter, chapterOptions);
     if (!loaded) {
       return;
@@ -4064,6 +4090,9 @@ async function runSearch(query, searchRequestVersion) {
       return;
     }
     elements.searchInput.value = query;
+    // Com versículo ("João 3:16"), loadChapter já centraliza o versículo; só com o capítulo
+    // ("Salmos 23"), a tela desce até o capítulo aberto.
+    showSearchResult({ scroll: reference.firstVerse === null });
     if (reference.firstVerse !== null) {
       const matches = state.currentVerses.filter((verse) => verse.number >= reference.firstVerse && verse.number <= reference.lastVerse);
       if (matches.length === 0) {
@@ -4073,6 +4102,7 @@ async function runSearch(query, searchRequestVersion) {
       renderChapter();
       elements.searchSummaryText.textContent = `Resultado para ${query}`;
       elements.searchLoadMore.hidden = true;
+      elements.searchPrefix.hidden = true;
       elements.searchSummary.hidden = false;
     }
     return;
@@ -4087,6 +4117,26 @@ async function runSearch(query, searchRequestVersion) {
   state.globalSearch = { term: query, total: page.total, results: page.results };
   activateView('reader');
   renderGlobalSearchResults();
+  // A busca fica no alto da página; a lista aparece lá embaixo. A tela desce até ela.
+  showSearchResult({ scroll: true });
+}
+
+/**
+ * Leva a pessoa até o resultado da busca. O campo de busca fica no alto da página e o resultado
+ * (lista de versículos ou capítulo aberto) aparece no leitor, mais abaixo; sem isto, no celular,
+ * ele ficava fora da tela e parecia que a busca não tinha feito nada.
+ * O foco vai para o título ("Resultados da busca" ou o capítulo): fecha o teclado do celular e o
+ * leitor de tela anuncia onde a pessoa chegou.
+ * @param {{scroll: boolean}} options scroll: desce até o leitor (false quando a tela já foi
+ *   centralizada no versículo buscado).
+ * @returns {void}
+ */
+function showSearchResult({ scroll }) {
+  if (scroll) {
+    // Mesmo alvo das setas de capítulo: a barra do leitor, abaixo do cabeçalho fixo do celular.
+    elements.readerToolbar.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+  }
+  elements.chapterTitle.focus?.({ preventScroll: true });
 }
 
 /**
@@ -4885,6 +4935,7 @@ function bindEvents() {
       elements.searchSummary.hidden = true;
       elements.searchSummaryText.textContent = '';
       elements.searchLoadMore.hidden = true;
+      elements.searchPrefix.hidden = true;
       renderChapter();
       showStatus('Digite uma referência ou uma palavra para buscar.', true);
       return;
@@ -4903,6 +4954,13 @@ function bindEvents() {
     }
   });
   elements.searchLoadMore.addEventListener('click', loadMoreSearchResults);
+  // Refaz a busca com "*": a palavra e todas as que começam com ela.
+  elements.searchPrefix.addEventListener('click', () => {
+    const words = parseWordQuery(state.globalSearch?.term ?? '')?.words ?? [];
+    if (words.length !== 1) return;
+    elements.searchInput.value = `${state.globalSearch.term.replace(/[^\p{L}\p{N}]+/gu, '') || words[0].text}*`;
+    elements.searchForm.requestSubmit();
+  });
 
   elements.noteForm.addEventListener('submit', (event) => {
     event.preventDefault();

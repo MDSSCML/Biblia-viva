@@ -145,7 +145,11 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 
 - Navegação pelos livros e capítulos da Bíblia, com identificação do capítulo visível durante a leitura.
 - Cartão de versículo do dia com foto de paisagem, data e hora locais e seleção aleatória do corpus BPM local, sem repetição enquanto o histórico permanecer disponível; permite abrir o capítulo, favoritar e compartilhar. O compartilhamento diário inclui o título, a data e a hora locais de abertura no texto e em destaque no PNG.
-- Busca por referência (por exemplo, `João 3:16`) e busca textual em toda a Bíblia, sem diferenciar acentos ou caixa.
+- Busca por referência e busca textual em toda a Bíblia. Depois de buscar, a tela desce até o resultado.
+  - **Referência:** aceita o nome do livro como na lista (`João 3:16`), sem acento (`joao 3:16`), colado ao número (`João3:16`), com ponto ou vírgula (`João 3.16`, `João 3,16`), com ordinal ou romano (`1ª Coríntios 13`, `I Coríntios 13`), abreviado como nas Bíblias de estudo (`Jo 3:16`, `Sl 23`, `1Co 13`, `Gn 1`) ou pelo começo do nome, quando só um livro começa assim (`Apoc 21`). `Jo` é João; Jó se escreve com acento. Nos livros de um capítulo só, `Judas 5` abre o versículo 5.
+  - **Palavra:** acha a palavra inteira e o plural (`amor` acha "amor" e "amores", mas não "amorreus" nem "clamor"; `céu` acha "céus"; `homem` acha "homens"), sem diferenciar caixa ou pontuação. Várias palavras são procuradas juntas e na ordem (`amor de Deus`).
+  - **Acentos:** com acento, vale só aquela forma (`irá`). Sem acento, vale a forma escrita assim, se ela existe no texto (`ira` não acha "irá"); se só existe com acento, acha a acentuada (`ceu` acha "céu").
+  - **Começo de palavra:** com `*` no fim, acha todas as palavras que começam assim (`amar*` acha "amarás", "amaram"). Depois de buscar uma palavra só, o botão "Incluir palavras que começam com …" faz isso sem precisar digitar o `*`.
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
 - Explora 17 temas bíblicos e reúne, sem duplicatas, todos os versos que correspondem às palavras e expressões relacionadas no corpus BPM local; resultados grandes podem ser percorridos em páginas.
 - No tema Raiva, a busca reúne palavras relacionadas, como “ira”, “irado” e “fúria”, e diferencia acentos para não confundir “ira” com “irá”; os outros temas mantêm a busca sem diferenciar acentos.

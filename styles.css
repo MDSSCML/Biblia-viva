@@ -452,6 +452,12 @@ h1 {
   letter-spacing: -0.5px;
 }
 
+/* Depois de uma busca, o foco vai para o título ("Resultados da busca" ou o capítulo) só para fechar o
+   teclado do celular e situar o leitor de tela; o título não é clicável, então não ganha contorno. */
+#chapter-title:focus {
+  outline: none;
+}
+
 .chapter-position {
   padding-bottom: 4px;
   color: #9a9b91;
@@ -475,6 +481,23 @@ h1 {
 .search-summary[hidden],
 .search-summary button[hidden] {
   display: none;
+}
+
+/* "Incluir palavras que começam com …": refaz a busca com "*" (veja parseWordQuery). */
+.search-summary {
+  flex-wrap: wrap;
+}
+
+.search-prefix {
+  color: var(--green);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:root[data-theme="dark"] .search-prefix {
+  color: var(--night-green-text);
 }
 
 .global-result {

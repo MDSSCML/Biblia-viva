@@ -14,6 +14,7 @@
  *
  * Este módulo não toca na tela nem no armazenamento: app.mjs chama, e os testes rodam no Node.
  */
+import { findBookByName } from './bible-core.mjs';
 
 /** Os 66 livros na ordem da Bíblia (os 39 primeiros são o Antigo Testamento). */
 export const CROSS_REF_BOOKS = Object.freeze(('GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH '
@@ -196,28 +197,6 @@ export function readBookFile(data, book) {
 }
 
 /**
- * Outros nomes que a IA costuma usar para alguns livros (sem acentos, em minúsculas).
- * Os nomes da tela entram sozinhos, pela lista de livros do app.
- */
-const BOOK_ALIASES = new Map([
-  ['salmo', 'PSA'], ['cantico dos canticos', 'SNG'], ['canticos', 'SNG'], ['cantares', 'SNG'],
-  ['cantares de salomao', 'SNG'], ['atos dos apostolos', 'ACT'], ['filemon', 'PHM'], ['apocalipse de joao', 'REV'],
-]);
-
-/**
- * Deixa o nome de um livro comparável: sem acentos, minúsculo, "1ª"/"I" viram "1" e espaços simples.
- * @param {string} name Nome escrito.
- * @returns {string} Nome normalizado (ex.: "1 corintios").
- */
-function normalizeBookName(name) {
-  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
-    .replace(/^(iii|ii|i)\s+(?=[a-z])/, (roman) => `${roman.trim().length} `)
-    .replace(/^([1-3])\s*[ªº°]?\s*/, '$1 ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
  * Lê a referência no começo de um parágrafo do estudo ("Hebreus 11:3 — Gênesis diz que...").
  * O pedido manda cada ligação começar assim; parágrafo em outro formato devolve null.
  * @param {string} paragraph Parágrafo do estudo.
@@ -229,8 +208,8 @@ export function readLeadingReference(paragraph, books) {
   const match = /^\*{0,2}\s*((?:[1-3]\s*[ªº°]?\s*|(?:I{1,3})\s+)?\p{L}[\p{L} ]*?)\s+(\d{1,3}):(\d{1,3})(?:\s*[–-]\s*(?:(\d{1,3}):)?(\d{1,3}))?\s*\*{0,2}\s*[—–-]\s*([\s\S]*)$/u
     .exec(typeof paragraph === 'string' ? paragraph.trim() : '');
   if (!match) return null;
-  const name = normalizeBookName(match[1]);
-  const book = books.find((item) => normalizeBookName(item.name) === name)?.id ?? BOOK_ALIASES.get(name);
+  // Mesmo leitor de nomes da busca: aceita "Salmo", "1ª Coríntios", "Sl" e outros jeitos de escrever.
+  const book = findBookByName(match[1], books);
   if (!book || !BOOK_INDEX.has(book)) return null;
   const chapter = Number(match[2]);
   const verse = Number(match[3]);

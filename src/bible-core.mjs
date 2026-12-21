@@ -229,6 +229,246 @@ export const bibleTopics = [
   { id: 'casamento', label: 'Casamento', terms: ['casamento', 'casar', 'casou', 'marido', 'esposa', 'esposo', 'uma só carne', 'noivo', 'noiva'] },
 ];
 
+/* ---------- Busca por palavra inteira ---------- */
+
+/** Acentos e til (marcas que a normalização NFD separa da letra). */
+const DIACRITICS = /[\u0300-\u036f]/g;
+
+/**
+ * Tira os acentos de uma palavra já em minúsculas ("coração" → "coracao").
+ * @param {string} word Palavra.
+ * @returns {string} Palavra sem acentos.
+ */
+function stripAccents(word) {
+  return word.normalize('NFD').replace(DIACRITICS, '');
+}
+
+/**
+ * Separa um texto em palavras minúsculas, com os acentos (o hífen e a pontuação separam).
+ * @param {string} text Texto.
+ * @param {boolean} [keepStar] Mantém o "*" do fim das palavras da busca.
+ * @returns {string[]} Palavras.
+ */
+function splitWords(text, keepStar = false) {
+  // Letras do português (latim com acentos) e números. É a mesma divisão de \p{L}\p{N} no texto
+  // da BPM (conferido), e três vezes mais rápida no celular.
+  const separator = keepStar ? /[^0-9a-zà-öø-ÿ*]+/ : /[^0-9a-zà-öø-ÿ]+/;
+  return String(text ?? '').toLowerCase().normalize('NFC').split(separator).filter(Boolean);
+}
+
+/**
+ * Plurais que as regras abaixo errariam, conferidos no texto da BPM: "mão" daria "mães", "pão"
+ * daria "pões", "mal" daria "mais", "fez" daria "fezes" e "el" (de nomes como El-Betel) daria "eis".
+ */
+const IRREGULAR_PLURALS = new Map([
+  ['mão', ['mãos']], ['mao', ['maos']], ['pão', ['pães']], ['pao', ['paes']],
+  ['mal', ['males']], ['fez', []], ['el', []],
+]);
+
+/**
+ * Formas que uma palavra da busca aceita: ela mesma e o plural, pelas regras comuns do português.
+ * Funciona com ou sem acentos e põe o acento que o plural ganha (fiel → fiéis, juiz → juízes).
+ * Palavra terminada em "s" não ganha plural: "Deus" não puxa "deuses".
+ * Exemplos: amor → amores; céu → céus; homem → homens; coração → corações; fiel → fiéis.
+ * @param {string} word Palavra em minúsculas (com ou sem acentos).
+ * @returns {string[]} Formas aceitas, sem repetição.
+ */
+export function wordForms(word) {
+  if (IRREGULAR_PLURALS.has(word)) return [word, ...IRREGULAR_PLURALS.get(word)];
+  const forms = [word];
+  if (word.length < 2 || /s$/.test(word) || /^\d+$/.test(word)) return forms;
+  const accented = stripAccents(word) !== word;
+  if (/[ãa]o$/.test(word)) {
+    // coração → corações, capitão → capitães, irmão → irmãos.
+    const stem = word.slice(0, -2);
+    const a = word.at(-2);
+    forms.push(`${stem}${a === 'ã' ? 'õ' : 'o'}es`, `${stem}${a}es`, `${word}s`);
+  } else if (/m$/.test(word)) {
+    // homem → homens, jardim → jardins.
+    forms.push(`${word.slice(0, -1)}ns`);
+  } else if (/[eo]l$/.test(word)) {
+    // fiel → fiéis, sol → sóis; com acento antes, o plural não ganha outro: agradável → agradáveis.
+    const vowel = word.at(-2);
+    const marked = accented ? vowel : (vowel === 'e' ? 'é' : 'ó');
+    forms.push(`${word.slice(0, -2)}${marked}is`);
+  } else if (/[au]l$/.test(word)) {
+    // animal → animais, azul → azuis.
+    forms.push(`${word.slice(0, -1)}is`);
+  } else if (/[aeiou]iz$/.test(word)) {
+    // juiz → juízes, raiz → raízes (o i ganha acento).
+    forms.push(`${word.slice(0, -2)}${accented ? 'i' : 'í'}zes`);
+  } else if (/[rz]$/.test(word)) {
+    // amor → amores, luz → luzes, mulher → mulheres.
+    forms.push(`${word}es`);
+  } else if (/[aeiouáéíóúâêôãõ]$/.test(word)) {
+    // pecado → pecados, céu → céus, rei → reis.
+    forms.push(`${word}s`);
+  }
+  return [...new Set(forms)];
+}
+
+/**
+ * Monta antes, sem pressa, o que a primeira busca precisaria montar (a lista de palavras do texto).
+ * @param {Array<object>} books Livros do corpus.
+ * @returns {void}
+ */
+export function prepareBibleSearch(books) {
+  if (Array.isArray(books)) vocabularyOf(books);
+}
+
+/** Palavras de cada lista de versículos (com acentos), guardadas para não refazer a cada busca. */
+const vocabularies = new WeakMap();
+
+/**
+ * Todas as palavras de um corpus, com acentos, para saber se uma palavra digitada sem acento
+ * existe assim no texto ("ira") ou só com acento ("céu" digitado "ceu").
+ * @param {Array<object>} books Livros do corpus (ou uma lista de versículos).
+ * @returns {Set<string>} Palavras.
+ */
+function vocabularyOf(books) {
+  if (!vocabularies.has(books)) {
+    // Junta todo o texto e separa uma vez só: bem mais rápido que versículo por versículo.
+    const texts = [];
+    for (const item of books) {
+      if (Array.isArray(item?.chapters)) {
+        for (const chapter of item.chapters) for (const verse of chapter?.verses ?? []) texts.push(verse?.text ?? '');
+      } else {
+        texts.push(item?.text ?? '');
+      }
+    }
+    vocabularies.set(books, new Set(splitWords(texts.join(' '))));
+  }
+  return vocabularies.get(books);
+}
+
+/**
+ * Lê o que a pessoa digitou para a busca por palavra. Cada palavra vale inteira, com o plural:
+ * "amor" acha "amor" e "amores", mas não "amorreus" nem "clamor".
+ * - Acentos: palavra digitada com acento vale só com aquele acento ("irá"). Sem acento, vale do
+ *   jeito que foi escrita, se ela existe assim no texto ("ira" não acha "irá"); se só existe com
+ *   acento, acha a forma acentuada ("ceu" acha "céu").
+ * - "*" no fim vale para as palavras que começam com ela ("amar*" acha "amarás", "amaram").
+ * - Caixa, pontuação, aspas e hífen não contam.
+ * @param {string} query Texto digitado.
+ * @param {Set<string>} [vocabulary] Palavras do texto (sem ela, palavra sem acento acha as acentuadas).
+ * @returns {{words: Array<{text: string, prefix: boolean, exact: boolean}>, test: (text: string) => boolean}|null}
+ *   Palavras lidas e a regra para um versículo, ou null quando não sobra palavra.
+ */
+export function parseWordQuery(query, vocabulary = new Set()) {
+  const words = splitWords(query, true)
+    .map((token) => ({ text: token.replace(/\*/g, ''), prefix: /\*$/.test(token) }))
+    .filter((word) => word.text);
+  if (!words.length) return null;
+  // Pedaço que toda forma aceita contém (sem acento): descarta na hora o versículo que não o tem,
+  // antes de separar as palavras, que é a parte cara da busca.
+  const hints = [];
+  const rules = words.map((word) => {
+    if (word.prefix) {
+      const stem = stripAccents(word.text);
+      word.exact = false;
+      hints.push(stem);
+      return (accentedWord, plainWord) => plainWord.startsWith(stem);
+    }
+    word.exact = stripAccents(word.text) !== word.text || vocabulary.has(word.text);
+    const plainForms = wordForms(stripAccents(word.text)).map(stripAccents);
+    hints.push(plainForms.reduce((common, form) => {
+      let size = 0;
+      while (size < common.length && common[size] === form[size]) size += 1;
+      return common.slice(0, size);
+    }));
+    if (word.exact) {
+      const forms = new Set(wordForms(word.text));
+      return (accentedWord) => forms.has(accentedWord);
+    }
+    const forms = new Set(plainForms);
+    return (accentedWord, plainWord) => forms.has(plainWord);
+  });
+  /**
+   * @param {string} text Texto do versículo.
+   * @param {string} [normalized] O mesmo texto já sem acentos e em minúsculas (normalizeText), se houver.
+   * @returns {boolean} true quando as palavras aparecem juntas e na ordem.
+   */
+  const test = (text, normalized = normalizeText(text)) => {
+    if (!hints.every((hint) => normalized.includes(hint))) return false;
+    const accented = splitWords(text);
+    const plain = accented.map(stripAccents);
+    // As palavras precisam aparecer juntas e na ordem (expressões como "amor de Deus").
+    for (let start = 0; start + rules.length <= accented.length; start += 1) {
+      if (rules.every((rule, offset) => rule(accented[start + offset], plain[start + offset]))) return true;
+    }
+    return false;
+  };
+  return { words, test };
+}
+
+/* ---------- Nomes dos livros na busca por referência ---------- */
+
+/**
+ * Abreviações comuns no Brasil (as das Bíblias de estudo) e outros nomes dos livros, sem acentos.
+ * "Jo" é João; Jó, com acento, é achado pelo nome (veja findBookByName).
+ */
+const BOOK_SHORT_NAMES = new Map(Object.entries({
+  gn: 'GEN', ex: 'EXO', lv: 'LEV', nm: 'NUM', dt: 'DEU', js: 'JOS', jz: 'JDG', rt: 'RUT',
+  '1 sm': '1SA', '2 sm': '2SA', '1 rs': '1KI', '2 rs': '2KI', '1 cr': '1CH', '2 cr': '2CH',
+  ed: 'EZR', ne: 'NEH', et: 'EST', sl: 'PSA', pv: 'PRO', ec: 'ECC', ct: 'SNG', is: 'ISA',
+  jr: 'JER', lm: 'LAM', ez: 'EZK', dn: 'DAN', os: 'HOS', jl: 'JOL', am: 'AMO', ob: 'OBA',
+  jn: 'JON', mq: 'MIC', na: 'NAM', hc: 'HAB', sf: 'ZEP', ag: 'HAG', zc: 'ZEC', ml: 'MAL',
+  mt: 'MAT', mc: 'MRK', lc: 'LUK', jo: 'JHN', at: 'ACT', rm: 'ROM', '1 co': '1CO', '2 co': '2CO',
+  gl: 'GAL', ef: 'EPH', fp: 'PHP', cl: 'COL', '1 ts': '1TH', '2 ts': '2TH', '1 tm': '1TI',
+  '2 tm': '2TI', tt: 'TIT', fm: 'PHM', hb: 'HEB', tg: 'JAS', '1 pe': '1PE', '2 pe': '2PE',
+  '1 jo': '1JN', '2 jo': '2JN', '3 jo': '3JN', jd: 'JUD', ap: 'REV',
+  // Nomes que mudam de uma tradução para outra, ou no singular.
+  salmo: 'PSA', cantares: 'SNG', 'cantares de salomao': 'SNG', 'cantico dos canticos': 'SNG',
+  canticos: 'SNG', atos: 'ACT', 'atos dos apostolos': 'ACT', filemon: 'PHM', 'apocalipse de joao': 'REV',
+}));
+
+/**
+ * Deixa o nome de um livro comparável: minúsculo, "1ª", "I" e "1Coríntios" viram "1 coríntios",
+ * ponto final e espaços repetidos saem. Mantém os acentos (para separar "Jó" de "Jo").
+ * @param {string} name Nome escrito.
+ * @returns {string} Nome arrumado.
+ */
+function bookKey(name) {
+  return String(name ?? '').toLowerCase().normalize('NFC')
+    .replace(/\.+$/, '')
+    .replace(/^(iii|ii|i)\s+(?=\p{L})/u, (roman) => `${roman.trim().length} `)
+    .replace(/^([1-3])\s*[ªº°]?\s*(?=\p{L})/u, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Acha o livro pelo nome do jeito que a pessoa costuma escrever: o nome da lista ("1 Coríntios"),
+ * sem acentos ("joao"), sem espaço ("1Coríntios"), com ordinal ou romano ("1ª", "I Coríntios"),
+ * pela abreviação ("Sl", "Jo", "1Co"), por outro nome ("Salmo", "Cântico dos Cânticos") ou pelo
+ * começo do nome, com 3 letras ou mais, quando só um livro começa assim ("Gên", "Apoc").
+ * @param {string} name Nome escrito.
+ * @param {Array<{id: string, name: string}>} books Livros do app.
+ * @returns {string|null} Código do livro, ou null.
+ */
+export function findBookByName(name, books) {
+  const list = Array.isArray(books) ? books.filter((book) => book && typeof book.id === 'string' && typeof book.name === 'string') : [];
+  const key = bookKey(name);
+  if (!key || !list.length) return null;
+  const plain = stripAccents(key);
+  const has = (id) => list.some((book) => book.id === id);
+  // 1. O nome como está, com acentos: "Jó" é Jó, "João" é João.
+  const exact = list.find((book) => bookKey(book.name) === key);
+  if (exact) return exact.id;
+  // 2. Abreviação ou outro nome ("jo" é João, mesmo que "Jó" sem acento também seja "jo").
+  const short = BOOK_SHORT_NAMES.get(plain);
+  if (short && has(short)) return short;
+  // 3. O nome sem acentos ("genesis", "1 corintios").
+  const loose = list.find((book) => stripAccents(bookKey(book.name)) === plain);
+  if (loose) return loose.id;
+  // 4. O começo do nome, se só um livro começa assim e há pelo menos 3 letras.
+  if (plain.replace(/[^a-z]/g, '').length >= 3) {
+    const starts = list.filter((book) => stripAccents(bookKey(book.name)).startsWith(plain));
+    if (starts.length === 1) return starts[0].id;
+  }
+  return null;
+}
+
 /**
  * Filtra os versos do capítulo atual por texto ou número do versículo.
  * @param {Array<{number: number, text: string}>} verses Versos carregados.
@@ -245,26 +485,31 @@ export function searchChapter(verses, query) {
     return verses.filter((verse) => String(verse.number) === normalizedQuery);
   }
 
-  return verses.filter((verse) => normalizeText(verse.text).includes(normalizedQuery));
+  // Palavra inteira, como na busca em toda a Bíblia ("amor" não acha "amorreus").
+  const parsed = parseWordQuery(query, vocabularyOf(verses));
+  return parsed ? verses.filter((verse) => parsed.test(verse.text)) : [];
 }
 
 /**
- * Busca texto em todos os livros de um corpus local mantendo referências completas.
+ * Busca palavras inteiras (e o plural) em todos os livros de um corpus local, com referências completas.
+ * Uma palavra terminada em "*" vale para todas as que começam com ela (veja parseWordQuery).
  * @param {Array<{id: string, name: string, chapters: Array<{chapter: number, verses: Array<{number: number, text: string}>}>}>} books Livros disponíveis na tradução.
  * @param {string} query Texto procurado.
  * @param {{offset?: number, limit?: number}} options Janela de resultados.
  * @returns {{total: number, results: Array<object>}} Contagem total e página de resultados.
  */
 export function searchBible(books, query, { offset = 0, limit = 50 } = {}) {
-  const normalizedQuery = normalizeText(query);
-  if (!normalizedQuery || !Array.isArray(books)) {
+  // Palavra inteira (e o plural), sem caixa nem pontuação, com a regra de acentos de parseWordQuery.
+  // Antes era pedaço de palavra: "amor" achava "amorreus" e "clamor", "fé" achava "fez" e
+  // "profeta", "Deus" achava "judeus".
+  if (!Array.isArray(books)) {
     return { total: 0, results: [] };
   }
-  const matches = collectBibleMatches(
-    books,
-    [normalizedQuery],
-    (text, terms) => terms.some((term) => text.includes(term)),
-  );
+  const parsed = parseWordQuery(query, vocabularyOf(books));
+  if (!parsed) {
+    return { total: 0, results: [] };
+  }
+  const matches = collectBibleMatches(books, [], (text, terms, originalText) => parsed.test(originalText, text));
   return paginateBibleMatches(matches, { offset, limit });
 }
 

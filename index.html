@@ -221,7 +221,7 @@
             <div class="chapter-heading">
               <div>
                 <p id="translation-label" class="eyebrow">BÍBLIA PORTUGUESA MUNDIAL</p>
-                <h2 id="chapter-title">Preparando sua leitura...</h2>
+                <h2 id="chapter-title" tabindex="-1">Preparando sua leitura...</h2>
               </div>
               <div class="chapter-heading-side">
                 <span id="chapter-position" class="chapter-position"></span>
@@ -288,6 +288,9 @@
             </div>
             <div id="search-summary" class="search-summary" hidden>
               <span id="search-summary-text"></span>
+              <!-- A busca acha a palavra inteira (e o plural); este botão refaz com "*", que acha as
+                   palavras que começam com ela ("amar" → "amarás", "amaram"). app.mjs mostra e preenche. -->
+              <button id="search-prefix" class="text-button search-prefix" type="button" hidden></button>
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
             </div>
             <div id="verse-list" class="verse-list" aria-live="polite"></div>
