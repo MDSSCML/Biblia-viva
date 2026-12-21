@@ -4122,21 +4122,41 @@ async function runSearch(query, searchRequestVersion) {
 }
 
 /**
- * Leva a pessoa até o resultado da busca. O campo de busca fica no alto da página e o resultado
- * (lista de versículos ou capítulo aberto) aparece no leitor, mais abaixo; sem isto, no celular,
- * ele ficava fora da tela e parecia que a busca não tinha feito nada.
- * O foco vai para o título ("Resultados da busca" ou o capítulo): fecha o teclado do celular e o
- * leitor de tela anuncia onde a pessoa chegou.
- * @param {{scroll: boolean}} options scroll: desce até o leitor (false quando a tela já foi
+ * Leva a pessoa até o resultado da busca e o deixa no alto da tela. O campo de busca fica no alto
+ * da página e o resultado (lista de versículos ou capítulo aberto) aparece no leitor, mais abaixo;
+ * sem isto, no celular, ele ficava fora da tela e parecia que a busca não tinha feito nada.
+ * O resultado começa logo abaixo do que fica preso no alto (no celular, a faixa verde; em todas as
+ * telas, o título "Resultados da busca" ou o do capítulo). A barra de livro e capítulo e as
+ * ferramentas de IA ficam acima, fora da tela, a uma rolagem de distância.
+ * O foco vai para o título: fecha o teclado do celular e o leitor de tela anuncia onde a pessoa chegou.
+ * @param {{scroll: boolean}} options scroll: rola até o resultado (false quando a tela já foi
  *   centralizada no versículo buscado).
  * @returns {void}
  */
 function showSearchResult({ scroll }) {
   if (scroll) {
-    // Mesmo alvo das setas de capítulo: a barra do leitor, abaixo do cabeçalho fixo do celular.
-    elements.readerToolbar.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+    // Busca por palavra: o quadro "Busca na Bíblia: …", com os versículos logo abaixo.
+    // Referência de capítulo ("Salmos 23"): o primeiro versículo.
+    const target = state.globalSearch ? elements.searchSummary : elements.verseList;
+    scrollBelowStickyHeader(target);
   }
   elements.chapterTitle.focus?.({ preventScroll: true });
+}
+
+/**
+ * Rola a página até o elemento ficar logo abaixo das partes presas no alto: no celular, a faixa
+ * verde (menu); em todas as telas, o título do capítulo. As alturas são medidas na hora, porque o
+ * título acabou de mudar (de "Gênesis 1" para "Resultados da busca", por exemplo).
+ * @param {HTMLElement} target Elemento que vai para o alto.
+ * @returns {void}
+ */
+function scrollBelowStickyHeader(target) {
+  if (typeof target?.getBoundingClientRect !== 'function' || typeof window.scrollTo !== 'function') return;
+  const phone = window.matchMedia?.('(max-width: 720px)').matches ?? false;
+  const menu = phone ? document.querySelector('.sidebar')?.getBoundingClientRect().height ?? 0 : 0;
+  const heading = document.querySelector('.chapter-heading')?.getBoundingClientRect().height ?? 0;
+  const top = target.getBoundingClientRect().top + window.scrollY - menu - heading - 12;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
 }
 
 /**

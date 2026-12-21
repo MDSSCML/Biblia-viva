@@ -140,4 +140,7 @@ test('app: referência aceita ".", "," e o nome colado ao número; livro de um c
   assert.match(app, /Incluir palavras que começam com “\$\{typed\}”/);
   assert.match(app, /elements\.searchInput\.value = `\$\{state\.globalSearch\.term\.replace\(/);
   assert.match(app, /setTimeout\(\(\) => prepareBibleSearch\(state\.searchBooks\), 1500\);/);
+  // O resultado vai para o alto da tela, logo abaixo do menu fixo (celular) e do título do capítulo.
+  assert.match(app, /const target = state\.globalSearch \? elements\.searchSummary : elements\.verseList;\s+scrollBelowStickyHeader\(target\);/);
+  assert.match(app, /const top = target\.getBoundingClientRect\(\)\.top \+ window\.scrollY - menu - heading - 12;/);
 });
