@@ -57,6 +57,9 @@ const PUBLIC_FILES = new Map([
   ['/data/planos.json', ['../data/planos.json', 'application/json; charset=utf-8']],
   // Passagens ligadas: o módulo; os 66 arquivos de dados ficam em crossRefFile, logo abaixo.
   ['/src/cross-refs.mjs', ['./cross-refs.mjs', 'text/javascript; charset=utf-8']],
+  // Marca-texto (cores nos versículos e lista "Marcados") e modo simples.
+  ['/src/highlights.mjs', ['./highlights.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/simple-mode.mjs', ['./simple-mode.mjs', 'text/javascript; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],

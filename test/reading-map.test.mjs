@@ -151,7 +151,8 @@ test('mapa da leitura: tela, janela do livro e arquivos do app', () => {
   const app = readFileSync(new URL('../src/app.mjs', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const server = readFileSync(new URL('../src/study-server.mjs', import.meta.url), 'utf8');
-  assert.match(html, /<button class="nav-item" type="button" data-view="progress">/);
+  // data-advanced: o mapa some no modo simples (src/simple-mode.mjs).
+  assert.match(html, /<button class="nav-item" type="button" data-view="progress" data-advanced>/);
   for (const id of ['progress-view', 'map-summary', 'map-total', 'map-milestones', 'map-books', 'map-book-dialog', 'map-book-chapters', 'map-book-continue', 'streak-map']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }

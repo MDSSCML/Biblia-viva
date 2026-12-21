@@ -1,3 +1,6 @@
+// Marca-texto: a conferência das marcações de um backup fica no módulo delas.
+import { validateHighlights } from './highlights.mjs';
+
 /**
  * Normaliza texto para que buscas não dependam de acentos, caixa ou espaços.
  * @param {string} text Texto original.
@@ -692,7 +695,8 @@ export async function shareVerseContent(text, image, { shareImage, share, copy }
  * Valida e normaliza os dados de um backup, sem alterar o armazenamento.
  * @param {unknown} value Conteúdo JSON importado.
  * @param {string[]|null} availableBookIds Livros conhecidos, quando já carregados.
- * @returns {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: {bookId: string, chapter: number}|null}}
+ * @returns {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: {bookId: string, chapter: number}|null, highlights?: Record<string, object>}}
+ *   highlights só vem quando o backup tem marca-texto (backups antigos não têm; quem importa decide o que fazer).
  */
 export function validateBackup(value, availableBookIds = null) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1) {
@@ -761,12 +765,14 @@ export function validateBackup(value, availableBookIds = null) {
     ...(value.plans && typeof value.plans === 'object' && !Array.isArray(value.plans) ? { plans: value.plans } : {}),
     // Grupo de leitura (backups novos). A conferência detalhada é de src/group.mjs (normalizeGroupState).
     ...(value.group && typeof value.group === 'object' && !Array.isArray(value.group) ? { group: value.group } : {}),
+    // Marca-texto (backups novos): conferido aqui mesmo, com rigor; um item inválido recusa o arquivo.
+    ...(value.highlights !== undefined ? { highlights: validateHighlights(value.highlights, availableBookIds) } : {}),
   };
 }
 
 /**
  * Cria uma representação de backup independente do estado mutável da aplicação.
- * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null}} data Dados locais.
+ * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null, highlights?: Record<string, object>}} data Dados locais.
  * @param {string} exportedAt Data/hora do backup.
  * @returns {object} Objeto pronto para serialização JSON.
  */
@@ -780,6 +786,8 @@ export function createBackup(data, exportedAt = new Date().toISOString()) {
     position: data.position ? { ...data.position } : null,
     ...(data.plans ? { plans: JSON.parse(JSON.stringify(data.plans)) } : {}),
     ...(data.group ? { group: JSON.parse(JSON.stringify(data.group)) } : {}),
+    // Marca-texto: sai sempre que o app manda (mesmo vazio, para a importação saber que "não há marcas").
+    ...(data.highlights ? { highlights: JSON.parse(JSON.stringify(data.highlights)) } : {}),
   };
 }
 

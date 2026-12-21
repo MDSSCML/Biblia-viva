@@ -25,6 +25,7 @@ function createElement() {
   return {
     children: [],
     attributes: {},
+    dataset: {},
     className: '',
     classList: {
       add(name) { classes.add(name); },
@@ -32,6 +33,7 @@ function createElement() {
       contains(name) { return classes.has(name); },
     },
     append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
     setAttribute(name, value) { this.attributes[name] = value; },
     addEventListener(name, callback) { this[name] = callback; },
   };
@@ -46,14 +48,22 @@ function setup(persistSuccess = true) {
   const state = {
     currentBookId: 'GEN', currentChapter: 1, focusedVerse: null,
     currentVerses: [], globalSearch: null, favorites: [], notes: {},
+    // Marca-texto e modo simples (desligado: a linha tem os botões de sempre).
+    highlights: {}, simpleMode: false, openVerseKey: null,
   };
   const verse = { number: 26, text: 'Texto de teste' };
   const build = new Function(
     'state', 'document', 'persistValue', 'STORAGE_KEYS', 'renderChapter',
     'renderFavorites', 'showStatus', 'openNoteDialog', 'shareVerse', 'openStudy',
     `function makeVerseKey(bookId, chapter, number) { return \`\${bookId}.\${chapter}.\${number}\`; }
+     function highlightLabel(id) { return id; }
      ${extractFunction('toggleFavorite')}
      ${extractFunction('createVerseRow')}
+     ${extractFunction('setActionContent')}
+     ${extractFunction('paintFavoriteButton')}
+     ${extractFunction('renderVerseText')}
+     ${extractFunction('createHighlightButton')}
+     ${extractFunction('paintHighlightButton')}
      return createVerseRow;`,
   );
   const createVerseRow = build(

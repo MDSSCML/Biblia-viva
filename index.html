@@ -60,7 +60,7 @@
           <button class="nav-item" type="button" data-view="plan">
             <span aria-hidden="true">◷</span> Planos de leitura
           </button>
-          <button class="nav-item" type="button" data-view="progress">
+          <button class="nav-item" type="button" data-view="progress" data-advanced>
             <span aria-hidden="true">▦</span> Mapa da leitura
           </button>
           <a class="share-site-link" href="https://wa.me/?text=Conhe%C3%A7a%20a%20B%C3%ADblia%20Viva%3A%20https%3A%2F%2Fmdsscml.github.io%2FBiblia-viva%2F" target="_blank" rel="noopener noreferrer" aria-label="Compartilhar Bíblia no WhatsApp">
@@ -91,6 +91,8 @@
         </header>
 
         <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+        <!-- Avisos só para leitores de tela (marca-texto e modo simples), sem ocupar lugar na tela. -->
+        <p id="live-announcer" class="sr-only" role="status" aria-live="polite"></p>
         <!-- Sem internet (ou Bíblia online fora do ar): a leitura segue com o arquivo BPM do aparelho. -->
         <p id="connection-banner" class="connection-banner" role="status" aria-live="polite" hidden></p>
         <!-- Instalar como aplicativo (PWA): aparece quando o navegador permite ou no iPhone; app.mjs decide. -->
@@ -113,8 +115,9 @@
               <h1 id="reader-heading">Leia com calma.</h1>
               <p class="intro-copy">Encontre um lugar tranquilo e siga no seu ritmo.</p>
             </div>
-            <!-- Ofensiva de leitura (dias seguidos): textos e estado preenchidos por app.mjs. -->
-            <button id="streak-button" class="streak-badge is-empty" type="button" aria-haspopup="dialog" aria-label="Ofensiva de leitura: 0 dias. Ver detalhes">
+            <!-- Ofensiva de leitura (dias seguidos): textos e estado preenchidos por app.mjs.
+                 data-advanced: some no modo simples (a contagem continua guardada). -->
+            <button id="streak-button" class="streak-badge is-empty" data-advanced type="button" aria-haspopup="dialog" aria-label="Ofensiva de leitura: 0 dias. Ver detalhes">
               <svg class="streak-flame" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M12.6 2.2c.5 2.6-.8 4.4-2.3 6.1C8.6 10.2 6.6 12.3 6.6 15.4A5.4 5.4 0 0 0 12 21a5.5 5.5 0 0 0 5.6-5.4c0-2.2-1-4-2.2-5.3-.1 1.5-.8 2.6-1.9 3.1.5-3.7-.2-7.6-.9-11.2Z" />
               </svg>
@@ -156,13 +159,14 @@
                 <button id="daily-read" class="daily-verse-button daily-verse-button-primary" type="button">Ler capítulo →</button>
                 <button id="daily-favorite" class="daily-verse-button" type="button" aria-pressed="false">♡ Favoritar</button>
                 <button id="daily-share" class="daily-verse-button" type="button">↗ Compartilhar</button>
-                <button id="daily-study" class="daily-verse-button" type="button">✦ Estudar com IA</button>
+                <button id="daily-study" class="daily-verse-button" data-advanced type="button">✦ Estudar com IA</button>
               </div>
             </div>
           </section>
 
-          <!-- "Como você está hoje?": os botões de emoção são criados por app.mjs a partir de src/emotions.mjs. -->
-          <section class="mood-check" aria-labelledby="mood-check-title">
+          <!-- "Como você está hoje?": os botões de emoção são criados por app.mjs a partir de src/emotions.mjs.
+               Some no modo simples (data-advanced), para a leitura ficar logo depois do versículo do dia. -->
+          <section class="mood-check" data-advanced aria-labelledby="mood-check-title">
             <div class="mood-check-heading">
               <p class="eyebrow">UMA PALAVRA PARA O SEU MOMENTO</p>
               <h2 id="mood-check-title">Como você está se sentindo hoje?</h2>
@@ -184,11 +188,11 @@
               <!-- Ferramentas do leitor: tamanho do texto ("Aa") e setas de capítulo, sempre juntos. -->
               <div class="reader-tools">
                 <div class="text-size-control">
-                  <button id="text-size-toggle" class="icon-button text-size-toggle" type="button" aria-expanded="false" aria-controls="text-size-panel" aria-label="Tamanho do texto" title="Tamanho do texto">
+                  <button id="text-size-toggle" class="icon-button text-size-toggle" type="button" aria-expanded="false" aria-controls="text-size-panel" aria-label="Tamanho do texto e modo simples" title="Tamanho do texto e modo simples">
                     <span class="text-size-glyph-small" aria-hidden="true">A</span><span class="text-size-glyph-large" aria-hidden="true">A</span>
                   </button>
-                  <!-- Painel do tamanho do texto: muda só o texto de leitura; textos preenchidos por app.mjs. -->
-                  <div id="text-size-panel" class="text-size-panel" role="group" aria-labelledby="text-size-title" hidden>
+                  <!-- Painel "Aa": tamanho do texto de leitura e a chave do modo simples (textos preenchidos por app.mjs). -->
+                  <div id="text-size-panel" class="text-size-panel" role="group" aria-label="Tamanho do texto e modo simples" hidden>
                     <p id="text-size-title" class="text-size-title">Tamanho do texto</p>
                     <div class="text-size-row">
                       <button id="text-size-decrease" class="icon-button text-size-step" type="button" aria-label="Diminuir o texto">A−</button>
@@ -199,6 +203,16 @@
                       <button id="text-size-increase" class="icon-button text-size-step" type="button" aria-label="Aumentar o texto">A+</button>
                     </div>
                     <button id="text-size-reset" class="text-button text-size-reset" type="button" hidden>Voltar ao tamanho normal</button>
+                    <!-- Modo simples: só ler, ouvir, buscar, favoritar e marcar, com botões maiores.
+                         Fica aqui porque quem precisa dele costuma vir aumentar a letra. Regras em src/simple-mode.mjs. -->
+                    <div class="simple-mode-setting">
+                      <button id="simple-mode-switch" class="ask-switch simple-mode-switch" type="button" role="switch" aria-checked="false" aria-describedby="simple-mode-help">
+                        <span class="ask-switch-text">Modo simples</span>
+                        <span class="ask-switch-track" aria-hidden="true"><span class="ask-switch-thumb"></span></span>
+                        <span id="simple-mode-state" class="ask-switch-state" aria-hidden="true">Desligado</span>
+                      </button>
+                      <p id="simple-mode-help" class="simple-mode-help">Só ler, ouvir, buscar, favoritar e marcar, com botões maiores. Nada do que você guardou é apagado.</p>
+                    </div>
                   </div>
                 </div>
                 <div class="chapter-arrows" aria-label="Navegar capítulos">
@@ -259,7 +273,7 @@
 
             <!-- Modo de leitura: "Conversa" mostra o capítulo em balões. Só aparece nos capítulos
                  de histórias com diálogo (regras em src/conversation.mjs); app.mjs mostra e esconde. -->
-            <div id="reading-mode" class="reading-mode" role="group" aria-label="Modo de leitura" hidden>
+            <div id="reading-mode" class="reading-mode" data-advanced role="group" aria-label="Modo de leitura" hidden>
               <button id="reading-mode-text" class="reading-mode-option" type="button" aria-pressed="true">Texto</button>
               <button id="reading-mode-chat" class="reading-mode-option" type="button" aria-pressed="false">Conversa</button>
             </div>
@@ -274,8 +288,9 @@
               <button id="read-notice-next" class="read-notice-button" type="button" hidden></button>
             </div>
 
-            <!-- Ferramentas de IA do capítulo: estudo completo e a chave das perguntas rápidas. -->
-            <div class="ai-tools">
+            <!-- Ferramentas de IA do capítulo: estudo completo e a chave das perguntas rápidas.
+                 Somem no modo simples (data-advanced); a escolha da chave continua guardada. -->
+            <div class="ai-tools" data-advanced>
               <button id="study-chapter" class="secondary-button study-chapter" type="button" disabled>✦ Estudar capítulo com IA</button>
               <!-- Chave "Perguntas com IA": liga e desliga o campo "Pergunte sobre este capítulo".
                    Desligada, nada é enviado à IA e o campo some. app.mjs guarda a escolha. -->
@@ -293,6 +308,9 @@
               <button id="search-prefix" class="text-button search-prefix" type="button" hidden></button>
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
             </div>
+            <!-- Modo simples: as ações aparecem ao tocar no versículo; esta dica fica sempre à vista
+                 (o CSS só mostra no modo simples e com versículos na lista). -->
+            <p class="simple-hint" data-simple-only>Toque em um versículo para favoritar, marcar com cor ou compartilhar.</p>
             <div id="verse-list" class="verse-list" aria-live="polite"></div>
             <!-- Fim da leitura do plano: concluir o dia, próximo capítulo do dia e o que vem amanhã. -->
             <div id="plan-day-end" class="plan-day-end" role="region" aria-labelledby="plan-day-end-title" hidden>
@@ -301,7 +319,7 @@
               <p id="plan-day-end-text" class="plan-day-end-text"></p>
               <button id="plan-day-end-action" class="primary-button plan-main-button" type="button"></button>
               <button id="plan-day-end-secondary" class="text-button" type="button" hidden></button>
-              <p id="plan-day-end-deep" class="plan-day-end-deep">Quer ir mais fundo? Toque no ✦ de um versículo de hoje para entender o contexto, as palavras e as ligações dele.</p>
+              <p id="plan-day-end-deep" class="plan-day-end-deep" data-advanced>Quer ir mais fundo? Toque no ✦ de um versículo de hoje para entender o contexto, as palavras e as ligações dele.</p>
               <p id="plan-day-end-tomorrow" class="plan-day-end-tomorrow" hidden></p>
               <!-- Grupo de leitura: aviso de que o grupo já sabe (ou vai saber quando a internet voltar). -->
               <div id="plan-day-end-group" class="plan-day-end-group" hidden>
@@ -318,7 +336,7 @@
             </div>
             <!-- Campo fixo "Pergunte sobre este capítulo": fica preso embaixo da tela enquanto se lê
                  e abre o painel de perguntas. Só aparece com a chave "Perguntas com IA" ligada. -->
-            <div id="ask-dock" class="ask-dock" hidden>
+            <div id="ask-dock" class="ask-dock" data-advanced hidden>
               <button id="ask-open" class="ask-open" type="button" aria-haspopup="dialog" aria-controls="ask-dialog">
                 <svg class="ask-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1z"></path></svg>
                 <span id="ask-open-label" class="ask-open-label">Pergunte sobre este capítulo…</span>
@@ -368,9 +386,37 @@
           <div class="page-heading">
             <p class="eyebrow">GUARDADOS PARA VOCÊ</p>
             <h1 id="favorites-heading">Seus favoritos</h1>
-            <p class="intro-copy">Versículos que você escolheu guardar neste navegador.</p>
+            <p class="intro-copy">Versículos que você guardou com o coração ou marcou com cor neste aparelho.</p>
           </div>
-          <div id="favorites-list" class="saved-list"></div>
+          <!-- Duas listas: favoritos (coração) e marcados (marca-texto). app.mjs troca e conta. -->
+          <div class="saved-tabs" role="group" aria-label="Mostrar">
+            <button id="saved-tab-favorites" class="saved-tab" type="button" aria-pressed="true" aria-controls="favorites-panel">
+              <span aria-hidden="true">♡</span> Favoritos <span id="saved-tab-favorites-count" class="saved-tab-count">0</span>
+            </button>
+            <button id="saved-tab-highlights" class="saved-tab" type="button" aria-pressed="false" aria-controls="highlights-panel">
+              <span class="saved-tab-mark" aria-hidden="true"></span> Marcados <span id="saved-tab-highlights-count" class="saved-tab-count">0</span>
+            </button>
+          </div>
+          <div id="favorites-panel">
+            <div id="favorites-list" class="saved-list"></div>
+          </div>
+          <!-- Marca-texto: filtro por cor, ordem e a lista (trechos vizinhos da mesma cor viram um cartão).
+               Os cartões são criados por app.mjs (renderHighlights). -->
+          <div id="highlights-panel" hidden>
+            <div id="highlight-tools" class="highlight-tools" hidden>
+              <div id="highlight-filters" class="highlight-filters" role="group" aria-label="Mostrar a cor"></div>
+              <label class="highlight-sort">
+                <span>Ordem</span>
+                <select id="highlight-sort">
+                  <option value="recentes">Mais recentes</option>
+                  <option value="biblia">Ordem da Bíblia</option>
+                </select>
+              </label>
+            </div>
+            <p id="highlights-summary" class="highlights-summary" tabindex="-1" role="status" aria-live="polite"></p>
+            <div id="highlights-list" class="saved-list"></div>
+            <button id="highlights-more" class="secondary-button highlights-more" type="button" hidden></button>
+          </div>
         </section>
 
         <!-- Planos de leitura: catálogo e página de cada plano. Os planos vêm de data/planos.json
@@ -620,6 +666,8 @@
         <footer class="main-footer">
           <span>Feito para uma leitura tranquila.</span>
           <span>Suas anotações ficam neste dispositivo.</span>
+          <!-- Modo simples também aqui embaixo: fácil de achar para ligar e, principalmente, para sair. -->
+          <button id="simple-mode-footer" class="text-button simple-mode-footer" type="button" aria-pressed="false">Usar o modo simples</button>
           <div class="backup-actions" aria-label="Backup dos dados locais">
             <button id="export-backup" class="text-button" type="button">Exportar backup</button>
             <button id="import-backup" class="text-button" type="button" disabled aria-disabled="true">Importar backup</button>
@@ -756,8 +804,9 @@
       <p class="streak-how">Conta um dia quando você chega ao fim de um capítulo novo no leitor, lendo ou ouvindo, ou conclui um dia do plano de leitura; capítulos já lidos em outro dia não contam de novo.</p>
     </dialog>
 
-    <!-- Aviso curto da ofensiva (some sozinho). Fica fora das janelas para aparecer sobre a leitura. -->
-    <div id="streak-toast" class="streak-toast" role="status" aria-live="polite" hidden></div>
+    <!-- Aviso curto da ofensiva (some sozinho). Fica fora das janelas para aparecer sobre a leitura.
+         Some no modo simples (data-advanced), como o resto da ofensiva. -->
+    <div id="streak-toast" class="streak-toast" data-advanced role="status" aria-live="polite" hidden></div>
 
     <!-- Janela de acolhimento: bottom sheet no celular, diálogo centralizado em telas maiores. -->
     <!-- Pergunte sobre o capítulo: painel por cima da leitura (usa o formato de bottom sheet do

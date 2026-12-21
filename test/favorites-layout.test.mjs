@@ -45,12 +45,17 @@ function renderFavorite(annotation = null) {
   const state = {
     favorites: [favorite],
     notes: annotation ? { [favorite.key]: annotation } : {},
+    // Marca-texto: sem marcas, o texto do favorito sai como antes.
+    highlights: {},
   };
   const dependencies = {
     document: { createElement },
     elements,
     state,
     renderDailyFavorite() {},
+    // Abas da página (favoritos e marcados): fora deste teste.
+    renderSavedTabs() {},
+    renderVerseText(element, text) { element.textContent = text; },
     createEmptyState: (text) => {
       const empty = createElement();
       empty.textContent = text;

@@ -131,6 +131,20 @@ import {
   toSpokenPassage,
 } from './emotions.mjs';
 import { THEME_COLORS, THEME_STORAGE_KEY, nextTheme, resolveTheme } from './theme.mjs';
+// Marca-texto (cores nos versículos e lista "Marcados") e modo simples (só o essencial, botões maiores).
+import {
+  HIGHLIGHT_COLORS,
+  countByColor,
+  groupHighlights,
+  highlightKey,
+  highlightLabel,
+  highlightReference,
+  makeHighlight,
+  normalizeHighlights,
+  removeHighlight,
+  setHighlight,
+} from './highlights.mjs';
+import { SIMPLE_MODE_ON, SIMPLE_MODE_STORAGE_KEY, resolveSimpleMode, simpleModeValue } from './simple-mode.mjs';
 import {
   MAX_FREEZES,
   dateKey,
@@ -218,13 +232,18 @@ const STORAGE_KEYS = {
   notes: 'biblia-viva:notes',
   progress: 'biblia-viva:plan-progress',
   position: 'biblia-viva:reader-position',
+  // Marca-texto: fica no mesmo registro dos favoritos e anotações (campo "highlights").
+  highlights: 'biblia-viva:highlights',
 };
 const STORAGE_FIELDS = {
   [STORAGE_KEYS.favorites]: 'favorites',
   [STORAGE_KEYS.notes]: 'notes',
   [STORAGE_KEYS.progress]: 'completedDays',
   [STORAGE_KEYS.position]: 'position',
+  [STORAGE_KEYS.highlights]: 'highlights',
 };
+// Lista "Marcados": quantos cartões aparecem de cada vez (o resto vem com "Mostrar mais").
+const HIGHLIGHTS_PAGE_SIZE = 40;
 
 // Caminho do estudo por IA nesta página: Firebase no site publicado (por exemplo, GitHub Pages),
 // servidor Node local em localhost, ou indisponível quando o Firebase não foi configurado.
@@ -368,6 +387,25 @@ const elements = {
   crossRefNextLabel: document.querySelector('#cross-ref-next-label'),
   favoriteCount: document.querySelector('#favorite-count'),
   favoritesList: document.querySelector('#favorites-list'),
+  // Página "Favoritos": abas (favoritos e marcados) e a lista do marca-texto.
+  savedTabFavorites: document.querySelector('#saved-tab-favorites'),
+  savedTabHighlights: document.querySelector('#saved-tab-highlights'),
+  savedTabFavoritesCount: document.querySelector('#saved-tab-favorites-count'),
+  savedTabHighlightsCount: document.querySelector('#saved-tab-highlights-count'),
+  favoritesPanel: document.querySelector('#favorites-panel'),
+  highlightsPanel: document.querySelector('#highlights-panel'),
+  highlightTools: document.querySelector('#highlight-tools'),
+  highlightFilters: document.querySelector('#highlight-filters'),
+  highlightSort: document.querySelector('#highlight-sort'),
+  highlightsSummary: document.querySelector('#highlights-summary'),
+  highlightsList: document.querySelector('#highlights-list'),
+  highlightsMore: document.querySelector('#highlights-more'),
+  // Avisos só para leitores de tela (marca-texto e modo simples).
+  liveAnnouncer: document.querySelector('#live-announcer'),
+  // Modo simples: chave no painel "Aa" e botão no rodapé.
+  simpleModeSwitch: document.querySelector('#simple-mode-switch'),
+  simpleModeState: document.querySelector('#simple-mode-state'),
+  simpleModeFooter: document.querySelector('#simple-mode-footer'),
   // Planos de leitura.
   planHome: document.querySelector('#plan-home'),
   plansCatalog: document.querySelector('#plans-catalog'),
@@ -642,6 +680,19 @@ const state = {
   shareImageUrl: null,
   favorites: readStoredArray(STORAGE_KEYS.favorites),
   notes: readStoredObject(STORAGE_KEYS.notes),
+  // Marca-texto: { "JHN.3.16": { color, bookId, bookName, chapter, number, text, at } }.
+  highlights: readStoredHighlights(),
+  // Paleta de cores aberta (uma por vez): botão que abriu, alvo e o elemento da paleta.
+  highlightPalette: null,
+  // Página "Favoritos": aba aberta, filtro de cor, ordem e quantos cartões de "Marcados" aparecem.
+  savedTab: 'favoritos',
+  highlightFilter: 'todas',
+  highlightSort: 'recentes',
+  highlightLimit: HIGHLIGHTS_PAGE_SIZE,
+  // Modo simples ligado? (o primeiro valor já veio do src/theme-boot.js, no atributo data-simple)
+  simpleMode: false,
+  // Modo simples: versículo com as ações abertas (as ações aparecem ao tocar no versículo).
+  openVerseKey: null,
   // Progresso do plano antigo de 7 dias: só para levar ao plano "Sete dias de esperança" e ao backup.
   completedDays: readStoredArray(STORAGE_KEYS.progress),
   // Planos de leitura: lista (data/planos.json), andamento, plano aberto na página e cartão de conclusão.
@@ -948,6 +999,19 @@ function readStoredObject(key) {
 }
 
 /**
+ * Lê as marcações do marca-texto. Item estragado é descartado (o resto continua), para um erro
+ * num versículo não apagar as cores de todos os outros.
+ * @returns {Record<string, object>} Marcações válidas (objeto vazio se não houver).
+ */
+function readStoredHighlights() {
+  const { highlights, dropped } = normalizeHighlights(readStoredValue(STORAGE_KEYS.highlights));
+  if (dropped > 0) {
+    console.warn(`[marca-texto] ${dropped} marcação(ões) inválida(s) ignorada(s).`);
+  }
+  return highlights;
+}
+
+/**
  * Lê a posição salva, descartando referências estruturalmente inválidas.
  * @returns {{bookId: string, chapter: number}|null} Posição ou ausência de posição.
  */
@@ -973,6 +1037,9 @@ function persistValue(key, value) {
       notes: state.notes,
       completedDays: state.completedDays,
       position: state.position,
+      // Marca-texto: entra sempre que houver alguma marca (sem marcas, o registro fica igual ao de antes).
+      // IMPORTANTE: sem esta linha, salvar um favorito ou a posição apagaria as cores.
+      ...(Object.keys(state.highlights).length > 0 ? { highlights: state.highlights } : {}),
       [STORAGE_FIELDS[key]]: value,
     };
     persistSnapshot(localStorage, DATA_STORAGE_KEY, snapshot);
@@ -1359,6 +1426,8 @@ async function loadChapter(bookId, chapter, options = {}) {
     // Conversa do capítulo (null quando ele não tem o botão "Conversa").
     state.conversation = findChapterConversation(bookId, state.currentChapter, state.currentVerses);
     state.chatSelectedVerse = null;
+    // Modo simples: capítulo novo começa com todas as linhas fechadas.
+    state.openVerseKey = null;
     // A IA só conhece o capítulo aberto: capítulo novo, conversa nova.
     resetAskForChapter(`${bookId}:${state.currentChapter}`);
     // Se este capítulo já foi lido, o aviso aparece ao desenhar.
@@ -1435,6 +1504,8 @@ function populateChapterSelect(chapters) {
  * @returns {void}
  */
 function renderChapter() {
+  // O capítulo vai ser desenhado de novo: a paleta do marca-texto aberta sai junto.
+  closeHighlightPalette();
   renderReadNotice();
   renderAskDock();
   // Barra do plano e "Fim da leitura de hoje", quando o capítulo é a leitura do plano.
@@ -1459,7 +1530,8 @@ function renderChapter() {
   elements.verseList.replaceChildren();
 
   // Modo conversa: só no capítulo inteiro (a busca dentro do capítulo mostra a lista normal).
-  const conversation = state.searchMatches ? null : state.conversation;
+  // No modo simples não aparece: o capítulo fica sempre em texto (a escolha "Conversa" fica guardada).
+  const conversation = state.searchMatches || state.simpleMode ? null : state.conversation;
   renderReadingModeControl(Boolean(conversation));
   const showChat = Boolean(conversation) && state.readingMode === 'conversa';
   elements.verseList.classList.toggle('is-chat', showChat);
@@ -1535,49 +1607,87 @@ function renderGlobalSearchResults() {
 
 /**
  * Cria uma linha de versículo sem interpretar texto externo como HTML.
+ * No modo simples a linha fica limpa, como num livro: as ações (Favoritar, Marcar, Compartilhar,
+ * com nome escrito) aparecem ao tocar no versículo ou no número dele.
  * @param {{number: number, text: string}} verse Versículo a exibir.
  * @param {string} bookName Nome do livro para a referência.
  * @param {string} bookId Livro do versículo.
  * @param {number} chapter Capítulo do versículo.
  * @param {{crossRefs?: boolean}} [options] crossRefs: no leitor, mostra o botão de elo (passagens
  *   ligadas) e destaca o trecho aberto por uma ligação. Buscas, temas e favoritos não usam.
- * @returns {HTMLElement} Linha acessível com ações de favorito e anotação.
+ * @returns {HTMLElement} Linha acessível com ações de favorito, marca-texto e anotação.
  */
 function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter = state.currentChapter, options = {}) {
   const row = document.createElement('article');
   const key = makeVerseKey(bookId, chapter, verse.number);
+  const simple = state.simpleMode;
   row.className = 'verse-row';
   row.id = `verse-${bookId}-${chapter}-${verse.number}`;
+  // Chave do versículo: o marca-texto pinta a linha no lugar, sem redesenhar o capítulo.
+  row.dataset.verseKey = key;
   if (state.focusedVerse === verse.number) {
     row.classList.add('is-focused');
   }
 
-  const number = document.createElement('span');
+  // No modo simples o número é um botão que abre e fecha as ações (para quem usa teclado ou leitor de tela).
+  const number = document.createElement(simple ? 'button' : 'span');
   number.className = 'verse-number';
   number.textContent = String(verse.number);
 
   const text = document.createElement('p');
   text.className = 'verse-text';
-  text.textContent = verse.text;
+  renderVerseText(text, verse.text, state.highlights[key]?.color);
 
   const actions = document.createElement('div');
   actions.className = 'verse-actions';
+  const reference = `${bookName} ${chapter}:${verse.number}`;
 
   const favoriteButton = document.createElement('button');
-  const isFavorite = state.favorites.some((item) => item.key === key);
-  favoriteButton.className = `verse-action${isFavorite ? ' is-saved' : ''}`;
+  favoriteButton.className = 'verse-action verse-favorite-action';
   favoriteButton.type = 'button';
-  favoriteButton.textContent = isFavorite ? '♥' : '♡';
-  favoriteButton.setAttribute('aria-label', isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
-  favoriteButton.setAttribute('aria-pressed', String(isFavorite));
+  paintFavoriteButton(favoriteButton, state.favorites.some((item) => item.key === key), simple ? reference : null);
   favoriteButton.addEventListener('click', () => {
+    const hadFocus = document.activeElement === favoriteButton;
     toggleFavorite(verse, bookName, bookId, chapter);
-    const saved = state.favorites.some((item) => item.key === key);
-    favoriteButton.classList.toggle('is-saved', saved);
-    favoriteButton.textContent = saved ? '♥' : '♡';
-    favoriteButton.setAttribute('aria-label', saved ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
-    favoriteButton.setAttribute('aria-pressed', String(saved));
+    paintFavoriteButton(favoriteButton, state.favorites.some((item) => item.key === key), simple ? reference : null);
+    // Favoritar redesenha o capítulo: o foco do teclado volta para o coração da linha nova.
+    if (hadFocus && favoriteButton.isConnected === false) {
+      document.getElementById(row.id)?.querySelector?.('.verse-favorite-action')?.focus({ preventScroll: true });
+    }
   });
+
+  const highlightButton = createHighlightButton({
+    key, bookId, bookName, chapter, number: verse.number, text: verse.text,
+  }, { labeled: simple });
+
+  const shareButton = document.createElement('button');
+  shareButton.className = 'verse-action';
+  shareButton.type = 'button';
+  setActionContent(shareButton, '↗', simple ? 'Compartilhar' : null);
+  shareButton.setAttribute('aria-label', `Compartilhar ${reference}`);
+  shareButton.addEventListener('click', () => {
+    shareVerse({ bookName, chapter, number: verse.number, text: verse.text });
+  });
+
+  if (simple) {
+    // Modo simples: só o essencial, com nome escrito. A linha abre e fecha pelo número ou pelo texto.
+    actions.id = `acoes-${row.id}`;
+    actions.append(favoriteButton, highlightButton, shareButton);
+    const open = state.openVerseKey === key;
+    row.classList.toggle('is-open', open);
+    number.type = 'button';
+    number.setAttribute('aria-expanded', String(open));
+    number.setAttribute('aria-controls', actions.id);
+    number.setAttribute('aria-label', `Versículo ${verse.number}: favoritar, marcar ou compartilhar`);
+    number.addEventListener('click', () => setVerseActionsOpen(row, key, state.openVerseKey !== key));
+    text.addEventListener('click', () => {
+      // Quem está selecionando um trecho para copiar não quer abrir as ações.
+      if (window.getSelection?.().toString().trim()) return;
+      setVerseActionsOpen(row, key, state.openVerseKey !== key);
+    });
+    row.append(number, text, actions);
+    return row;
+  }
 
   const noteButton = document.createElement('button');
   noteButton.className = 'verse-action';
@@ -1586,29 +1696,134 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   noteButton.setAttribute('aria-label', state.notes[key] ? 'Editar anotação' : 'Adicionar anotação');
   noteButton.addEventListener('click', () => openNoteDialog(verse, bookName, bookId, chapter));
 
-  const shareButton = document.createElement('button');
-  shareButton.className = 'verse-action';
-  shareButton.type = 'button';
-  shareButton.textContent = '↗';
-  shareButton.setAttribute('aria-label', `Compartilhar ${bookName} ${chapter}:${verse.number}`);
-  shareButton.addEventListener('click', () => {
-    shareVerse({ bookName, chapter, number: verse.number, text: verse.text });
-  });
-
   const studyButton = document.createElement('button');
   studyButton.className = 'verse-action';
   studyButton.type = 'button';
   studyButton.textContent = '✦';
-  studyButton.setAttribute('aria-label', `Estudar ${bookName} ${chapter}:${verse.number} com IA`);
+  studyButton.setAttribute('aria-label', `Estudar ${reference} com IA`);
   studyButton.addEventListener('click', () => openStudy({ bookId, bookName, chapter, verse: { number: verse.number, text: verse.text } }));
 
-  actions.append(favoriteButton, noteButton, shareButton, studyButton);
+  actions.append(favoriteButton, highlightButton, noteButton, shareButton, studyButton);
   if (options.crossRefs) {
     actions.append(createCrossRefButton(bookId, bookName, chapter, verse));
     markCrossRefTarget(row, text, bookId, chapter, verse.number);
   }
   row.append(number, text, actions);
   return row;
+}
+
+/**
+ * Põe o ícone (e, no modo simples, o nome escrito) dentro de um botão de ação do versículo.
+ * @param {HTMLElement} button Botão.
+ * @param {string} icon Símbolo do botão.
+ * @param {string|null} label Nome escrito ao lado do símbolo, ou null para só o símbolo.
+ * @returns {void}
+ */
+function setActionContent(button, icon, label) {
+  if (!label) {
+    button.textContent = icon;
+    return;
+  }
+  const glyph = document.createElement('span');
+  glyph.className = 'verse-action-icon';
+  glyph.setAttribute('aria-hidden', 'true');
+  glyph.textContent = icon;
+  const name = document.createElement('span');
+  name.className = 'verse-action-label';
+  name.textContent = label;
+  button.classList.add('has-label');
+  button.replaceChildren(glyph, name);
+}
+
+/**
+ * Mostra no coração se o versículo está nos favoritos (símbolo, cor e nome acessível).
+ * @param {HTMLElement} button Botão do coração.
+ * @param {boolean} saved true se o versículo está nos favoritos.
+ * @param {string|null} reference No modo simples, a referência (o botão ganha nome escrito); null no normal.
+ * @returns {void}
+ */
+function paintFavoriteButton(button, saved, reference = null) {
+  button.classList.toggle('is-saved', saved);
+  button.setAttribute('aria-pressed', String(saved));
+  if (reference) {
+    // O nome acessível começa pelo nome escrito no botão (quem usa comando de voz fala o que vê).
+    setActionContent(button, saved ? '♥' : '♡', saved ? 'Favorito' : 'Favoritar');
+    button.setAttribute('aria-label', saved ? `Favorito: tirar ${reference} dos favoritos` : `Favoritar ${reference}`);
+    return;
+  }
+  button.textContent = saved ? '♥' : '♡';
+  button.setAttribute('aria-label', saved ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+}
+
+/**
+ * Escreve o texto do versículo; marcado, ele vai dentro de <mark> com a cor escolhida.
+ * Todo texto entra com textContent (nada vira HTML).
+ * @param {HTMLElement} element Parágrafo do versículo.
+ * @param {string} text Texto do versículo.
+ * @param {string|null|undefined} color Id da cor do marca-texto, ou vazio sem marca.
+ * @returns {void}
+ */
+function renderVerseText(element, text, color) {
+  if (!color) {
+    element.textContent = text;
+    return;
+  }
+  const mark = document.createElement('mark');
+  mark.className = 'verse-mark';
+  mark.dataset.mark = color;
+  mark.textContent = text;
+  element.replaceChildren(mark);
+}
+
+/**
+ * Botão do marca-texto de um versículo: abre a paleta de cores logo abaixo dos botões.
+ * Com o versículo marcado, o botão fica pintado da cor escolhida.
+ * @param {{key: string, bookId: string, bookName: string, chapter: number, number: number, text: string}} verse Versículo.
+ * @param {{labeled?: boolean}} [options] labeled: modo simples (nome escrito "Marcar"/"Marcado").
+ * @returns {HTMLButtonElement} Botão.
+ */
+function createHighlightButton(verse, { labeled = false } = {}) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'verse-action verse-mark-action';
+  // O marca-texto acha os botões do versículo por esta chave para repintar no lugar.
+  button.dataset.markFor = verse.key;
+  button.dataset.markRef = `${verse.bookName} ${verse.chapter}:${verse.number}`;
+  if (labeled) button.dataset.labeled = 'true';
+  button.setAttribute('aria-haspopup', 'true');
+  button.setAttribute('aria-expanded', 'false');
+  paintHighlightButton(button);
+  button.addEventListener('click', () => toggleHighlightPalette(button, { label: button.dataset.markRef, verses: [verse] }));
+  return button;
+}
+
+/**
+ * Pinta o botão do marca-texto com a cor do versículo e atualiza o nome acessível.
+ * @param {HTMLElement} button Botão criado por createHighlightButton.
+ * @returns {void}
+ */
+function paintHighlightButton(button) {
+  const color = state.highlights[button.dataset.markFor]?.color ?? null;
+  const reference = button.dataset.markRef;
+  const icon = document.createElement('span');
+  icon.className = 'verse-mark-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  if (button.dataset.labeled === 'true') {
+    const name = document.createElement('span');
+    name.className = 'verse-action-label';
+    name.textContent = color ? 'Marcado' : 'Marcar';
+    button.classList.add('has-label');
+    button.replaceChildren(icon, name);
+  } else {
+    button.replaceChildren(icon);
+  }
+  if (color) {
+    button.dataset.mark = color;
+    button.setAttribute('aria-label', `Marcado de ${highlightLabel(color).toLowerCase()}: trocar ou tirar a cor de ${reference}`);
+  } else {
+    delete button.dataset.mark;
+    button.setAttribute('aria-label', `Marcar ${reference} com uma cor`);
+  }
 }
 
 /**
@@ -1733,6 +1948,11 @@ function appendChatPieces(container, pieces) {
     if (state.focusedVerse === piece.verse) {
       text.classList.add('is-focused');
     }
+    // Marca-texto: cada pedaço do versículo marcado leva a cor (o CSS pinta como no modo texto).
+    const mark = state.highlights[makeVerseKey(state.currentBookId, state.currentChapter, piece.verse)]?.color;
+    if (mark) {
+      text.dataset.mark = mark;
+    }
     text.textContent = piece.text;
     container.append(text);
   });
@@ -1791,6 +2011,8 @@ function openChatActions(verseNumber, bookName, { focusIndex = -1 } = {}) {
  * @returns {void}
  */
 function closeChatActions() {
+  // A paleta do marca-texto pode estar dentro da barra que vai sair.
+  closeHighlightPalette();
   state.chatSelectedVerse = null;
   for (const bar of elements.verseList.querySelectorAll('.chat-actions')) {
     bar.remove();
@@ -1986,8 +2208,9 @@ function renderAskSwitch() {
  * @returns {void}
  */
 function renderAskDock() {
-  const visible = isAskAvailable() && state.ask.enabled && !state.globalSearch && state.currentVerses.length > 0
-    && !state.listen.active;
+  // Modo simples: o campo de perguntas não aparece (a chave "Perguntas com IA" continua como estava).
+  const visible = isAskAvailable() && state.ask.enabled && !state.simpleMode && !state.globalSearch
+    && state.currentVerses.length > 0 && !state.listen.active;
   elements.askDock.hidden = !visible;
   if (visible) {
     elements.askOpenLabel.textContent = `Pergunte sobre ${getBookName(state.currentBookId)} ${state.currentChapter}…`;
@@ -2695,6 +2918,7 @@ function toggleFavorite(verse, bookName, bookId = state.currentBookId, chapter =
  */
 function renderFavorites() {
   renderDailyFavorite();
+  renderSavedTabs();
   elements.favoriteCount.textContent = String(state.favorites.length);
   elements.favoritesList.replaceChildren();
   if (state.favorites.length === 0) {
@@ -2725,12 +2949,15 @@ function renderFavorites() {
       bookId: favorite.bookId, bookName: favorite.bookName, chapter: favorite.chapter,
       verse: { number: favorite.number, text: favorite.text },
     }));
+    // Recurso avançado: some no modo simples (o CSS esconde a classe is-advanced).
+    studyButton.className = 'text-button is-advanced';
     actions.append(noteButton, shareButton, studyButton, removeButton);
     top.append(reference);
 
     const verse = document.createElement('p');
     verse.className = 'saved-verse';
-    verse.textContent = favorite.text;
+    // Versículo favorito que também está marcado aparece com a cor.
+    renderVerseText(verse, favorite.text, state.highlights[favorite.key]?.color);
     card.append(top, verse, actions);
     if (state.notes[favorite.key]) {
       const note = document.createElement('p');
@@ -2740,6 +2967,185 @@ function renderFavorites() {
     }
     elements.favoritesList.append(card);
   }
+}
+
+/**
+ * Abas da página "Favoritos": contagem de favoritos e de marcados e qual está aberta.
+ * @returns {void}
+ */
+function renderSavedTabs() {
+  const showHighlights = state.savedTab === 'marcados';
+  elements.savedTabFavoritesCount.textContent = String(state.favorites.length);
+  elements.savedTabHighlightsCount.textContent = String(Object.keys(state.highlights).length);
+  elements.savedTabFavorites.setAttribute('aria-pressed', String(!showHighlights));
+  elements.savedTabHighlights.setAttribute('aria-pressed', String(showHighlights));
+  elements.favoritesPanel.hidden = showHighlights;
+  elements.highlightsPanel.hidden = !showHighlights;
+}
+
+/**
+ * Troca a aba da página "Favoritos" (favoritos com coração ou versículos marcados com cor).
+ * @param {'favoritos'|'marcados'} tab Aba.
+ * @returns {void}
+ */
+function setSavedTab(tab) {
+  closeHighlightPalette();
+  state.savedTab = tab === 'marcados' ? 'marcados' : 'favoritos';
+  state.highlightLimit = HIGHLIGHTS_PAGE_SIZE;
+  renderSavedTabs();
+  if (state.savedTab === 'marcados') {
+    renderHighlights();
+  } else {
+    renderFavorites();
+  }
+}
+
+/**
+ * Lista "Marcados": filtro por cor, ordem e cartões (versículos vizinhos da mesma cor viram um
+ * trecho só). Mostra HIGHLIGHTS_PAGE_SIZE cartões por vez.
+ * @returns {void}
+ */
+function renderHighlights() {
+  renderSavedTabs();
+  const counts = countByColor(state.highlights);
+  const total = Object.keys(state.highlights).length;
+  // Cor do filtro que ficou sem nenhum versículo (tirou a última marca dela): volta para "Todas".
+  if (state.highlightFilter !== 'todas' && !counts[state.highlightFilter]) {
+    state.highlightFilter = 'todas';
+  }
+
+  // Filtros: "Todas" e só as cores que têm versículos.
+  const filters = [{ id: 'todas', label: 'Todas', count: total }]
+    .concat(HIGHLIGHT_COLORS.filter((color) => counts[color.id] > 0)
+      .map((color) => ({ id: color.id, label: color.label, count: counts[color.id] })));
+  elements.highlightFilters.replaceChildren(...filters.map((filter) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'highlight-filter';
+    chip.dataset.filter = filter.id;
+    if (filter.id !== 'todas') {
+      const dot = document.createElement('span');
+      dot.className = 'highlight-dot';
+      dot.dataset.mark = filter.id;
+      dot.setAttribute('aria-hidden', 'true');
+      chip.append(dot);
+    }
+    const label = document.createElement('span');
+    label.textContent = filter.label;
+    const count = document.createElement('span');
+    count.className = 'highlight-filter-count';
+    count.textContent = String(filter.count);
+    chip.append(label, count);
+    chip.setAttribute('aria-pressed', String(state.highlightFilter === filter.id));
+    chip.setAttribute('aria-label', `${filter.label}: ${filter.count} ${filter.count === 1 ? 'versículo' : 'versículos'}`);
+    return chip;
+  }));
+  elements.highlightTools.hidden = total === 0;
+  elements.highlightSort.value = state.highlightSort;
+
+  elements.highlightsList.replaceChildren();
+  elements.highlightsMore.hidden = true;
+  if (total === 0) {
+    elements.highlightsSummary.textContent = '';
+    elements.highlightsList.append(createEmptyState(state.simpleMode
+      ? 'Seus versículos marcados aparecerão aqui. Durante a leitura, toque no versículo, depois em “Marcar”, e escolha uma cor.'
+      : 'Seus versículos marcados aparecerão aqui. Durante a leitura, toque no marca-texto embaixo do versículo e escolha uma cor.'));
+    return;
+  }
+
+  const groups = groupHighlights(state.highlights, {
+    bookOrder: state.books.map((book) => book.id),
+    color: state.highlightFilter,
+    sort: state.highlightSort,
+  });
+  const verses = groups.reduce((sum, group) => sum + group.keys.length, 0);
+  const colorName = state.highlightFilter === 'todas' ? '' : ` de ${highlightLabel(state.highlightFilter).toLowerCase()}`;
+  elements.highlightsSummary.textContent = `${verses} ${verses === 1 ? 'versículo marcado' : 'versículos marcados'}${colorName}`
+    + (groups.length < verses ? ` em ${groups.length} ${groups.length === 1 ? 'trecho' : 'trechos'}.` : '.');
+  for (const group of groups.slice(0, state.highlightLimit)) {
+    elements.highlightsList.append(createHighlightCard(group));
+  }
+  const remaining = groups.length - state.highlightLimit;
+  elements.highlightsMore.hidden = remaining <= 0;
+  elements.highlightsMore.textContent = remaining > 0 ? `Mostrar mais (${remaining})` : '';
+}
+
+/**
+ * Cartão de um trecho marcado: referência (abre no leitor), texto com a cor e as ações
+ * "Trocar cor", "Compartilhar" e "Tirar a marca".
+ * @param {ReturnType<typeof groupHighlights>[number]} group Trecho.
+ * @returns {HTMLElement} Cartão.
+ */
+function createHighlightCard(group) {
+  const label = highlightReference(group);
+  const verses = group.verses.map((verse) => ({
+    key: makeVerseKey(group.bookId, group.chapter, verse.number),
+    bookId: group.bookId,
+    bookName: group.bookName,
+    chapter: group.chapter,
+    number: verse.number,
+    text: verse.text,
+  }));
+  const card = document.createElement('article');
+  card.className = 'saved-card highlight-card';
+  card.dataset.mark = group.color;
+  // Chaves do trecho (separadas por espaço), para achar o cartão depois de trocar a cor.
+  card.dataset.groupKeys = group.keys.join(' ');
+
+  const top = document.createElement('div');
+  top.className = 'saved-card-top';
+  const reference = document.createElement('button');
+  reference.className = 'reference-link';
+  reference.type = 'button';
+  reference.textContent = label;
+  reference.addEventListener('click', () => openVerse(group.bookId, group.chapter, group.number));
+  const tag = document.createElement('span');
+  tag.className = 'highlight-tag';
+  const dot = document.createElement('span');
+  dot.className = 'highlight-dot';
+  dot.dataset.mark = group.color;
+  dot.setAttribute('aria-hidden', 'true');
+  tag.append(dot, highlightLabel(group.color));
+  top.append(reference, tag);
+
+  const text = document.createElement('p');
+  text.className = 'saved-verse';
+  if (group.verses.length === 1) {
+    renderVerseText(text, group.verses[0].text, group.color);
+  } else {
+    // Trecho: cada versículo com o número pequeno na frente, todos com a cor.
+    const mark = document.createElement('mark');
+    mark.className = 'verse-mark';
+    mark.dataset.mark = group.color;
+    group.verses.forEach((verse, index) => {
+      const number = document.createElement('sup');
+      number.className = 'highlight-verse-number';
+      number.textContent = String(verse.number);
+      mark.append(...(index > 0 ? [' '] : []), number, verse.text);
+    });
+    text.append(mark);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'saved-actions';
+  const change = createTextButton('Trocar cor', () => toggleHighlightPalette(change, { label, verses }));
+  change.className = 'text-button highlight-change';
+  change.setAttribute('aria-haspopup', 'true');
+  change.setAttribute('aria-expanded', 'false');
+  change.setAttribute('aria-label', `Trocar a cor de ${label}`);
+  const share = createTextButton('Compartilhar', () => shareVerse({
+    bookName: group.bookName,
+    chapter: group.chapter,
+    number: group.number,
+    ...(group.endNumber > group.number ? { endNumber: group.endNumber } : {}),
+    text: group.text,
+  }));
+  share.setAttribute('aria-label', `Compartilhar ${label}`);
+  const remove = createTextButton('Tirar a marca', () => chooseHighlight({ label, verses }, null));
+  remove.setAttribute('aria-label', `Tirar a marca de ${label}`);
+  actions.append(change, share, remove);
+  card.append(top, text, actions);
+  return card;
 }
 
 /**
@@ -2755,6 +3161,223 @@ function removeFavorite(key) {
     renderChapter();
     showStatus('Versículo removido dos favoritos.');
   }
+}
+
+/* ===================== Marca-texto (cores nos versículos) ===================== */
+
+/**
+ * Abre a paleta de cores do botão, ou fecha se ela já estiver aberta para ele.
+ * @param {HTMLElement} button Botão que abriu a paleta.
+ * @param {{label: string, verses: Array<{key: string, bookId: string, bookName: string, chapter: number, number: number, text: string}>}} target
+ *   Versículo (ou trecho, na lista "Marcados") que recebe a cor.
+ * @returns {void}
+ */
+function toggleHighlightPalette(button, target) {
+  if (state.highlightPalette?.button === button) {
+    closeHighlightPalette({ focus: true });
+    return;
+  }
+  openHighlightPalette(button, target);
+}
+
+/**
+ * Mostra a paleta logo abaixo dos botões do versículo (no leitor, na barra da conversa ou no cartão
+ * da lista): cinco cores e, se já houver marca, "Tirar a cor". Uma paleta aberta por vez.
+ * @param {HTMLElement} button Botão que abriu a paleta.
+ * @param {{label: string, verses: Array<object>}} target Versículo(s) que recebem a cor.
+ * @returns {void}
+ */
+function openHighlightPalette(button, target) {
+  closeHighlightPalette();
+  const current = highlightColorOf(target);
+  const palette = document.createElement('div');
+  palette.className = 'highlight-palette';
+  palette.id = `paleta-${target.verses[0].key.replaceAll('.', '-')}`;
+  palette.setAttribute('role', 'group');
+  palette.setAttribute('aria-label', `Cor do marca-texto para ${target.label}`);
+  for (const color of HIGHLIGHT_COLORS) {
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.className = 'highlight-swatch';
+    swatch.dataset.mark = color.id;
+    swatch.title = color.label;
+    swatch.setAttribute('aria-label', color.label);
+    // Cor atual "apertada": tocar nela de novo tira a marca (como um interruptor).
+    swatch.setAttribute('aria-pressed', String(color.id === current));
+    swatch.addEventListener('click', () => chooseHighlight(target, color.id === current ? null : color.id));
+    palette.append(swatch);
+  }
+  if (current) {
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'highlight-clear';
+    clear.textContent = 'Tirar a cor';
+    clear.addEventListener('click', () => chooseHighlight(target, null));
+    palette.append(clear);
+  }
+  // Setas movem entre as cores; Esc fecha e devolve o foco ao botão.
+  palette.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      closeHighlightPalette({ focus: true });
+      return;
+    }
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const items = [...palette.querySelectorAll('button')];
+    const index = items.indexOf(document.activeElement);
+    if (index < 0) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    items[(index + step + items.length) % items.length].focus();
+  });
+  // Saiu da paleta com Tab para outro lugar: fecha (sem roubar o foco de onde a pessoa foi).
+  palette.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !palette.contains(event.relatedTarget) && event.relatedTarget !== button) {
+      closeHighlightPalette();
+    }
+  });
+  // Na barra da conversa a paleta vai no fim (depois do ×, numa linha só dela); nos outros lugares,
+  // logo depois da fila de botões.
+  const chatBar = button.closest('.chat-actions');
+  if (chatBar) {
+    chatBar.append(palette);
+  } else {
+    (button.closest('.verse-actions, .saved-actions') ?? button).after(palette);
+  }
+  button.setAttribute('aria-expanded', 'true');
+  button.setAttribute('aria-controls', palette.id);
+  state.highlightPalette = { button, palette };
+  // Foco na cor atual (ou na primeira): o teclado escolhe direto; no toque não muda nada.
+  (palette.querySelector('[aria-pressed="true"]') ?? palette.querySelector('.highlight-swatch'))?.focus({ preventScroll: true });
+}
+
+/**
+ * Fecha a paleta aberta (se houver).
+ * @param {{focus?: boolean}} [options] focus: devolve o foco ao botão que abriu a paleta.
+ * @returns {void}
+ */
+function closeHighlightPalette({ focus = false } = {}) {
+  const open = state.highlightPalette;
+  if (!open) return;
+  state.highlightPalette = null;
+  open.palette.remove();
+  open.button.setAttribute('aria-expanded', 'false');
+  open.button.removeAttribute('aria-controls');
+  if (focus && open.button.isConnected) {
+    open.button.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Cor de um versículo ou trecho (a do primeiro versículo; num trecho da lista todos têm a mesma).
+ * @param {{verses: Array<{key: string}>}} target Versículo(s).
+ * @returns {string|null} Id da cor, ou null sem marca.
+ */
+function highlightColorOf(target) {
+  return state.highlights[target.verses[0].key]?.color ?? null;
+}
+
+/**
+ * Marca, troca a cor ou tira a marca do versículo (ou do trecho inteiro, na lista "Marcados"),
+ * guarda junto com favoritos e anotações e repinta tudo no lugar.
+ * @param {{label: string, verses: Array<object>}} target Versículo(s).
+ * @param {string|null} color Id da cor, ou null para tirar a marca.
+ * @returns {void}
+ */
+function chooseHighlight(target, color) {
+  const fromList = state.highlightPalette?.button.classList.contains('highlight-change');
+  closeHighlightPalette({ focus: true });
+  if (color === highlightColorOf(target) && target.verses.every((verse) => (state.highlights[verse.key]?.color ?? null) === color)) {
+    return;
+  }
+  let next = state.highlights;
+  const at = new Date().toISOString();
+  for (const verse of target.verses) {
+    next = color ? setHighlight(next, makeHighlight(verse, color, at)) : removeHighlight(next, verse.key);
+  }
+  if (!persistValue(STORAGE_KEYS.highlights, next)) {
+    return;
+  }
+  state.highlights = next;
+  paintHighlights(target.verses.map((verse) => verse.key));
+  // Leitores de tela ouvem o que mudou; na tela, a própria cor já mostra.
+  announce(color
+    ? `${target.label} marcado de ${highlightLabel(color).toLowerCase()}.`
+    : `Marca tirada de ${target.label}.`);
+  if (fromList) {
+    // A lista foi redesenhada: o foco vai para o cartão do mesmo trecho (ou para o título da lista).
+    const card = elements.highlightsList.querySelector(`[data-group-keys~="${target.verses[0].key}"] .highlight-change`);
+    (card ?? elements.highlightsSummary).focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Repinta, sem redesenhar o capítulo, todos os lugares que mostram estes versículos:
+ * linhas do leitor e das buscas, balões da conversa, botões do marca-texto e a página de favoritos.
+ * @param {string[]} keys Chaves dos versículos que mudaram.
+ * @returns {void}
+ */
+function paintHighlights(keys) {
+  for (const key of keys) {
+    const color = state.highlights[key]?.color ?? null;
+    for (const row of document.querySelectorAll(`.verse-row[data-verse-key="${key}"]`)) {
+      const text = row.querySelector('.verse-text');
+      if (text) renderVerseText(text, text.textContent, color);
+    }
+    for (const button of document.querySelectorAll(`.verse-mark-action[data-mark-for="${key}"]`)) {
+      paintHighlightButton(button);
+    }
+    // Modo conversa: os pedaços do versículo ficam nos balões do capítulo aberto.
+    const [bookId, chapter, number] = key.split('.');
+    if (bookId === state.currentBookId && Number(chapter) === state.currentChapter) {
+      for (const piece of elements.verseList.querySelectorAll(`.chat-piece[data-verse="${number}"]`)) {
+        if (color) piece.dataset.mark = color;
+        else delete piece.dataset.mark;
+      }
+    }
+  }
+  if (state.activeView === 'favorites') {
+    renderFavorites();
+    renderHighlights();
+  } else {
+    renderSavedTabs();
+  }
+}
+
+/**
+ * Aviso só para leitores de tela (região "polite" escondida da tela): marca-texto e modo simples,
+ * que já mostram a mudança na própria tela e não precisam do aviso amarelo do topo.
+ * @param {string} message Texto do aviso.
+ * @returns {void}
+ */
+function announce(message) {
+  // Limpa antes, para o mesmo aviso repetido ser lido de novo.
+  elements.liveAnnouncer.textContent = '';
+  window.setTimeout(() => {
+    elements.liveAnnouncer.textContent = message;
+  }, 50);
+}
+
+/* ===================== Modo simples: ações que aparecem ao tocar no versículo ===================== */
+
+/**
+ * Abre ou fecha as ações de um versículo no modo simples (uma linha aberta por vez).
+ * @param {HTMLElement} row Linha do versículo.
+ * @param {string} key Chave do versículo.
+ * @param {boolean} open true para abrir.
+ * @returns {void}
+ */
+function setVerseActionsOpen(row, key, open) {
+  closeHighlightPalette();
+  for (const other of document.querySelectorAll('.verse-row.is-open')) {
+    if (other !== row) {
+      other.classList.remove('is-open');
+      other.querySelector('.verse-number')?.setAttribute('aria-expanded', 'false');
+    }
+  }
+  row.classList.toggle('is-open', open);
+  row.querySelector('.verse-number')?.setAttribute('aria-expanded', String(open));
+  state.openVerseKey = open ? key : null;
 }
 
 /**
@@ -3083,6 +3706,8 @@ function markCrossRefTarget(row, text, bookId, chapter, number) {
  * @returns {void}
  */
 function syncCrossRefs() {
+  // Modo simples: sem elos na tela, nem precisa baixar as ligações do livro.
+  if (state.simpleMode) return;
   if (state.crossRefBooks.has(state.currentBookId)) {
     showCrossRefHint();
   } else {
@@ -3126,7 +3751,7 @@ function revealCrossRefButtons(bookId) {
  * @returns {void}
  */
 function showCrossRefHint() {
-  if (state.crossRefHintShown || state.globalSearch || state.activeView !== 'reader') return;
+  if (state.crossRefHintShown || state.simpleMode || state.globalSearch || state.activeView !== 'reader') return;
   try {
     if (localStorage.getItem(CROSS_REF_HINT_KEY)) return;
   } catch {
@@ -3465,6 +4090,8 @@ function exportLocalBackup() {
     plans: state.plans.data,
     // Grupo de leitura: com ele, o backup leva também o acesso ao grupo (a chave do membro).
     group: groupBackup(state.group.data),
+    // Marca-texto: sai sempre (vazio quer dizer "sem marcas" para quem importar).
+    highlights: state.highlights,
   });
   const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(file);
@@ -3500,6 +4127,8 @@ async function importLocalBackup(file) {
 
     const summary = [
       `Favoritos: ${backup.favorites.length}`,
+      // Backup antigo não tem marca-texto: as marcas atuais ficam como estão.
+      backup.highlights ? `marcações: ${Object.keys(backup.highlights).length}` : 'marcações atuais mantidas',
       `anotações: ${Object.keys(backup.notes).length}`,
       `dias concluídos: ${backup.completedDays.length}`,
       backup.position
@@ -3511,13 +4140,18 @@ async function importLocalBackup(file) {
       return;
     }
 
+    // Marca-texto: as do backup; backup antigo (sem o campo) mantém as marcas atuais.
+    const highlights = backup.highlights ?? state.highlights;
     // Uma única chamada setItem substitui tudo ou deixa o snapshot anterior intacto.
-    persistSnapshot(localStorage, DATA_STORAGE_KEY, { version: 1, ...backup });
+    persistSnapshot(localStorage, DATA_STORAGE_KEY, { version: 1, ...backup, highlights });
+    closeHighlightPalette();
     state.favorites = backup.favorites;
     state.notes = backup.notes;
     state.completedDays = backup.completedDays;
     state.position = backup.position;
+    state.highlights = highlights;
     renderFavorites();
+    renderHighlights();
     // Planos: os do backup; backup antigo (sem planos) traz só os dias do plano de 7 dias.
     await state.plans.ready;
     const importedPlans = backup.plans
@@ -4009,6 +4643,7 @@ function activateView(view) {
   }
   if (view === 'favorites') {
     renderFavorites();
+    renderHighlights();
   }
   if (view === 'plan') {
     renderPlansView();
@@ -4674,6 +5309,137 @@ function initializeTextSize() {
   window.addEventListener('storage', (event) => {
     if (event.key === TEXT_SIZE_STORAGE_KEY || event.key === null) {
       applyTextSize(resolveTextSize(event.newValue));
+    }
+  });
+}
+
+/* ===================== Modo simples ===================== */
+
+/**
+ * Aplica o modo na página (atributo data-simple no <html>, que o CSS usa) e nos controles.
+ * Não redesenha nada: quem chama decide (veja setSimpleMode).
+ * @param {boolean} enabled Modo simples ligado?
+ * @returns {void}
+ */
+function applySimpleMode(enabled) {
+  state.simpleMode = enabled;
+  // Mesmo atributo que o src/theme-boot.js põe antes do CSS.
+  if (enabled) {
+    document.documentElement.dataset.simple = SIMPLE_MODE_ON;
+  } else {
+    delete document.documentElement.dataset.simple;
+  }
+  elements.simpleModeSwitch.setAttribute('aria-checked', String(enabled));
+  elements.simpleModeState.textContent = enabled ? 'Ligado' : 'Desligado';
+  elements.simpleModeFooter.textContent = enabled ? 'Sair do modo simples' : 'Usar o modo simples';
+  elements.simpleModeFooter.setAttribute('aria-pressed', String(enabled));
+}
+
+/**
+ * Liga ou desliga o modo simples, guarda a escolha e redesenha o que muda, sem a pessoa perder
+ * o versículo que estava lendo. Nada é apagado: favoritos, marcas, anotações, plano, ofensiva e a
+ * escolha "Texto/Conversa" continuam guardados e voltam ao desligar.
+ * @param {boolean} enabled Novo estado.
+ * @param {{save?: boolean}} [options] save: guarda neste navegador (false quando veio de outra aba).
+ * @returns {void}
+ */
+function setSimpleMode(enabled, { save = true } = {}) {
+  if (enabled === state.simpleMode) {
+    return;
+  }
+  if (save) {
+    try {
+      localStorage.setItem(SIMPLE_MODE_STORAGE_KEY, simpleModeValue(enabled));
+    } catch (error) {
+      // Sem armazenamento, o modo vale só nesta visita.
+      console.warn('[modo simples] Não foi possível salvar a escolha.', error);
+    }
+  }
+  closeHighlightPalette();
+  state.openVerseKey = null;
+  state.chatSelectedVerse = null;
+  if (enabled) {
+    // O caminho das passagens ligadas e o mapa da leitura não existem no modo simples.
+    state.crossRefTrail = null;
+    if (state.activeView === 'progress') {
+      activateView('reader');
+    }
+  }
+  keepReadingPosition(() => {
+    applySimpleMode(enabled);
+    if (state.currentVerses.length > 0 || state.globalSearch) {
+      renderChapter();
+    } else {
+      renderAskDock();
+    }
+  });
+  // Outras listas com versículos: os botões das linhas mudam com o modo.
+  if (state.activeView === 'topics') renderTopicResults();
+  if (state.activeView === 'favorites') renderHighlights();
+  announce(enabled
+    ? 'Modo simples ligado. Toque em um versículo para favoritar, marcar ou compartilhar.'
+    : 'Modo simples desligado. Todos os recursos voltaram.');
+}
+
+/**
+ * Liga a chave do modo simples (painel "Aa") e o botão do rodapé; aplica a escolha salva
+ * (a primeira vez já veio do src/theme-boot.js) e acompanha outras abas.
+ * @returns {void}
+ */
+function initializeSimpleMode() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(SIMPLE_MODE_STORAGE_KEY);
+  } catch {
+    saved = null;
+  }
+  applySimpleMode(resolveSimpleMode(saved));
+  elements.simpleModeSwitch.addEventListener('click', () => setSimpleMode(!state.simpleMode));
+  elements.simpleModeFooter.addEventListener('click', () => setSimpleMode(!state.simpleMode));
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SIMPLE_MODE_STORAGE_KEY && event.key !== null) {
+      return;
+    }
+    setSimpleMode(resolveSimpleMode(event.newValue), { save: false });
+  });
+}
+
+/**
+ * Eventos da página "Favoritos" (abas, filtro de cor, ordem, "Mostrar mais") e da paleta
+ * do marca-texto (tocar fora fecha).
+ * @returns {void}
+ */
+function bindHighlightEvents() {
+  elements.savedTabFavorites.addEventListener('click', () => setSavedTab('favoritos'));
+  elements.savedTabHighlights.addEventListener('click', () => setSavedTab('marcados'));
+  elements.highlightFilters.addEventListener('click', (event) => {
+    const chip = event.target.closest('.highlight-filter');
+    if (!chip || chip.dataset.filter === state.highlightFilter) return;
+    closeHighlightPalette();
+    state.highlightFilter = chip.dataset.filter;
+    state.highlightLimit = HIGHLIGHTS_PAGE_SIZE;
+    renderHighlights();
+    // A lista mudou: o foco continua no filtro escolhido (os botões foram recriados).
+    elements.highlightFilters.querySelector(`[data-filter="${state.highlightFilter}"]`)?.focus({ preventScroll: true });
+  });
+  elements.highlightSort.addEventListener('change', () => {
+    closeHighlightPalette();
+    state.highlightSort = elements.highlightSort.value === 'biblia' ? 'biblia' : 'recentes';
+    state.highlightLimit = HIGHLIGHTS_PAGE_SIZE;
+    renderHighlights();
+  });
+  elements.highlightsMore.addEventListener('click', () => {
+    // O foco vai para o primeiro cartão novo (o botão some quando não há mais).
+    const before = elements.highlightsList.children.length;
+    state.highlightLimit += HIGHLIGHTS_PAGE_SIZE;
+    renderHighlights();
+    elements.highlightsList.children[before]?.querySelector('.reference-link')?.focus();
+  });
+  // Tocar fora da paleta (e fora do botão que a abriu) fecha.
+  document.addEventListener('click', (event) => {
+    const open = state.highlightPalette;
+    if (open && !open.palette.contains(event.target) && !open.button.contains(event.target)) {
+      closeHighlightPalette();
     }
   });
 }
@@ -8912,6 +9678,7 @@ async function openMapChapter(bookId, chapter) {
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
+initializeSimpleMode();
 initializeReadingMode();
 initializeAsk();
 initializeStreak();
@@ -8925,6 +9692,7 @@ bindEvents();
 bindPlanEvents();
 bindGroupEvents();
 bindMapEvents();
+bindHighlightEvents();
 initializeDailyVerse();
 initializeApp();
 registerServiceWorker();

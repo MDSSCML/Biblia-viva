@@ -8819,3 +8819,848 @@ body.is-listening .streak-toast {
 :root[data-theme="dark"] .study-link-note {
   border-top-color: var(--night-divider);
 }
+
+/* ==========================================================================
+   Marca-texto (cores nos versículos)
+   Cada cor tem três tons: o fundo da marca (--mark-color), a borda/bolinha (--mark-strong)
+   e o texto sobre a cor quando precisa (--mark-ink). O id da cor vem no atributo data-mark
+   (ids em src/highlights.mjs). O texto marcado continua com a cor normal do versículo.
+   ========================================================================== */
+:root {
+  --mark-amarelo: #fbe49a;
+  --mark-amarelo-strong: #d4a32a;
+  --mark-amarelo-ink: #5c4300;
+  --mark-verde: #cde8c1;
+  --mark-verde-strong: #5f9d4f;
+  --mark-verde-ink: #24461c;
+  --mark-azul: #cfe2f6;
+  --mark-azul-strong: #4f88c6;
+  --mark-azul-ink: #1d3d61;
+  --mark-rosa: #f7d0db;
+  --mark-rosa-strong: #cc5f81;
+  --mark-rosa-ink: #5e1f33;
+  --mark-lilas: #e2d5f4;
+  --mark-lilas-strong: #8b68c4;
+  --mark-lilas-ink: #3d2766;
+  /* Ícone do marca-texto (caneta com o traço embaixo), usado como máscara: pega a cor do texto. */
+  --mark-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14.5 4.5 5 5-8 8H8.5l-2-2v-3z'/%3E%3Cpath d='m11.5 7.5 5 5'/%3E%3Cpath d='M3.5 20.5h9' stroke-width='3'/%3E%3C/svg%3E");
+}
+
+[data-mark="amarelo"] {
+  --mark-color: var(--mark-amarelo);
+  --mark-strong: var(--mark-amarelo-strong);
+  --mark-ink: var(--mark-amarelo-ink);
+}
+
+[data-mark="verde"] {
+  --mark-color: var(--mark-verde);
+  --mark-strong: var(--mark-verde-strong);
+  --mark-ink: var(--mark-verde-ink);
+}
+
+[data-mark="azul"] {
+  --mark-color: var(--mark-azul);
+  --mark-strong: var(--mark-azul-strong);
+  --mark-ink: var(--mark-azul-ink);
+}
+
+[data-mark="rosa"] {
+  --mark-color: var(--mark-rosa);
+  --mark-strong: var(--mark-rosa-strong);
+  --mark-ink: var(--mark-rosa-ink);
+}
+
+[data-mark="lilas"] {
+  --mark-color: var(--mark-lilas);
+  --mark-strong: var(--mark-lilas-strong);
+  --mark-ink: var(--mark-lilas-ink);
+}
+
+/* Texto marcado: fundo só atrás das letras (como caneta), repetido em cada linha quebrada. */
+.verse-mark,
+.chat-piece[data-mark] {
+  margin: 0 -0.12em;
+  padding: 0.06em 0.12em;
+  border-radius: 0.28em;
+  background: var(--mark-color);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Modo conversa: versículo marcado e também selecionado ou em foco mostra os dois (borda dourada). */
+.chat-piece[data-mark].is-selected,
+.chat-piece[data-mark].is-focused {
+  background: var(--mark-color);
+  box-shadow: 0 0 0 2px rgba(194, 139, 69, 0.55);
+}
+
+/* Botão do marca-texto: ícone por máscara; com o versículo marcado, o botão fica da cor. */
+.verse-mark-icon,
+.saved-tab-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+  -webkit-mask: var(--mark-icon) center / contain no-repeat;
+  mask: var(--mark-icon) center / contain no-repeat;
+}
+
+.verse-mark-action[data-mark] {
+  background: var(--mark-color);
+  color: var(--mark-ink);
+}
+
+.verse-mark-action[data-mark]:hover {
+  background: var(--mark-color);
+  filter: saturate(1.25);
+}
+
+/* Paleta de cores: aparece logo abaixo dos botões do versículo. */
+.highlight-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 6px 0 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 8px 22px rgba(37, 52, 45, 0.12);
+}
+
+/* No leitor: embaixo da linha, alinhada à direita (com os botões) no computador. */
+.verse-row > .highlight-palette {
+  grid-column: 2 / -1;
+  justify-self: end;
+}
+
+.highlight-swatch {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.highlight-swatch::before,
+.highlight-swatch::after {
+  grid-area: 1 / 1;
+}
+
+.highlight-swatch::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mark-color);
+  box-shadow: inset 0 0 0 1.5px var(--mark-strong);
+  transition: transform 120ms ease;
+}
+
+.highlight-swatch:hover::before {
+  transform: scale(1.08);
+}
+
+/* Cor atual: anel em volta e um sinal de certo (não depende só da cor). */
+.highlight-swatch[aria-pressed="true"]::before {
+  box-shadow: inset 0 0 0 1.5px var(--mark-strong), 0 0 0 2px var(--paper), 0 0 0 4px var(--mark-strong);
+}
+
+.highlight-swatch[aria-pressed="true"]::after {
+  content: "✓";
+  color: var(--mark-ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.highlight-swatch:focus-visible,
+.highlight-clear:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.highlight-clear {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.highlight-clear:hover {
+  background: var(--green-soft);
+}
+
+/* Celular: as cinco cores dividem a largura e "Tirar a cor" vira uma faixa embaixo delas
+   (numa linha só não cabe em tela estreita). A paleta fica embaixo do texto, como os botões. */
+@media (max-width: 720px) {
+  .highlight-palette {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    width: 100%;
+    max-width: 340px;
+    padding: 2px 4px;
+  }
+
+  .highlight-swatch {
+    justify-self: center;
+  }
+
+  .highlight-clear {
+    grid-column: 1 / -1;
+    margin: 2px -4px -2px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 17px 17px;
+  }
+
+  .verse-row > .highlight-palette {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Computador com a lista estreita (tablet, janela pela metade, barra lateral aberta): com seis botões
+   ao lado, o texto ficava espremido numa coluna fina. Quando a lista tem menos de 700 px, os botões
+   e a paleta vão para baixo do texto, como no celular. (Medida pela largura da lista, não da tela.) */
+.verse-list,
+.topic-results-list {
+  container-type: inline-size;
+}
+
+@media (min-width: 721px) {
+  @container (max-width: 700px) {
+    .verse-row {
+      grid-template-columns: 29px minmax(0, 1fr);
+    }
+
+    .verse-actions,
+    .verse-row > .highlight-palette {
+      grid-column: 2;
+      justify-self: start;
+    }
+
+    .verse-actions {
+      margin-left: -6px;
+    }
+  }
+}
+
+/* Barra de ações do modo conversa: a paleta ocupa uma linha só dela. */
+.chat-actions:has(.highlight-palette) {
+  border-radius: 18px;
+}
+
+.chat-actions .highlight-palette {
+  flex-basis: 100%;
+  justify-content: center;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 480px) {
+  .chat-actions .highlight-palette {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-left: -10px;
+  }
+}
+
+/* Cartões da página "Favoritos": a paleta fica embaixo dos botões, à direita. */
+.saved-card .highlight-palette {
+  margin: 8px 0 0 auto;
+}
+
+/* ---------- Página "Favoritos": abas, filtros e cartões de "Marcados" ---------- */
+.saved-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 420px;
+  margin: 0 0 20px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #efece3;
+}
+
+.saved-tab {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #4f574f;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.saved-tab[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgba(37, 52, 45, 0.12);
+  color: #2c4236;
+}
+
+.saved-tab:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.saved-tab .saved-tab-mark {
+  width: 17px;
+  height: 17px;
+}
+
+.saved-tab-count {
+  min-width: 1.7em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(53, 93, 75, 0.1);
+  color: #48564b;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.highlight-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+}
+
+.highlight-tools[hidden],
+#highlights-panel[hidden],
+#favorites-panel[hidden] {
+  display: none;
+}
+
+.highlight-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.highlight-filter {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: #4f574f;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.highlight-filter[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: #284636;
+}
+
+.highlight-filter:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.highlight-filter-count {
+  color: #6c7468;
+  font-weight: 500;
+}
+
+.highlight-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mark-color);
+  box-shadow: inset 0 0 0 1.5px var(--mark-strong);
+}
+
+.highlight-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #6f6754;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.highlight-sort select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.highlights-summary {
+  margin: 0 0 12px;
+  color: #6c7468;
+  font-size: 14px;
+}
+
+.highlights-summary:empty {
+  display: none;
+}
+
+.highlights-summary:focus {
+  outline: none;
+}
+
+/* Cartão marcado: faixa da cor à esquerda e a etiqueta com o nome da cor (não depende só da cor). */
+.highlight-card {
+  box-shadow: inset 4px 0 0 var(--mark-strong), 0 7px 20px rgba(49, 55, 45, 0.035);
+}
+
+.highlight-tag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  color: #6f6754;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.highlight-verse-number {
+  margin-right: 3px;
+  color: #a0763f;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.62em;
+  font-weight: 700;
+}
+
+.highlights-more {
+  display: block;
+  margin: 16px auto 0;
+}
+
+.highlights-more[hidden] {
+  display: none;
+}
+
+/* Marca-texto no modo noturno: cores mais fundas, translúcidas, com o texto claro por cima. */
+:root[data-theme="dark"] {
+  --mark-amarelo: rgba(229, 186, 64, 0.34);
+  --mark-amarelo-strong: #e5ba40;
+  --mark-amarelo-ink: #f8e9bb;
+  --mark-verde: rgba(110, 178, 98, 0.32);
+  --mark-verde-strong: #84c375;
+  --mark-verde-ink: #d9f0d2;
+  --mark-azul: rgba(96, 150, 214, 0.34);
+  --mark-azul-strong: #7eaee4;
+  --mark-azul-ink: #d7e7fa;
+  --mark-rosa: rgba(220, 110, 146, 0.32);
+  --mark-rosa-strong: #e58aa5;
+  --mark-rosa-ink: #fadbe4;
+  --mark-lilas: rgba(160, 124, 220, 0.34);
+  --mark-lilas-strong: #b096e6;
+  --mark-lilas-ink: #e8defa;
+}
+
+:root[data-theme="dark"] .highlight-palette {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .highlight-swatch[aria-pressed="true"]::before {
+  box-shadow: inset 0 0 0 1.5px var(--mark-strong), 0 0 0 2px var(--night-surface), 0 0 0 4px var(--mark-strong);
+}
+
+:root[data-theme="dark"] .highlight-clear {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .highlight-clear:hover {
+  background: var(--night-hover);
+}
+
+@media (max-width: 720px) {
+  :root[data-theme="dark"] .highlight-clear {
+    border-top-color: var(--night-border);
+  }
+}
+
+:root[data-theme="dark"] .chat-actions .highlight-palette {
+  background: transparent;
+}
+
+:root[data-theme="dark"] .saved-tabs {
+  background: #232a26;
+}
+
+:root[data-theme="dark"] .saved-tab {
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .saved-tab[aria-pressed="true"] {
+  background: #323b36;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .saved-tab-count {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .highlight-filter,
+:root[data-theme="dark"] .highlight-sort select {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .highlight-filter[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .highlight-filter-count,
+:root[data-theme="dark"] .highlights-summary,
+:root[data-theme="dark"] .highlight-sort,
+:root[data-theme="dark"] .highlight-tag {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .highlight-card {
+  box-shadow: inset 4px 0 0 var(--mark-strong);
+}
+
+:root[data-theme="dark"] .highlight-verse-number {
+  color: #c9a06a;
+}
+
+/* ==========================================================================
+   Modo simples (data-simple="on" no <html>; regras em src/simple-mode.mjs)
+   - some tudo que tem data-advanced (no HTML) ou a classe is-advanced (criada pelo app.mjs);
+   - a linha do versículo fica limpa, como num livro, e as ações aparecem ao tocar nela,
+     com nome escrito e botões grandes;
+   - menus, busca, seletores e botões ficam maiores.
+   ========================================================================== */
+:root[data-simple="on"] [data-advanced],
+:root[data-simple="on"] .is-advanced {
+  display: none !important;
+}
+
+/* Elementos só do modo simples (como a dica do leitor) ficam escondidos no modo completo. */
+:root:not([data-simple="on"]) [data-simple-only] {
+  display: none !important;
+}
+
+/* Dica do leitor: só com versículos na lista (some nas buscas sem resultado). */
+.simple-hint {
+  margin: 14px 34px 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: #2f5242;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.reader-card:not(:has(#verse-list .verse-row)) .simple-hint {
+  display: none;
+}
+
+/* Chave do modo simples no painel "Aa". */
+.simple-mode-setting {
+  margin: 12px -2px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.simple-mode-switch {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.simple-mode-switch .ask-switch-text {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.simple-mode-switch .ask-switch-state {
+  min-width: 4.8em;
+}
+
+.simple-mode-help {
+  margin: 4px 2px 0;
+  color: #5d6459;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Botão do rodapé. */
+.simple-mode-footer {
+  color: var(--green);
+  font-weight: 650;
+}
+
+/* Linha do versículo no modo simples: número (botão) e texto; ações embaixo, só quando aberta. */
+:root[data-simple="on"] .verse-row {
+  grid-template-columns: 30px minmax(0, 1fr);
+}
+
+:root[data-simple="on"] .verse-row .verse-actions {
+  display: none;
+}
+
+:root[data-simple="on"] .verse-row.is-open .verse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  justify-self: start;
+  gap: 8px;
+  padding-top: 4px;
+  opacity: 1;
+}
+
+:root[data-simple="on"] .verse-row.is-open {
+  margin: 0 -12px;
+  padding-right: 12px;
+  padding-left: 12px;
+  border-radius: 10px;
+  background: #f6f2e8;
+}
+
+:root[data-simple="on"] .verse-text {
+  cursor: pointer;
+}
+
+/* O número vira botão (abre as ações pelo teclado), mas continua com cara de número. */
+button.verse-number {
+  align-self: start;
+  padding: calc(var(--reading-scale) * 16.2px - 12.2px) 2px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  line-height: normal;
+}
+
+button.verse-number:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+:root[data-simple="on"] .verse-number {
+  font-size: 16px;
+}
+
+/* Botões com nome escrito (Favoritar, Marcar, Compartilhar). */
+.verse-action.has-label {
+  display: inline-flex;
+  width: auto;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 13px;
+  border: 1px solid #d9dfd6;
+  border-radius: 999px;
+  background: var(--paper);
+  color: #33493c;
+  cursor: pointer;
+}
+
+.verse-action.has-label:hover {
+  background: #f2f4ee;
+}
+
+.verse-action.has-label.is-saved {
+  border-color: #e3c1bc;
+  color: var(--rose);
+}
+
+.verse-action.has-label.verse-mark-action[data-mark] {
+  border-color: var(--mark-strong);
+  background: var(--mark-color);
+  color: var(--mark-ink);
+}
+
+.verse-action-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.verse-action-label {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.verse-action.has-label:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Menus, busca, seletores e botões maiores. */
+:root[data-simple="on"] .nav-item,
+:root[data-simple="on"] .share-site-link {
+  min-height: 52px;
+  font-size: 17px;
+}
+
+:root[data-simple="on"] .search-form {
+  height: 52px;
+}
+
+:root[data-simple="on"] .search-form input {
+  font-size: 17px;
+}
+
+:root[data-simple="on"] .search-form button {
+  min-height: 42px;
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .select-group select {
+  font-size: 19px;
+}
+
+:root[data-simple="on"] .reader-toolbar .icon-button,
+:root[data-simple="on"] .reader-bottom-nav .icon-button {
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+}
+
+:root[data-simple="on"] .listen-chapter {
+  min-height: 46px;
+  padding: 0 18px 0 14px;
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .daily-verse-button {
+  min-height: 48px;
+  padding: 10px 18px;
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .text-button {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .primary-button,
+:root[data-simple="on"] .secondary-button {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .text-size-panel {
+  width: 280px;
+}
+
+@media (max-width: 720px) {
+  .simple-hint {
+    margin: 14px 18px 0;
+  }
+
+  :root[data-simple="on"] .nav-item,
+  :root[data-simple="on"] .share-site-link {
+    min-height: 48px;
+    font-size: 15px;
+  }
+
+  :root[data-simple="on"] .search-form input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  :root[data-simple="on"] .verse-row {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+
+  /* Três botões com nome numa tela estreita: dividem a linha (e quebram se o texto for grande). */
+  :root[data-simple="on"] .verse-row.is-open .verse-actions {
+    gap: 6px;
+  }
+
+  .verse-action.has-label {
+    padding: 0 12px 0 10px;
+  }
+}
+
+/* Modo simples no modo noturno. */
+:root[data-theme="dark"] .simple-hint {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .simple-mode-setting {
+  border-top-color: var(--night-border);
+}
+
+:root[data-theme="dark"] .simple-mode-help {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .simple-mode-footer {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"][data-simple="on"] .verse-row.is-open {
+  background: #1f2621;
+}
+
+:root[data-theme="dark"] button.verse-number {
+  color: #c9a06a;
+}
+
+:root[data-theme="dark"] .verse-action.has-label {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-control);
+}
+
+:root[data-theme="dark"] .verse-action.has-label:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .verse-action.has-label.is-saved {
+  border-color: #5a3a36;
+  color: var(--rose);
+}
+
+:root[data-theme="dark"] .verse-action.has-label.verse-mark-action[data-mark] {
+  border-color: var(--mark-strong);
+  background: var(--mark-color);
+  color: var(--mark-ink);
+}

@@ -59,6 +59,8 @@ const APP_FILES = [
   './src/group-api.mjs',
   './data/planos.json',
   './src/cross-refs.mjs',
+  './src/highlights.mjs',
+  './src/simple-mode.mjs',
   './sw.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',

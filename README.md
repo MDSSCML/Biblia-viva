@@ -130,6 +130,27 @@ Cada versículo que tem ligação com outras partes da Bíblia ganha, no leitor,
 - **Sem internet:** os arquivos das ligações (`data/referencias/`, um por livro, 1,6 MB ao todo) não entram na instalação; cada livro fica guardado no aparelho na primeira vez que é aberto e depois funciona sem internet.
 - **Atualizar as ligações:** baixe a base da OpenBible.info e rode `node tools\gerar-referencias.mjs caminho\para\cross_references.txt`. Os passos estão em [data/referencias/LEIA-ME.md](data/referencias/LEIA-ME.md). O teste confere cada ligação com a BPM.
 
+## Marca-texto
+
+Cada versículo tem um botão de **caneta** (depois do coração). Ele abre uma paleta com cinco cores: **amarelo, verde, azul, rosa e lilás**. O texto marcado fica com fundo de caneta, no modo texto e nos balões do modo conversa, e o botão fica da cor escolhida.
+
+- **Trocar ou tirar:** abra a paleta de novo e toque em outra cor. Para tirar, toque em "Tirar a cor" ou na cor atual (ela aparece com um anel e ✓).
+- **Onde funciona:** no leitor, na busca da Bíblia inteira, nos temas e na barra de ações do modo conversa. Favoritos marcados aparecem com a cor.
+- **Lista "Marcados":** na página Favoritos, aba **Marcados**. Ela tem filtro por cor (só as cores usadas, com quantos versículos cada uma tem) e ordem **Mais recentes** ou **Ordem da Bíblia**. Versículos vizinhos do mesmo capítulo e da mesma cor viram um cartão só ("João 3:16-17"). Cada cartão tem **Trocar cor**, **Compartilhar** (o trecho inteiro) e **Tirar a marca**, e a referência abre o versículo no leitor. Aparecem 40 cartões de cada vez, com "Mostrar mais".
+- **Teclado e leitor de tela:** ao abrir a paleta, o foco vai para a cor atual. As setas andam entre as cores e Esc fecha e devolve o foco ao botão. A mudança é avisada só para leitores de tela ("João 3:16 marcado de amarelo"), sem aviso amarelo no topo.
+- **Onde fica guardado:** junto com favoritos e anotações (chave `biblia-viva:data`, campo `highlights`), com o texto do versículo, para a lista abrir sem carregar o capítulo. Vai no backup. Importar um backup antigo, sem marcas, mantém as marcas atuais. Um backup com uma marca inválida é recusado inteiro, sem mudar nada.
+
+## Modo simples
+
+Para quem quer só o essencial (pais, avós, quem não se dá bem com tecnologia). Liga na chave **Modo simples** do painel "Aa" (onde a pessoa vai aumentar a letra) ou no botão **Usar o modo simples** do rodapé. O rodapé também mostra **Sair do modo simples**.
+
+- **Fica:** ler, ouvir, buscar, favoritar e marcar, além do versículo do dia (Ler capítulo, Favoritar e Compartilhar), dos planos de leitura, dos temas, da notificação e do modo noturno.
+- **Some:** a IA (estudo do capítulo e do versículo, "Pergunte enquanto lê", "Estudar com IA"), o modo conversa (o capítulo fica em texto), as passagens ligadas (o app nem baixa os arquivos delas), a ofensiva e o aviso dela, o Mapa da leitura e o "Como você está hoje?".
+- **Versículos:** a linha fica limpa, como num livro. Tocar no versículo abre três botões grandes, com nome escrito: **Favoritar**, **Marcar** e **Compartilhar**. Pelo teclado, o número do versículo é um botão que abre e fecha. Uma dica no leitor explica o toque. Selecionar um trecho para copiar não abre os botões.
+- **Maior:** menus, busca, seletores de livro e capítulo, setas, "Ouvir" e botões ficam maiores. O tamanho do texto continua no "Aa".
+- **Nada é apagado:** favoritos, marcas, anotações, plano e ofensiva continuam guardados. Ao desligar, tudo volta como estava, inclusive a escolha "Conversa".
+- **Por dentro:** a escolha fica salva (chave `biblia-viva:simple-mode`, `on`/`off`) e é aplicada por `src/theme-boot.js` antes do CSS (atributo `data-simple="on"` no `<html>`), então a tela não pisca. O CSS esconde o que tem `data-advanced` no HTML (ou a classe `is-advanced`, nos elementos criados pelo app). Outras abas acompanham a mudança. Regras em `src/simple-mode.mjs`.
+
 ## Proteção contra ferramentas do desenvolvedor
 
 O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolvedor no site publicado: bloqueia F12, Ctrl+Shift+I/J/C/K, Ctrl+U e Ctrl+S (e os equivalentes com Cmd no Mac), bloqueia o menu do botão direito fora dos campos de texto e usa uma armadilha com `debugger` que troca a página por um aviso se as ferramentas forem abertas. Tudo se ajusta em `devtoolsGuardConfig`, no início do arquivo.
@@ -155,6 +176,8 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - No tema Raiva, a busca reúne palavras relacionadas, como “ira”, “irado” e “fúria”, e diferencia acentos para não confundir “ira” com “irá”; os outros temas mantêm a busca sem diferenciar acentos.
 - Gera um cartão PNG com identidade visual, referência e texto integral do versículo, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. O envio da imagem e o compartilhamento de texto são opções separadas: o menu nativo recebe somente o PNG ou somente o texto, nunca os dois juntos.
 - Favoritos e anotações salvos no navegador.
+- **Marca-texto** com cinco cores e a lista "Marcados" (veja "Marca-texto", acima).
+- **Modo simples**, só com o essencial e botões maiores (veja "Modo simples", acima).
 - **Como você está hoje?** Na tela inicial, sete emoções (Ansioso, Triste, Cansado, Com medo, Grato, Sem direção e Com raiva) em grade no computador e em carrossel no celular. Cada uma abre uma janela (bottom sheet no celular) com uma frase de acolhimento, 4 versículos curtos da BPM e uma oração de 3 linhas. Para não parecer mecânico, cada emoção tem de 12 a 14 versículos e 3 frases e orações: a cada toque o app sorteia como num baralho, nunca repete os da vez anterior e mostra a lista inteira antes de recomeçar (o baralho fica salvo no navegador, na chave `biblia-viva:mood-v1`). O botão "Mostrar outros versículos" troca a lista sem fechar a janela. Cada versículo pode ser favoritado, ouvido em voz calma ou compartilhado; a referência abre o capítulo.
 - **Modo noturno.** Botão de lua/sol ao lado do logo (no canto da barra lateral no computador e da barra do topo no celular). Na primeira visita o app acompanha o modo escuro do sistema; depois de tocar no botão, a escolha fica salva neste navegador (chave `biblia-viva:theme`) e vale em todas as abas. O tema é aplicado por `src/theme-boot.js` antes do CSS, então a página não pisca clara à noite. Cores escuras e quentes, conferidas para contraste legível (WCAG AA); o cartão PNG de compartilhamento continua claro.
 - **Modo conversa.** Nos capítulos de histórias com diálogo aparece, abaixo do título, o seletor **Texto / Conversa**. Em "Conversa", as falas de Jesus ficam em balões à esquerda, com letras vermelhas suaves, e as das outras pessoas, em balões à direita. A narração fica no centro: etiqueta quando é curta, bloco de texto quando é longa. A frase da Bíblia que apresenta a fala ("Disse-lhe Jesus:") vira o rótulo do balão, mesmo quando é longa (aí aparece em letra normal), então todo balão novo diz quem fala. Quando a frase não diz o nome de Jesus ("Ele lhes disse:"), o balão dele mostra "Jesus". Balões seguidos do mesmo lado continuam a fala da mesma pessoa. Nenhuma palavra é cortada: só somem as aspas que abrem e fecham as falas. Tocar no número ou no texto de um versículo abre a barra com favoritar, anotar, compartilhar e estudar. O botão só aparece nos livros de histórias (Gênesis, Êxodo, Números, Josué, Juízes, Rute, Samuel, Reis, Crônicas, Neemias, Ester, Daniel, Jonas, os 4 Evangelhos e Atos). Dentro deles, só nos capítulos com pelo menos 4 falas, com metade das falas de até 60 palavras e com as aspas fechando direito. São 304 dos 1.189 capítulos. As falas de Jesus vêm da marcação `<wj>` do arquivo BPM local, e a conversa só aparece quando esse arquivo tem exatamente as mesmas palavras do capítulo na tela. A escolha fica salva (chave `biblia-viva:reading-mode`). O versículo que a pessoa está lendo continua no mesmo lugar ao trocar de modo.
@@ -170,7 +193,7 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - Planos de leitura com andamento local (veja "Planos de leitura", acima).
 - Passagens ligadas de cada versículo, com o texto da BPM (veja "Passagens ligadas", acima).
 - Retoma o último livro e capítulo lidos após recarregar a página.
-- Exporta e importa um arquivo JSON com favoritos, anotações, andamento dos planos e posição de leitura. A importação valida o arquivo e pede confirmação antes de substituir os dados atuais.
+- Exporta e importa um arquivo JSON com favoritos, anotações, marcas do marca-texto, andamento dos planos e posição de leitura. A importação valida o arquivo e pede confirmação antes de substituir os dados atuais.
 - Interface responsiva para celulares, tablets e desktops, com navegação móvel rolável, foco visível, controles acessíveis ao toque e diálogos adaptados a telas baixas.
 
 ## Texto e privacidade
