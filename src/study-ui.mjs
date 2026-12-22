@@ -1,3 +1,5 @@
+import { versionField } from './bible-versions.mjs';
+
 const STUDY_SECTION_TITLES = new Map([
   ['contexto', 'Contexto'],
   ['contexto biblico', 'Contexto'],
@@ -24,17 +26,23 @@ const STUDY_SECTION_TITLES = new Map([
  * Capítulo: vai a referência e o texto completo. Versículo: vai também kind 'verse' e, quando
  * houver, o trecho ao redor (state.surrounding), numerado, só para a IA situar o versículo, e a
  * lista de passagens ligadas (state.links), para a IA escolher as Ligações na Bíblia.
+ * A versão do texto (state.version) vai junto quando não é a BPM.
  */
 export async function runStudy(state, request) {
   if (state.consent !== true) return null;
   const numbered = (verses) => verses.map((verse) => `${verse.number} ${verse.text}`).join('\n');
   if (!state.verse) {
-    return request({ reference: `${state.bookName} ${state.chapter}`, text: numbered(state.currentVerses) });
+    return request({
+      reference: `${state.bookName} ${state.chapter}`,
+      text: numbered(state.currentVerses),
+      ...versionField(state.version),
+    });
   }
   const data = {
     reference: `${state.bookName} ${state.chapter}:${state.verse.number}`,
     text: state.verse.text,
     kind: 'verse',
+    ...versionField(state.version),
   };
   if (Array.isArray(state.surrounding) && state.surrounding.length) {
     data.context = numbered(state.surrounding);

@@ -3,6 +3,8 @@
 // O pedido leva SÓ o capítulo aberto (e as duas últimas perguntas da conversa, para entender
 // perguntas como "e por quê?"). Nenhum outro capítulo, anotação ou favorito vai junto.
 
+import { versionPromptName } from './bible-versions.mjs';
+
 /** Chave do navegador que guarda se o recurso está ligado ("on") ou desligado ("off"). */
 export const ASK_ENABLED_STORAGE_KEY = 'biblia-viva:ask-enabled';
 
@@ -80,17 +82,18 @@ export function buildAskHistory(turns) {
 /**
  * Monta o pedido guiado. Usado pelos dois caminhos da IA (servidor local e Firebase),
  * para que os dois peçam exatamente a mesma coisa.
- * @param {{reference: string, text: string, question: string, history?: Array<{question: string, answer: string}>}} input
- *   Capítulo aberto (referência e texto com números de versículo), pergunta e conversa recente.
+ * @param {{reference: string, text: string, question: string, history?: Array<{question: string, answer: string}>, version?: string}} input
+ *   Capítulo aberto (referência e texto com números de versículo), pergunta, conversa recente e a
+ *   versão do texto (sem ela, a BPM, com o mesmo pedido de antes das versões).
  * @returns {string} Texto enviado ao modelo.
  */
-export function buildAskPrompt({ reference, text, question, history = [] }) {
+export function buildAskPrompt({ reference, text, question, history = [], version }) {
   const conversation = history.length
     ? `Conversa até aqui (use só para entender a pergunta nova):\n${history
       .map((turn) => `Pergunta: ${turn.question}\nResposta: ${turn.answer}`)
       .join('\n\n')}\n\n`
     : '';
-  return `Você ajuda uma pessoa que está lendo a Bíblia (tradução Bíblia Portuguesa Mundial, BPM) e fez uma pergunta sobre o capítulo aberto. Responda em português do Brasil, com linguagem simples, acolhedora e direta. Escreva como alguém que conhece bem a Bíblia explicando a um amigo: frases naturais, sem fórmulas, sem elogiar a pergunta (nada de "Ótima pergunta"), sem repeti-la e sem terminar com lição de moral pronta.
+  return `Você ajuda uma pessoa que está lendo a Bíblia (tradução ${versionPromptName(version, 'pergunta')}) e fez uma pergunta sobre o capítulo aberto. Responda em português do Brasil, com linguagem simples, acolhedora e direta. Escreva como alguém que conhece bem a Bíblia explicando a um amigo: frases naturais, sem fórmulas, sem elogiar a pergunta (nada de "Ótima pergunta"), sem repeti-la e sem terminar com lição de moral pronta.
 
 Regras:
 - Baseie a resposta no capítulo abaixo. Se ele não responder à pergunta, diga isso com honestidade e, se souber, diga em que parte da Bíblia o assunto aparece, sem inventar.

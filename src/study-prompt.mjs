@@ -1,3 +1,5 @@
+import { versionOf, versionPromptName } from './bible-versions.mjs';
+
 /** Quantos versículos antes e depois do escolhido vão junto, só para situar ("versículo a fundo"). */
 export const VERSE_CONTEXT_RADIUS = 5;
 
@@ -17,7 +19,8 @@ export const MAX_VERSE_LINKS_LENGTH = 6000;
  * Os seis títulos continuam fixos porque a tela monta um cartão para cada um:
  * se mudar algum, atualize também STUDY_SECTION_TITLES em study-ui.mjs.
  * Um versículo sozinho (kind: 'verse') usa outro pedido: buildVerseStudyPrompt, logo abaixo.
- * @param {{reference: string, text: string, kind?: 'chapter'|'verse', context?: string, links?: string}} passage Passagem autorizada pela pessoa usuária.
+ * @param {{reference: string, text: string, kind?: 'chapter'|'verse', context?: string, links?: string, version?: string}} passage Passagem autorizada pela pessoa usuária
+ *   (version: versão do texto; só o estudo de versículo a menciona).
  * @returns {string} Texto enviado ao modelo.
  */
 export function buildStudyPrompt(passage) {
@@ -95,10 +98,12 @@ ${text}`;
  * descreve a situação de quando o texto foi dito, não o que veio depois (um teste de Jeremias 29:11
  * deu o templo como destruído numa carta escrita antes da destruição).
  * Sem a lista, o pedido fica igual ao de antes, palavra por palavra.
- * @param {{reference: string, text: string, context?: string, links?: string}} passage Versículo, trecho ao redor e passagens ligadas.
+ * Versão (version): o pedido diz em que tradução o versículo está (sem ela, a BPM, com o mesmo
+ * texto de antes das versões).
+ * @param {{reference: string, text: string, context?: string, links?: string, version?: string}} passage Versículo, trecho ao redor, passagens ligadas e versão.
  * @returns {string} Texto enviado ao modelo.
  */
-export function buildVerseStudyPrompt({ reference, text, context, links }) {
+export function buildVerseStudyPrompt({ reference, text, context, links, version }) {
   const surroundings = context && context.trim()
     ? `Trecho ao redor, do mesmo capítulo (só para situar; explique apenas o versículo acima):\n${context.trim()}`
     : 'Trecho ao redor: não disponível. Situe o versículo só com o que for seguro e diga quando não der para saber.';
@@ -114,13 +119,13 @@ export function buildVerseStudyPrompt({ reference, text, context, links }) {
     ? ' Veio abaixo uma lista de passagens ligadas a este versículo: escolha as suas nela, das que melhor mostram a ligação, mesmo que não sejam as primeiras. Só use uma passagem de fora da lista se tiver certeza absoluta de que ela existe e diz o que você afirma. Não copie o texto que vem na lista: depois da referência e do travessão, diga com suas palavras o que liga a passagem a este versículo. Não repita uma passagem que você já citou no FRASE POR FRASE.'
     : '';
   const linksBlock = hasLinks
-    ? `\n\nPassagens ligadas a este versículo (referências cruzadas da OpenBible.info, das mais fortes para as mais fracas, com o texto da BPM; o texto pode vir cortado):\n${links.trim()}\nUse a lista para escolher as LIGAÇÕES NA BÍBLIA. Estar na lista não basta: a passagem precisa dizer, ela mesma, o que você afirma dela. O texto de cada passagem está aqui só para você conferir o que ela diz; nas LIGAÇÕES, não o copie: escreva uma ou duas frases suas dizendo o que liga a passagem a este versículo. A lista vale também para o FRASE POR FRASE: o que uma palavra do versículo não diz sozinha, mas uma destas passagens diz, vem da passagem; diga isso com a referência. No FRASE POR FRASE, cite no máximo uma passagem da lista, e só quando a ideia vier dela; essa passagem não volta nas LIGAÇÕES.`
+    ? `\n\nPassagens ligadas a este versículo (referências cruzadas da OpenBible.info, das mais fortes para as mais fracas, com o texto da ${versionOf(version).sigla}; o texto pode vir cortado):\n${links.trim()}\nUse a lista para escolher as LIGAÇÕES NA BÍBLIA. Estar na lista não basta: a passagem precisa dizer, ela mesma, o que você afirma dela. O texto de cada passagem está aqui só para você conferir o que ela diz; nas LIGAÇÕES, não o copie: escreva uma ou duas frases suas dizendo o que liga a passagem a este versículo. A lista vale também para o FRASE POR FRASE: o que uma palavra do versículo não diz sozinha, mas uma destas passagens diz, vem da passagem; diga isso com a referência. No FRASE POR FRASE, cite no máximo uma passagem da lista, e só quando a ideia vier dela; essa passagem não volta nas LIGAÇÕES.`
     : '';
   return `Explique a fundo um único versículo da Bíblia, em português do Brasil, para uma pessoa leiga que quer entender de verdade. Escreva como um bom professor de escola bíblica, que estudou o texto a fundo (história, cultura, idiomas originais, interpretação) e explica com calma e palavras do dia a dia, como numa conversa. Quero uma explicação rica em informação: a pessoa deve terminar sabendo onde o versículo está, o mundo em que ele foi escrito, o que cada parte quer dizer e como ele se liga ao resto da Bíblia.
 
 Pense como quem estudou este texto a vida inteira e fale como quem conversa à mesa. A profundidade está no que você percebe e liga, não em palavras difíceis: a pessoa deve achar fácil de ler e, ao mesmo tempo, sentir que entendeu algo que não tinha visto.
 
-O versículo está na tradução Bíblia Portuguesa Mundial (BPM). Depois dele vem o trecho ao redor, só para você saber quem fala, com quem e o que acontece antes e depois. Explique o versículo; use o trecho só para situá-lo.
+O versículo está na tradução ${versionPromptName(version)}. Depois dele vem o trecho ao redor, só para você saber quem fala, com quem e o que acontece antes e depois. Explique o versículo; use o trecho só para situá-lo.
 
 Que informação trazer (só o que ajudar a entender este versículo):
 - O livro: que tipo de texto é (narrativa, poesia, profecia, lei, sabedoria, evangelho, carta...), quem a tradição aponta como autor, para quem e em que época, e o que se debate sobre isso.

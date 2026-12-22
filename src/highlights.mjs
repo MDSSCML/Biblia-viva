@@ -7,10 +7,14 @@
 //                   text: 'Porque Deus amou…', at: '2026-12-20T23:10:00.000Z' },
 //   }
 // A chave é a mesma dos favoritos e das anotações ("LIVRO.capítulo.versículo").
+// Marcado lendo outra versão (src/bible-versions.mjs), o registro ganha "version" (ex.: 'BLIVRE'),
+// e o texto guardado é o daquela versão. Sem "version", é a BPM (como antes das versões).
 // O app guarda isso junto com favoritos e anotações (chave "biblia-viva:data"), e o backup leva junto.
 //
-// Na lista, versículos vizinhos do mesmo capítulo e da mesma cor viram um cartão só
+// Na lista, versículos vizinhos do mesmo capítulo, da mesma cor e da mesma versão viram um cartão só
 // ("João 3:16-17"), que é como a pessoa pensa no trecho que marcou.
+
+import { DEFAULT_VERSION, isKnownVersion, versionField } from './bible-versions.mjs';
 
 /**
  * Cores do marca-texto, na ordem em que aparecem na paleta.
@@ -68,10 +72,11 @@ export function highlightKey(bookId, chapter, number) {
 
 /**
  * Monta a marcação de um versículo, já conferida.
- * @param {{bookId: string, bookName: string, chapter: number, number: number, text: string}} verse Versículo.
+ * @param {{bookId: string, bookName: string, chapter: number, number: number, text: string, version?: string}} verse Versículo
+ *   (version: versão em que o texto foi lido; sem ela, BPM).
  * @param {string} color Id da cor.
  * @param {string} [at] Data/hora da marcação (ISO). Padrão: agora.
- * @returns {{color: string, bookId: string, bookName: string, chapter: number, number: number, text: string, at: string}} Marcação.
+ * @returns {{color: string, bookId: string, bookName: string, chapter: number, number: number, text: string, at: string, version?: string}} Marcação.
  */
 export function makeHighlight(verse, color, at = new Date().toISOString()) {
   const entry = {
@@ -83,6 +88,8 @@ export function makeHighlight(verse, color, at = new Date().toISOString()) {
     // O texto vai cortado no limite: um versículo nunca chega perto, mas o app não quebra se chegar.
     text: typeof verse?.text === 'string' ? verse.text.slice(0, MAX_HIGHLIGHT_TEXT) : '',
     at,
+    // Só para outra versão (a BPM fica sem o campo, como antes).
+    ...versionField(verse?.version),
   };
   if (!checkEntry(highlightKey(entry.bookId, entry.chapter, entry.number), entry)) {
     throw new TypeError('Versículo ou cor inválidos para o marca-texto.');
@@ -129,7 +136,9 @@ function checkEntry(key, entry, validBook = () => true) {
     && Number.isInteger(entry.number) && entry.number >= 1 && entry.number <= 200 && entry.number === Number(match[3])
     && typeof entry.bookName === 'string' && entry.bookName.length > 0 && entry.bookName.length <= 80
     && typeof entry.text === 'string' && entry.text.length <= MAX_HIGHLIGHT_TEXT
-    && typeof entry.at === 'string' && Number.isFinite(Date.parse(entry.at));
+    && typeof entry.at === 'string' && Number.isFinite(Date.parse(entry.at))
+    // Versão: opcional; quando vem, precisa ser uma do catálogo.
+    && (entry.version === undefined || isKnownVersion(entry.version));
 }
 
 /**
@@ -138,8 +147,8 @@ function checkEntry(key, entry, validBook = () => true) {
  * @returns {object} Cópia limpa.
  */
 function cleanEntry(entry) {
-  const { color, bookId, bookName, chapter, number, text, at } = entry;
-  return { color, bookId, bookName, chapter, number, text, at };
+  const { color, bookId, bookName, chapter, number, text, at, version } = entry;
+  return { color, bookId, bookName, chapter, number, text, at, ...versionField(version) };
 }
 
 /**
@@ -206,12 +215,13 @@ export function countByColor(highlights) {
 
 /**
  * Monta os cartões da lista "Marcados": filtra pela cor, junta versículos vizinhos do mesmo
- * capítulo e da mesma cor num trecho só e ordena.
+ * capítulo, da mesma cor e da mesma versão num trecho só e ordena.
  * @param {Record<string, object>} highlights Marcações.
  * @param {{bookOrder?: string[], color?: string|null, sort?: 'recentes'|'biblia'}} [options]
  *   bookOrder: ids dos livros na ordem da Bíblia (livro fora da lista vai para o fim);
  *   color: só essa cor (null/'todas' = todas); sort: mais recentes primeiro ou ordem da Bíblia.
- * @returns {Array<{key: string, keys: string[], color: string, bookId: string, bookName: string, chapter: number, number: number, endNumber: number, verses: Array<{number: number, text: string}>, text: string, at: string}>} Cartões.
+ * @returns {Array<{key: string, keys: string[], color: string, bookId: string, bookName: string, chapter: number, number: number, endNumber: number, verses: Array<{number: number, text: string}>, text: string, at: string, version: string}>} Cartões
+ *   (version: id da versão do texto; 'BPM' quando a marcação não diz).
  */
 export function groupHighlights(highlights, { bookOrder = [], color = null, sort = 'recentes' } = {}) {
   const position = new Map(bookOrder.map((bookId, index) => [bookId, index]));
@@ -230,8 +240,10 @@ export function groupHighlights(highlights, { bookOrder = [], color = null, sort
   for (const entry of entries) {
     const last = groups.at(-1);
     const key = highlightKey(entry.bookId, entry.chapter, entry.number);
+    const version = entry.version ?? DEFAULT_VERSION;
+    // Trecho só junta vizinhos da mesma versão: o texto do cartão nunca mistura duas traduções.
     if (last && last.bookId === entry.bookId && last.chapter === entry.chapter
-        && last.color === entry.color && last.endNumber + 1 === entry.number) {
+        && last.color === entry.color && last.version === version && last.endNumber + 1 === entry.number) {
       // Vizinho do mesmo trecho: estende o cartão.
       last.keys.push(key);
       last.endNumber = entry.number;
@@ -250,6 +262,7 @@ export function groupHighlights(highlights, { bookOrder = [], color = null, sort
       endNumber: entry.number,
       verses: [{ number: entry.number, text: entry.text }],
       at: entry.at,
+      version,
     });
   }
   for (const group of groups) {

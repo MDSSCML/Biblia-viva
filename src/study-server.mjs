@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createAskHandler, createStudyHandler } from './study-handler.mjs';
 import { CROSS_REF_BOOKS } from './cross-refs.mjs';
+import { versionFileUrl } from './bible-versions.mjs';
 
 // Rotas da IA: aceitam só POST JSON da própria página (mesma origem).
 const API_PATHS = new Set(['/api/study', '/api/ask']);
@@ -64,6 +65,7 @@ const PUBLIC_FILES = new Map([
   ['/src/device-transfer.mjs', ['./device-transfer.mjs', 'text/javascript; charset=utf-8']],
   ['/src/transfer-rules.mjs', ['./transfer-rules.mjs', 'text/javascript; charset=utf-8']],
   ['/src/preferences.mjs', ['./preferences.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/bible-versions.mjs', ['./bible-versions.mjs', 'text/javascript; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],
@@ -86,6 +88,19 @@ function crossRefFile(path) {
     : null;
 }
 
+/**
+ * Versões da Bíblia: data/versoes/<ID>.json. Só passa o arquivo de uma versão do catálogo
+ * (src/bible-versions.mjs), nada de caminho livre.
+ * @param {string} path Caminho pedido (sem a query).
+ * @returns {[string, string]|null} Arquivo e tipo, ou null se não for um desses arquivos.
+ */
+function versionFile(path) {
+  const id = /^\/data\/versoes\/([A-Z0-9]{2,10})\.json$/.exec(path)?.[1];
+  return id && versionFileUrl(id) === `./data/versoes/${id}.json`
+    ? [`../data/versoes/${id}.json`, 'application/json; charset=utf-8']
+    : null;
+}
+
 export function checkRequest({ method, url, headers }, port) {
   const host = headers.host;
   // Os dois nomes locais preservam suas próprias origens sem permitir DNS rebinding.
@@ -98,7 +113,7 @@ export function checkRequest({ method, url, headers }, port) {
         || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) return 403;
     return 200;
   }
-  if (!PUBLIC_FILES.has(path) && !crossRefFile(path)) return 404;
+  if (!PUBLIC_FILES.has(path) && !crossRefFile(path) && !versionFile(path)) return 404;
   return method === 'GET' ? 200 : 405;
 }
 
@@ -133,7 +148,7 @@ export function createRequestListener({ port, generateStudy, generateAnswer }) {
     const path = request.url.split('?')[0];
     if (!API_PATHS.has(path)) {
       try {
-        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path);
+        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path) ?? versionFile(path);
         const contents = await readFile(new URL(file, import.meta.url));
         response.writeHead(200, { 'Content-Type': type });
         response.end(contents);

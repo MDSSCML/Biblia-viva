@@ -8,6 +8,7 @@
 // O código (8 símbolos) nunca vai para o servidor. Dele saem, por PBKDF2 (200 mil rodadas, para
 // tentar códigos às cegas ficar caro), 64 bytes: os 32 primeiros viram a chave AES-GCM e os 32
 // últimos viram o "id" com que o servidor guarda o envelope. Sem o código, ninguém abre os dados.
+import { DEFAULT_VERSION, versionOf } from './bible-versions.mjs';
 import {
   MAX_TRANSFER_CHARS,
   TRANSFER_ALPHABET,
@@ -343,7 +344,10 @@ export function describeTransfer(backup, { planTitle = () => null } = {}) {
   if (chapters) lines.push(plural(chapters, 'capítulo lido', 'capítulos lidos'));
   if (backup.group?.grupo?.nome) lines.push(`Grupo “${backup.group.grupo.nome}”`);
   if (backup.preferences && Object.keys(backup.preferences).some((key) => key !== 'notifyTime')) {
-    lines.push('Tema, tamanho da letra e voz');
+    // Com outra versão da Bíblia escolhida, ela aparece pelo nome (é o que a pessoa mais nota).
+    const version = backup.preferences.version && backup.preferences.version !== DEFAULT_VERSION
+      ? `, versão ${versionOf(backup.preferences.version).sigla}` : '';
+    lines.push(`Tema, tamanho da letra e voz${version}`);
   }
   if (backup.position) lines.push('O ponto onde você parou a leitura');
   return lines;

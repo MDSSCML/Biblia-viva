@@ -188,11 +188,11 @@
               <!-- Ferramentas do leitor: tamanho do texto ("Aa") e setas de capítulo, sempre juntos. -->
               <div class="reader-tools">
                 <div class="text-size-control">
-                  <button id="text-size-toggle" class="icon-button text-size-toggle" type="button" aria-expanded="false" aria-controls="text-size-panel" aria-label="Tamanho do texto e modo simples" title="Tamanho do texto e modo simples">
+                  <button id="text-size-toggle" class="icon-button text-size-toggle" type="button" aria-expanded="false" aria-controls="text-size-panel" aria-label="Tamanho do texto, versão da Bíblia e modo simples" title="Tamanho do texto, versão da Bíblia e modo simples">
                     <span class="text-size-glyph-small" aria-hidden="true">A</span><span class="text-size-glyph-large" aria-hidden="true">A</span>
                   </button>
-                  <!-- Painel "Aa": tamanho do texto de leitura e a chave do modo simples (textos preenchidos por app.mjs). -->
-                  <div id="text-size-panel" class="text-size-panel" role="group" aria-label="Tamanho do texto e modo simples" hidden>
+                  <!-- Painel "Aa": tamanho do texto de leitura, versão da Bíblia e a chave do modo simples (textos preenchidos por app.mjs). -->
+                  <div id="text-size-panel" class="text-size-panel" role="group" aria-label="Tamanho do texto, versão da Bíblia e modo simples" hidden>
                     <p id="text-size-title" class="text-size-title">Tamanho do texto</p>
                     <div class="text-size-row">
                       <button id="text-size-decrease" class="icon-button text-size-step" type="button" aria-label="Diminuir o texto">A−</button>
@@ -203,6 +203,12 @@
                       <button id="text-size-increase" class="icon-button text-size-step" type="button" aria-label="Aumentar o texto">A+</button>
                     </div>
                     <button id="text-size-reset" class="text-button text-size-reset" type="button" hidden>Voltar ao tamanho normal</button>
+                    <!-- Versão da Bíblia: também aqui, onde a pessoa vem ajustar a leitura. Abre a mesma janela. -->
+                    <button id="version-setting" class="version-setting" type="button" aria-haspopup="dialog" aria-controls="version-dialog">
+                      <span class="version-setting-label">Versão da Bíblia</span>
+                      <span id="version-setting-name" class="version-setting-name">BPM</span>
+                      <svg class="version-setting-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
                     <!-- Modo simples: só ler, ouvir, buscar, favoritar e marcar, com botões maiores.
                          Fica aqui porque quem precisa dele costuma vir aumentar a letra. Regras em src/simple-mode.mjs. -->
                     <div class="simple-mode-setting">
@@ -234,7 +240,11 @@
 
             <div class="chapter-heading">
               <div>
-                <p id="translation-label" class="eyebrow">BÍBLIA PORTUGUESA MUNDIAL</p>
+                <!-- Versão da Bíblia: a linha acima do título é o botão que abre a escolha (src/bible-versions.mjs). -->
+                <button id="version-open" class="version-open" type="button" aria-haspopup="dialog" aria-controls="version-dialog" aria-label="Versão da Bíblia: Bíblia Portuguesa Mundial. Trocar a versão">
+                  <span id="translation-label" class="eyebrow">BÍBLIA PORTUGUESA MUNDIAL</span>
+                  <svg class="version-open-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
                 <h2 id="chapter-title" tabindex="-1">Preparando sua leitura...</h2>
               </div>
               <div class="chapter-heading-side">
@@ -346,7 +356,8 @@
               </button>
             </div>
           </section>
-          <p class="source-caption">Leitura de capítulos: bible-api.com · Busca textual: corpus BPM local do eBible.org, domínio público.</p>
+          <!-- Crédito da versão aberta (as licenças abertas pedem); app.mjs troca ao mudar de versão. -->
+          <p id="source-caption" class="source-caption">Leitura de capítulos: bible-api.com · Busca textual: corpus BPM local do eBible.org, domínio público.</p>
         </section>
 
         <section id="topics-view" class="view" aria-labelledby="topics-heading" hidden>
@@ -840,7 +851,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
         </button>
       </form>
-      <p class="ask-footnote">Respostas da IA com base só neste capítulo (BPM). Confira sempre no texto.</p>
+      <p id="ask-footnote" class="ask-footnote">Respostas da IA com base só neste capítulo (BPM). Confira sempre no texto.</p>
     </dialog>
 
     <!-- Notificação diária: horário, ativar/desativar e teste (bottom sheet no celular).
@@ -900,6 +911,23 @@
         </fieldset>
         <p class="notify-privacy">Para o aviso chegar, o servidor de notificações guarda só o endereço de notificação deste aparelho, o horário e o fuso. Nada de nome, e-mail ou leitura. O som é o de notificação do celular; no silencioso ou no “Não perturbe”, ela aparece sem som.</p>
       </div>
+    </dialog>
+
+    <!-- Versões da Bíblia: lista criada por app.mjs a partir de src/bible-versions.mjs.
+         Só versões de domínio público ou com licença aberta (veja data/versoes/README.md). -->
+    <dialog id="version-dialog" class="note-dialog mood-sheet version-sheet" aria-labelledby="version-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">LEITURA</p>
+          <h2 id="version-title">Versão da Bíblia</h2>
+        </div>
+        <button id="close-version" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p class="version-intro">O capítulo, a busca e o “Ouvir” passam a usar a versão escolhida. Favoritos, marcas e anotações continuam os mesmos.</p>
+      <div id="version-list" class="version-list" role="group" aria-labelledby="version-title"></div>
+      <p id="version-message" class="version-message" role="status" aria-live="polite" hidden></p>
+      <p class="version-note">O versículo do dia, os temas, as emoções e a notificação continuam na BPM. Versões como ARA, NAA, NVI e NTLH têm direitos das editoras e só podem entrar no app com autorização delas.</p>
     </dialog>
 
     <!-- Troca de aparelho: o antigo gera um código; o novo digita e recebe tudo (src/device-transfer.mjs).

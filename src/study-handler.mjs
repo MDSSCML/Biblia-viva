@@ -1,4 +1,5 @@
 import { MAX_HISTORY_ANSWER_LENGTH, MAX_HISTORY_TURNS, MAX_QUESTION_LENGTH } from './ask.mjs';
+import { isKnownVersion } from './bible-versions.mjs';
 import { MAX_VERSE_CONTEXT_LENGTH, MAX_VERSE_LINKS_LENGTH } from './study-prompt.mjs';
 
 /**
@@ -9,7 +10,7 @@ export function createStudyHandler({ generateStudy }) {
     if (path !== '/api/study') return { status: 404, body: { error: 'Não encontrado.' } };
     if (method !== 'POST') return { status: 405, body: { error: 'Método não permitido.' } };
     if (!body || typeof body !== 'object' || Array.isArray(body)
-        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context', 'links'].includes(key))
+        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context', 'links', 'version'].includes(key))
         || typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 200
         || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 100000
         // kind: 'chapter' (padrão) ou 'verse'. O trecho ao redor só existe no estudo de versículo.
@@ -18,7 +19,9 @@ export function createStudyHandler({ generateStudy }) {
           || !body.context.trim() || body.context.length > MAX_VERSE_CONTEXT_LENGTH))
         // Passagens ligadas (referências cruzadas): também só no estudo de versículo.
         || (body.links !== undefined && (body.kind !== 'verse' || typeof body.links !== 'string'
-          || !body.links.trim() || body.links.length > MAX_VERSE_LINKS_LENGTH))) {
+          || !body.links.trim() || body.links.length > MAX_VERSE_LINKS_LENGTH))
+        // Versão do texto (src/bible-versions.mjs): opcional, só uma do catálogo.
+        || (body.version !== undefined && !isKnownVersion(body.version))) {
       return { status: 400, body: { error: 'Passagem inválida.' } };
     }
     try {
@@ -28,6 +31,7 @@ export function createStudyHandler({ generateStudy }) {
         if (body.context !== undefined) passage.context = body.context;
         if (body.links !== undefined) passage.links = body.links;
       }
+      if (body.version !== undefined) passage.version = body.version;
       const study = await generateStudy(passage, signal);
       if (typeof study !== 'string' || !study.trim()) throw new Error('Resposta vazia');
       return { status: 200, body: { study } };
@@ -50,7 +54,9 @@ export function createStudyHandler({ generateStudy }) {
 function isValidAsk(body) {
   const text = (value, max) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
   if (!body || typeof body !== 'object' || Array.isArray(body)
-      || Object.keys(body).some((key) => !['reference', 'text', 'question', 'history'].includes(key))) {
+      || Object.keys(body).some((key) => !['reference', 'text', 'question', 'history', 'version'].includes(key))
+      // Versão do capítulo (src/bible-versions.mjs): opcional, só uma do catálogo.
+      || (body.version !== undefined && !isKnownVersion(body.version))) {
     return false;
   }
   if (!text(body.reference, 200) || !text(body.text, 100000) || !text(body.question, MAX_QUESTION_LENGTH)) {
@@ -81,6 +87,7 @@ export function createAskHandler({ generateAnswer }) {
         text: body.text,
         question: body.question,
         history: body.history ?? [],
+        ...(body.version !== undefined ? { version: body.version } : {}),
       }, signal);
       if (typeof answer !== 'string' || !answer.trim()) throw new Error('Resposta vazia');
       return { status: 200, body: { answer } };

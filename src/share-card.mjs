@@ -1,4 +1,5 @@
 import { formatDailyShareTime, formatVerseForSharing, formatVerseNumbers } from './bible-core.mjs';
+import { versionOf } from './bible-versions.mjs';
 
 const CARD_WIDTH = 1080;
 const MIN_CARD_HEIGHT = 1350;
@@ -78,7 +79,8 @@ function drawPhotoCover(context, photo, x, y, width, height) {
 
 /**
  * Desenha um cartão de versículo e devolve um PNG pronto para visualizar, baixar ou compartilhar.
- * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date}} verse Dados do versículo (ou trecho curto, com endNumber).
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date, version?: string}} verse Dados do versículo
+ *   (ou trecho curto, com endNumber; version: versão do texto, BPM quando não vem).
  * @param {{documentObject?: Document, fileConstructor?: typeof File, photoFile?: File|null, imageBitmapConstructor?: typeof createImageBitmap}} options Dependências do navegador, substituíveis em testes.
  * @returns {Promise<{blob: Blob, file: File}>} Imagem PNG e arquivo nomeado.
  */
@@ -195,7 +197,8 @@ export async function createVerseShareCard(
   context.fillRect(CARD_PADDING, footerTop, BODY_WIDTH, 2);
   context.fillStyle = '#788078';
   context.font = '600 20px system-ui, sans-serif';
-  context.fillText('BÍBLIA PORTUGUESA MUNDIAL · BPM', CARD_PADDING, footerTop + 56);
+  // Nome da versão do texto (com a licença, quando ela pede).
+  context.fillText(versionOf(verse.version).cartao, CARD_PADDING, footerTop + 56);
   context.fillStyle = '#9b815b';
   context.font = '20px system-ui, sans-serif';
   context.fillText('Compartilhe uma palavra de esperança', CARD_PADDING, footerTop + 91);

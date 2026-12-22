@@ -151,13 +151,32 @@ Para quem quer só o essencial (pais, avós, quem não se dá bem com tecnologia
 - **Nada é apagado:** favoritos, marcas, anotações, plano e ofensiva continuam guardados. Ao desligar, tudo volta como estava, inclusive a escolha "Conversa".
 - **Por dentro:** a escolha fica salva (chave `biblia-viva:simple-mode`, `on`/`off`) e é aplicada por `src/theme-boot.js` antes do CSS (atributo `data-simple="on"` no `<html>`), então a tela não pisca. O CSS esconde o que tem `data-advanced` no HTML (ou a classe `is-advanced`, nos elementos criados pelo app). Outras abas acompanham a mudança. Regras em `src/simple-mode.mjs`.
 
+## Versões da Bíblia
+
+Além da BPM, o leitor tem mais três versões, todas de domínio público ou com licença aberta:
+
+| Versão | Sigla | Linguagem | Licença |
+|---|---|---|---|
+| Bíblia Portuguesa Mundial (padrão) | BPM | português de hoje | domínio público |
+| Biblica® Open Nova Bíblia Viva | ONBV | bem atual e fácil, frases curtas | CC BY-SA 4.0 |
+| Bíblia Livre | BLIVRE | Almeida atualizada, linguagem clássica | CC BY 3.0 BR |
+| Almeida Revista e Corrigida de 1911 | ARC1911 | grafia da época (“aquelle”, “creou”) | domínio público |
+
+- **Onde trocar:** tocando na linha acima do título do capítulo ("BÍBLIA PORTUGUESA MUNDIAL · BPM ⌄") ou em **Versão da Bíblia**, no painel "Aa". A janela mostra o resumo de cada versão, a licença e se ela já está guardada no aparelho ou quanto baixa na primeira vez (cerca de 1,2 a 1,4 MB).
+- **O que muda:** o capítulo (no mesmo ponto da leitura), a busca por palavra e por referência, o "Ouvir", o estudo e as perguntas com IA (o pedido diz em que tradução está o texto) e o texto das passagens ligadas. A escolha fica salva (`biblia-viva:versao`), vai no backup e na troca de aparelho, e outras abas acompanham.
+- **O que não muda:** favoritos, marcas e anotações continuam valendo em qualquer versão (a chave é o versículo). Quem favorita ou marca lendo outra versão guarda o texto daquela versão, com a sigla ao lado da referência na lista, e o compartilhamento sai com o nome dela. O versículo do dia, os temas, as emoções e a notificação continuam na BPM. O modo conversa só existe na BPM, que é a única que marca as falas de Jesus; nas outras, o capítulo fica em texto.
+- **Créditos:** o fim de cada capítulo mostra o crédito completo da versão aberta, com o link da licença (as licenças abertas pedem). O texto compartilhado termina com o nome da versão (e a licença, na ONBV).
+- **Sem internet:** cada versão é guardada pelo service worker quando a pessoa a escolhe. Sem internet, uma versão já guardada abre normalmente; uma que nunca foi aberta avisa e o app continua na versão de antes.
+- **Por que não ARA, ARC (atual), NAA, NTLH, NVI, NVT ou ACF:** essas têm direitos das editoras (Sociedade Bíblica do Brasil, Biblica, Mundo Cristão, SBTB) e só podem entrar no app com autorização por escrito.
+- **Por dentro:** catálogo, créditos e leitura dos arquivos em `src/bible-versions.mjs`; textos em `data/versoes/<ID>.json`, gerados por `tools/gerar-versoes.mjs` a partir do projeto open-bibles (o mesmo da BPM, no mesmo commit). Proveniência, licenças e o que foi adaptado: [data/versoes/README.md](data/versoes/README.md).
+
 ## Trocar de aparelho
 
 Leva tudo de um aparelho para outro (celular novo, computador) com um código de 8 letras e números, sem conta e sem arquivo. Fica no rodapé, no botão **Trocar de aparelho**, e aparece quando o servidor de notificações está ligado (`workerUrl` em `src/notify-config.mjs`).
 
 - **No aparelho antigo:** "Este é o aparelho antigo" mostra a lista do que vai e o botão **Gerar código**. O código aparece grande (`K7MP-9QX2`), com **Copiar**, a contagem de 15 minutos e "Esperando o outro aparelho…". Quando o novo recebe, a tela muda para "Pronto! O outro aparelho recebeu seus dados" (tudo continua no antigo também). Também há **Gerar outro código** e **Cancelar este código**. Fechar a janela não cancela: ao abrir de novo (até recarregando a página), o mesmo código volta com o tempo que sobra.
 - **No aparelho novo:** "Este é o aparelho novo" pede o código. Traços, espaços e minúsculas não importam; letras que se confundem (0, O, 1, I, L) não existem no código, e o app avisa se forem digitadas. Antes de aplicar, mostra o que chegou ("12 favoritos, 3 versículos marcados, Plano “Salmos em 30 dias”…") e, se este aparelho já tiver dados, avisa que eles serão substituídos. Depois de aplicar, a página recarrega e mostra "Pronto! Seus dados chegaram do outro aparelho".
-- **O que vai:** favoritos, marcas, anotações, planos de leitura, grupo de leitura, ofensiva, capítulos lidos, o ponto onde a pessoa parou e as preferências (tema, tamanho da letra, modo simples, texto ou conversa, voz e velocidade do "Ouvir"). A notificação diária precisa ser ligada de novo no aparelho novo (a permissão é de cada aparelho); o aviso de "Pronto!" lembra o horário que estava escolhido.
+- **O que vai:** favoritos, marcas, anotações, planos de leitura, grupo de leitura, ofensiva, capítulos lidos, o ponto onde a pessoa parou e as preferências (tema, tamanho da letra, modo simples, texto ou conversa, voz e velocidade do "Ouvir", versão da Bíblia). A notificação diária precisa ser ligada de novo no aparelho novo (a permissão é de cada aparelho); o aviso de "Pronto!" lembra o horário que estava escolhido.
 - **Outra chance:** um código errado mostra "Não encontramos esse código" e deixa tentar de novo. Se o código vencer ou já tiver sido usado, é só tocar em **Gerar outro código** no aparelho antigo. Depois de 10 códigos errados (ou 10 códigos gerados) em 15 minutos, o servidor pede para esperar alguns minutos.
 - **Segurança e privacidade:** os dados são embaralhados no aparelho antigo (AES-GCM, chave tirada do código com PBKDF2, 200 mil voltas) e só são desembaralhados no novo. O código nunca vai para o servidor; ele recebe só os dados embaralhados e um identificador que não deixa voltar ao código. Os dados saem do servidor assim que o aparelho novo busca (o código só serve uma vez). Se ninguém buscar, o código vence em 15 minutos e é apagado na limpeza seguinte. Detalhes em [notificacoes/README.md](notificacoes/README.md#trocar-de-aparelho-mesmo-banco-d1).
 - **Por dentro:** a troca usa o mesmo formato do **Exportar backup** (`createBackup`/`validateBackup` em `src/bible-core.mjs`), que agora também leva a ofensiva, os capítulos lidos e as preferências (`src/preferences.mjs`). Código, chave, embaralhamento e chamadas ao servidor ficam em `src/device-transfer.mjs`; as regras que o app e o Worker dividem (tempo, alfabeto, tamanhos) em `src/transfer-rules.mjs`; o servidor em `notificacoes/src/transfer.mjs` e `notificacoes/migrations/0002_trocas.sql`. O aparelho antigo guarda o código em andamento em `biblia-viva:troca-v1` (com o "token" do aparelho) até ele ser usado, vencer ou ser cancelado.
@@ -206,11 +225,12 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - Retoma o último livro e capítulo lidos após recarregar a página.
 - Exporta e importa um arquivo JSON com favoritos, anotações, marcas do marca-texto, andamento dos planos, grupo, ofensiva, capítulos lidos, preferências e posição de leitura. A importação valida o arquivo, pede confirmação antes de substituir os dados atuais e recarrega a página.
 - Troca de aparelho por código de 8 letras, com os dados embaralhados de ponta a ponta (veja "Trocar de aparelho", acima).
+- Quatro versões da Bíblia livres para publicar: BPM, Biblica® Open Nova Bíblia Viva, Bíblia Livre e Almeida Revista e Corrigida de 1911 (veja "Versões da Bíblia", acima).
 - Interface responsiva para celulares, tablets e desktops, com navegação móvel rolável, foco visível, controles acessíveis ao toque e diálogos adaptados a telas baixas.
 
 ## Texto e privacidade
 
-O texto padrão é a **Bíblia Portuguesa Mundial (BPM)**. A busca textual lê o arquivo USFX local `corpus/por-bpm.usfx.xml`; a origem, licença declarada e identificação exata do arquivo estão em [corpus/README.md](corpus/README.md). O índice inclui somente os livros presentes tanto no corpus como na lista BPM devolvida pela API. A consulta textual é processada localmente e não é enviada pela rede.
+O texto padrão é a **Bíblia Portuguesa Mundial (BPM)**; as outras versões (veja "Versões da Bíblia") vêm de arquivos do próprio app, sem chamar serviço externo. A busca textual lê o arquivo USFX local `corpus/por-bpm.usfx.xml`; a origem, licença declarada e identificação exata do arquivo estão em [corpus/README.md](corpus/README.md). O índice inclui somente os livros presentes tanto no corpus como na lista BPM devolvida pela API. A consulta textual é processada localmente e não é enviada pela rede.
 
 O leitor continua usando [bible-api.com](https://bible-api.com/) para obter a lista de livros, carregar capítulos e resolver referências. Esse serviço é externo, requer internet, pode ficar indisponível e limita requisições; consulte sua documentação antes de disponibilizar o app publicamente. Segundo a política publicada pelo serviço, logs técnicos podem incluir IP, horário e referência solicitada, com retenção de até 30 dias. A busca textual não baixa o conteúdo bíblico pela API nem integra outra tradução ou serviço.
 
@@ -241,7 +261,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -275,5 +295,7 @@ node --check src\preferences.mjs
 node --check src\transfer-rules.mjs
 node --check src\device-transfer.mjs
 node --check notificacoes\src\transfer.mjs
+node --check src\bible-versions.mjs
+node --check tools\gerar-versoes.mjs
 node --check test\responsive-layout.test.mjs
 ```

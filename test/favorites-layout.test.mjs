@@ -52,6 +52,9 @@ function renderFavorite(annotation = null) {
     document: { createElement },
     elements,
     state,
+    // Versão do texto (src/bible-versions.mjs): este favorito é da BPM (sem etiqueta de versão).
+    versionField: (id) => (id && id !== 'BPM' ? { version: id } : {}),
+    createVersionChip: (id) => Object.assign(createElement(), { className: 'version-chip', textContent: id }),
     renderDailyFavorite() {},
     // Abas da página (favoritos e marcados): fora deste teste.
     renderSavedTabs() {},

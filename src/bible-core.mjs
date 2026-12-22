@@ -1,6 +1,7 @@
 // Marca-texto: a conferência das marcações de um backup fica no módulo delas.
 import { validateHighlights } from './highlights.mjs';
 // Ofensiva, capítulos lidos e preferências também vão no backup (e na troca de aparelho).
+import { isKnownVersion, versionOf } from './bible-versions.mjs';
 import { normalizePreferences } from './preferences.mjs';
 import { normalizeReadingLog } from './reading-log.mjs';
 import { normalizeStreak } from './streak.mjs';
@@ -627,7 +628,8 @@ export function formatVerseNumbers(verse) {
 
 /**
  * Formata um versículo completo (ou um trecho curto, com `endNumber`) para compartilhar fora do aplicativo.
- * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date}} verse Dados do versículo.
+ * A última linha é o nome da versão (com a licença, quando ela pede): a BPM quando `version` não vem.
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date, version?: string}} verse Dados do versículo.
  * @returns {string} Referência, texto e nome da tradução.
  */
 export function formatVerseForSharing(verse) {
@@ -643,7 +645,7 @@ export function formatVerseForSharing(verse) {
 
   const dailyTime = formatDailyShareTime(verse.dailySharedAt);
   const heading = dailyTime ? `Versículo do dia\n${dailyTime}\n\n` : '';
-  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}\n${verse.text.trim()}\n\nBíblia Portuguesa Mundial (BPM)`;
+  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}\n${verse.text.trim()}\n\n${versionOf(verse.version).compartilhar}`;
 }
 
 /**
@@ -730,7 +732,9 @@ export function validateBackup(value, availableBookIds = null) {
         || !Number.isInteger(favorite.number) || favorite.number < 1 || favorite.number > 200
         || favorite.key !== `${favorite.bookId}.${favorite.chapter}.${favorite.number}`
         || favoriteKeys.has(favorite.key)
-        || typeof favorite.bookName !== 'string' || typeof favorite.text !== 'string') {
+        || typeof favorite.bookName !== 'string' || typeof favorite.text !== 'string'
+        // Versão do texto guardado (favoritado lendo outra versão): opcional, mas do catálogo.
+        || (favorite.version !== undefined && !isKnownVersion(favorite.version))) {
       throw new TypeError('O backup contém um favorito inválido.');
     }
     favoriteKeys.add(favorite.key);

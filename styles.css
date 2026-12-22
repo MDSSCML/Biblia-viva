@@ -5412,7 +5412,7 @@ body.is-listening .streak-toast {
 }
 
 @media (max-width: 720px) {
-  /* No celular, o título vira uma grade: a linha "BÍBLIA PORTUGUESA MUNDIAL · BPM" ocupa a largura toda
+  /* No celular, o título vira uma grade: a linha da versão ("BÍBLIA PORTUGUESA MUNDIAL · BPM") ocupa a largura toda
      e o botão "Ouvir" fica ao lado do nome do capítulo, com a quantidade de versículos em cima dele. */
   .chapter-heading {
     display: grid;
@@ -5425,8 +5425,15 @@ body.is-listening .streak-toast {
     display: contents;
   }
 
-  .chapter-heading .eyebrow {
+  .chapter-heading .eyebrow,
+  .chapter-heading .version-open {
     grid-column: 1 / -1;
+  }
+
+  /* A linha da versão é um botão: ocupa a largura toda, mas só o texto é clicável. */
+  .chapter-heading .version-open {
+    justify-self: start;
+    max-width: 100%;
   }
 
   .chapter-heading h2 {
@@ -9999,4 +10006,339 @@ button.verse-number:focus-visible {
   border-color: #5a4a2c;
   background: #2a2419;
   color: #e9d3a6;
+}
+
+/* ==========================================================================
+   Versões da Bíblia (janela #version-dialog; lógica em app.mjs e src/bible-versions.mjs)
+   ========================================================================== */
+
+/* Linha acima do título do capítulo: é o botão que abre a escolha da versão. */
+.version-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: -8px 0 1px -6px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #8b846f;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.version-open .eyebrow {
+  margin: 0;
+  color: inherit;
+}
+
+.version-open-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.version-open:hover {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.version-open:focus-visible,
+.version-setting:focus-visible,
+.version-option:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Item "Versão da Bíblia" no painel "Aa". */
+.version-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 4px);
+  min-height: 44px;
+  margin: 12px -2px 0;
+  padding: 10px 2px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.version-setting-label {
+  flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.version-setting-name,
+.version-option-sigla,
+.version-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+.version-setting-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--green);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+/* Janela de escolha. */
+.version-intro,
+.version-note {
+  margin: 0 0 14px;
+  color: #5d6459;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.version-note {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+}
+
+.version-list {
+  display: grid;
+  gap: 10px;
+}
+
+.version-option {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 48px 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.version-option:hover:not(:disabled) {
+  border-color: #b9cbbd;
+  background: #f6f9f5;
+}
+
+.version-option[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #f3f8f3;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.version-option:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.version-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.version-option-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.version-option-summary {
+  color: #4f584f;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.version-option-meta {
+  color: #7a7f76;
+  font-size: 12.5px;
+}
+
+/* Marca da versão aberta (círculo com ✓) e da que está baixando (círculo girando). */
+.version-option-check {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border: 2px solid #cfd6cd;
+  border-radius: 50%;
+}
+
+.version-option[aria-pressed="true"] .version-option-check {
+  border-color: var(--green);
+  background: var(--green) no-repeat center / 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+}
+
+.version-option.is-loading .version-option-check {
+  border-color: #cfd6cd;
+  border-top-color: var(--green);
+  animation: version-spin 0.9s linear infinite;
+}
+
+@keyframes version-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .version-option.is-loading .version-option-check {
+    animation: none;
+    border-style: dashed;
+  }
+}
+
+.version-message {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.version-message.is-error {
+  background: #fbeceb;
+  color: #8d3a32;
+}
+
+/* Sigla da versão ao lado da referência (favoritos e marcados de outra versão). */
+.version-chip {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 10.5px;
+}
+
+/* Crédito no fim do capítulo: o link da licença. */
+.source-caption a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Modo simples: alvos maiores. */
+:root[data-simple="on"] .version-open {
+  min-height: 36px;
+  margin-top: -10px;
+}
+
+:root[data-simple="on"] .version-option-name {
+  font-size: 17px;
+}
+
+:root[data-simple="on"] .version-option-summary {
+  font-size: 15px;
+}
+
+/* Modo noturno. */
+:root[data-theme="dark"] .version-open {
+  color: var(--night-soft);
+}
+
+/* O rótulo segue a cor do botão (a regra escura de .eyebrow é mais forte que a de cima). */
+:root[data-theme="dark"] .version-open .eyebrow {
+  color: inherit;
+}
+
+:root[data-theme="dark"] .version-open:hover {
+  background: var(--night-hover);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .version-setting {
+  border-top-color: var(--night-border);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .version-setting-name,
+:root[data-theme="dark"] .version-option-sigla,
+:root[data-theme="dark"] .version-chip {
+  background: #26352c;
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .version-setting-icon {
+  stroke: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .version-intro,
+:root[data-theme="dark"] .version-note,
+:root[data-theme="dark"] .version-option-meta {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .version-option {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .version-option:hover:not(:disabled) {
+  border-color: #4a5a50;
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .version-option[aria-pressed="true"] {
+  border-color: #6fa585;
+  background: #1f2a23;
+  box-shadow: inset 0 0 0 1px #6fa585;
+}
+
+:root[data-theme="dark"] .version-option-summary {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .version-option-check {
+  border-color: #4a5450;
+}
+
+:root[data-theme="dark"] .version-option[aria-pressed="true"] .version-option-check {
+  border-color: #6fa585;
+  background-color: #4f8a68;
+}
+
+:root[data-theme="dark"] .version-option.is-loading .version-option-check {
+  border-color: #4a5450;
+  border-top-color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .version-message {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .version-message.is-error {
+  background: rgba(196, 92, 80, 0.16);
+  color: #f0a39a;
 }

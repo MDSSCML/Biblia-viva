@@ -8,12 +8,14 @@ export async function requestStudy(data, transport = fetch, signal) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // Capítulo: só referência e texto. Versículo: também o tipo, o trecho ao redor e as passagens ligadas.
+      // Nos dois, a versão do texto quando não é a BPM.
       body: JSON.stringify({
         reference: data.reference,
         text: data.text,
         ...(data.kind ? { kind: data.kind } : {}),
         ...(data.context ? { context: data.context } : {}),
         ...(data.links ? { links: data.links } : {}),
+        ...(data.version ? { version: data.version } : {}),
       }),
       signal,
     });
@@ -55,7 +57,14 @@ export async function requestAnswer(data, transport = fetch, signal) {
     response = await transport('/api/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reference: data.reference, text: data.text, question: data.question, history: data.history ?? [] }),
+      body: JSON.stringify({
+        reference: data.reference,
+        text: data.text,
+        question: data.question,
+        history: data.history ?? [],
+        // Versão do capítulo, quando não é a BPM.
+        ...(data.version ? { version: data.version } : {}),
+      }),
       signal,
     });
   } catch (error) {

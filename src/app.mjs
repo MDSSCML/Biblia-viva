@@ -164,6 +164,18 @@ import {
 import { TRANSFER_TTL_MS } from './transfer-rules.mjs';
 import { applyPreferences, collectPreferences } from './preferences.mjs';
 import {
+  BIBLE_VERSIONS,
+  DEFAULT_VERSION,
+  VERSION_STORAGE_KEY,
+  findVersion,
+  formatDownloadSize,
+  readVersionFile,
+  resolveVersionId,
+  versionField,
+  versionFileUrl,
+  versionOf,
+} from './bible-versions.mjs';
+import {
   MAX_FREEZES,
   dateKey,
   normalizeStreak,
@@ -339,6 +351,7 @@ const elements = {
   askTitle: document.querySelector('#ask-title'),
   closeAsk: document.querySelector('#close-ask'),
   askContext: document.querySelector('#ask-context'),
+  askFootnote: document.querySelector('#ask-footnote'),
   askThread: document.querySelector('#ask-thread'),
   askConsent: document.querySelector('#ask-consent'),
   askConsentText: document.querySelector('#ask-consent-text'),
@@ -425,6 +438,15 @@ const elements = {
   simpleModeState: document.querySelector('#simple-mode-state'),
   simpleModeFooter: document.querySelector('#simple-mode-footer'),
   // Troca de aparelho: botão do rodapé e a janela (uma parte para cada passo).
+  // Versões da Bíblia: botão no título do capítulo, item no painel "Aa", janela e crédito no fim do capítulo.
+  versionOpen: document.querySelector('#version-open'),
+  versionSetting: document.querySelector('#version-setting'),
+  versionSettingName: document.querySelector('#version-setting-name'),
+  versionDialog: document.querySelector('#version-dialog'),
+  versionList: document.querySelector('#version-list'),
+  versionMessage: document.querySelector('#version-message'),
+  closeVersion: document.querySelector('#close-version'),
+  sourceCaption: document.querySelector('#source-caption'),
   transferOpen: document.querySelector('#transfer-open'),
   transferDialog: document.querySelector('#transfer-dialog'),
   transferTitle: document.querySelector('#transfer-title'),
@@ -703,6 +725,22 @@ const state = {
   // Notificação diária: configuração guardada, horário marcado na folha e ação em andamento.
   notify: { settings: parseNotifySettings(null), selectedTime: DEFAULT_NOTIFY_TIME, busy: false },
   books: [],
+  // Versão da Bíblia do leitor e da busca (src/bible-versions.mjs). As outras partes do app
+  // (versículo do dia, emoções, temas, notificação, modo conversa) usam sempre a BPM.
+  version: DEFAULT_VERSION,
+  // Livros das outras versões já baixados nesta visita (id -> Promise dos livros). Só a escolhida fica.
+  versionBooks: new Map(),
+  // Troca de versão em andamento (id), para a janela mostrar "Baixando..." e não pedir duas vezes.
+  versionLoading: null,
+  // Versões já guardadas no aparelho (a janela mostra "Guardada no aparelho").
+  versionSaved: new Set(),
+  // Aviso para depois do primeiro capítulo, quando a versão escolhida não abriu.
+  versionNotice: null,
+  // Elemento que abriu a janela de versões (para devolver o foco).
+  versionOpener: null,
+  // BPM inteira com as falas de Jesus marcadas: modo conversa e temas.
+  bpmBooks: [],
+  // Texto da versão escolhida, para a busca por palavra (BPM: o mesmo de bpmBooks).
   searchBooks: [],
   chaptersByBook: new Map(),
   currentBookId: '',
@@ -848,7 +886,6 @@ const state = {
   },
   // Mapa da leitura: resumo desenhado, livro aberto na janela de capítulos e versão que descarta desenhos atrasados.
   map: { summary: null, bookId: null, version: 0 },
-  // Grupo de leitura. data: estado guardado (src/group.mjs); panel: tela aberta na seção dos planos.
   // Troca de aparelho: passo aberto na janela, código ativo deste aparelho e dados recebidos.
   transfer: {
     enabled: false,
@@ -863,6 +900,7 @@ const state = {
     tickTimer: 0,
     polling: false,
   },
+  // Grupo de leitura. data: estado guardado (src/group.mjs); panel: tela aberta na seção dos planos.
   group: {
     enabled: false,
     ready: Promise.resolve(),
@@ -1166,6 +1204,10 @@ async function requestJson(url) {
  * @returns {Promise<object>} Resposta no formato da bible-api.
  */
 async function requestBible(bookId = null, chapter = null) {
+  // Outra versão: capítulos e versículos saem do arquivo dela (a lista de livros é a mesma da BPM).
+  if (bookId && state.version !== DEFAULT_VERSION) {
+    return requestVersionText(state.version, bookId, chapter);
+  }
   let failure = null;
   if (navigator.onLine !== false) {
     const path = [bookId && encodeURIComponent(bookId), chapter].filter((part) => part !== null && part !== undefined && part !== '').join('/');
@@ -1211,13 +1253,16 @@ async function initializeApp() {
     state.books = data.books;
     try {
       // Lendo do aparelho, a cópia já está pronta: não lê o arquivo de novo.
-      state.searchBooks = state.bibleSource === 'local' ? await getLocalCorpus() : await loadSearchCorpus(state.books);
+      state.bpmBooks = state.bibleSource === 'local' ? await getLocalCorpus() : await loadSearchCorpus(state.books);
+      state.searchBooks = state.bpmBooks;
       // Monta antes, sem pressa, a lista de palavras que a primeira busca usaria (fica mais rápida).
       setTimeout(() => prepareBibleSearch(state.searchBooks), 1500);
     } catch (error) {
       // A falha do corpus local não impede a leitura normal dos capítulos.
       console.error('[bible] Não foi possível preparar a busca local.', error);
     }
+    // Versão escolhida antes (não a BPM): o primeiro capítulo já abre nela.
+    await restoreSavedVersion();
     elements.importBackup.disabled = false;
     elements.importBackup.setAttribute('aria-disabled', 'false');
     const savedPosition = state.position;
@@ -1265,6 +1310,11 @@ async function initializeApp() {
       return;
     }
     renderFavorites();
+    // A versão escolhida não abriu (ex.: sem internet e sem a cópia): avisa agora, com o capítulo na tela.
+    if (state.versionNotice) {
+      showStatus(state.versionNotice, true);
+      state.versionNotice = null;
+    }
     // Convite (ou leitura de um plano que não é o ativo): abre a página do plano.
     if (planLink && (planLink.kind === 'invite' || planStatus(state.plans.data, state.plans.list, planToday())?.plan.id !== planLink.planId)) {
       showPlanDetail(planLink.planId, { invite: planLink.kind === 'invite' });
@@ -1403,6 +1453,371 @@ function getLocalCorpus() {
   return state.localCorpusPromise;
 }
 
+/* ==========================================================================
+   Versões da Bíblia (catálogo e créditos em src/bible-versions.mjs; arquivos em data/versoes/)
+   A BPM continua vindo da bible-api (com o arquivo do aparelho sem internet). As outras versões
+   vêm de um arquivo do próprio app, baixado na primeira vez e guardado pelo service worker.
+   ========================================================================== */
+
+/**
+ * Versão guardada neste navegador (sem armazenamento: nenhuma).
+ * @returns {string|null} Id salvo.
+ */
+function readVersionPreference() {
+  try {
+    return localStorage.getItem(VERSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Guarda a versão escolhida (a BPM também, para o backup e a troca levarem a escolha).
+ * @param {string} id Id da versão.
+ * @returns {void}
+ */
+function saveVersionPreference(id) {
+  try {
+    localStorage.setItem(VERSION_STORAGE_KEY, id);
+  } catch (error) {
+    // Sem armazenamento, a escolha vale só nesta visita.
+    console.warn('[versoes] Não foi possível salvar a versão escolhida.', error);
+  }
+}
+
+/**
+ * Livros de uma versão (o texto inteiro), lidos uma vez por visita. A BPM é a cópia do aparelho.
+ * Se a leitura falhar, a próxima chamada tenta de novo (o erro não fica guardado).
+ * @param {string} id Id da versão.
+ * @returns {Promise<Array<object>>} Livros no formato do corpus ({id, name, chapters}).
+ */
+function getVersionBooks(id) {
+  if (id === DEFAULT_VERSION || !findVersion(id)) {
+    return getLocalCorpus();
+  }
+  let promise = state.versionBooks.get(id);
+  if (!promise) {
+    promise = fetchVersionBooks(id).catch((error) => {
+      state.versionBooks.delete(id);
+      throw error;
+    });
+    state.versionBooks.set(id, promise);
+  }
+  return promise;
+}
+
+/**
+ * Baixa (ou pega a cópia guardada) e confere o arquivo de uma versão.
+ * @param {string} id Id da versão.
+ * @returns {Promise<Array<object>>} Livros, com os nomes e a ordem do leitor.
+ */
+async function fetchVersionBooks(id) {
+  const version = versionOf(id);
+  let response;
+  try {
+    response = await fetch(versionFileUrl(id));
+  } catch {
+    throw new Error(navigator.onLine === false
+      ? `Sem internet, e a ${version.nome} ainda não está guardada neste aparelho.`
+      : `Não foi possível baixar a ${version.nome} agora.`);
+  }
+  if (!response.ok) {
+    throw new Error(`Não foi possível baixar a ${version.nome} agora (erro ${response.status}).`);
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(`O arquivo da ${version.nome} chegou incompleto.`);
+  }
+  return readVersionFile(data, id, state.books.length ? state.books : null);
+}
+
+/**
+ * Capítulos ou versículos de outra versão, no formato da bible-api (o resto do leitor não muda).
+ * @param {string} id Id da versão.
+ * @param {string} bookId Livro.
+ * @param {number|null} chapter Capítulo (sem ele: os capítulos do livro).
+ * @returns {Promise<object>} Resposta.
+ */
+async function requestVersionText(id, bookId, chapter) {
+  const books = await getVersionBooks(id);
+  const data = localBibleResponse(books, bookId, chapter);
+  if (!data) {
+    throw new Error(`Esse trecho não está na ${versionOf(id).nome}.`);
+  }
+  // O texto vem de um arquivo do próprio app: o aviso "a Bíblia online não respondeu" não vale aqui.
+  setBibleSource('online');
+  return data;
+}
+
+/**
+ * Ao abrir o app: volta para a versão escolhida antes. Sem conseguir abri-la (por exemplo, sem
+ * internet e sem a cópia), lê a BPM nesta visita e avisa (a escolha continua guardada).
+ * @returns {Promise<void>}
+ */
+async function restoreSavedVersion() {
+  const saved = resolveVersionId(readVersionPreference());
+  if (saved !== DEFAULT_VERSION) {
+    try {
+      const books = await getVersionBooks(saved);
+      state.version = saved;
+      state.searchBooks = books;
+      setTimeout(() => prepareBibleSearch(books), 1500);
+    } catch (error) {
+      console.warn('[versoes] A versão escolhida não abriu; a leitura segue na BPM.', error);
+      state.versionNotice = `${error.message} Por enquanto, a leitura segue na BPM.`;
+    }
+  }
+  renderVersionChrome();
+}
+
+/**
+ * Sigla de uma versão ao lado da referência (favoritos e marcados de outra versão).
+ * @param {string} id Id da versão.
+ * @returns {HTMLElement} Etiqueta.
+ */
+function createVersionChip(id) {
+  const version = versionOf(id);
+  const chip = document.createElement('span');
+  chip.className = 'version-chip';
+  chip.textContent = version.sigla;
+  chip.title = version.nome;
+  chip.setAttribute('aria-label', `Texto da ${version.nome}`);
+  return chip;
+}
+
+/**
+ * Tudo o que mostra a versão atual: linha acima do título, item do painel "Aa" e crédito no fim do capítulo.
+ * @returns {void}
+ */
+function renderVersionChrome() {
+  const version = versionOf(state.version);
+  if (!state.globalSearch) {
+    elements.translationLabel.textContent = version.rotulo;
+  }
+  elements.versionOpen.setAttribute('aria-label', `Versão da Bíblia: ${version.nome}. Trocar a versão`);
+  elements.versionSettingName.textContent = version.sigla;
+  // Crédito (exigência das licenças abertas): texto e, quando há, o link da licença.
+  elements.sourceCaption.textContent = version.credito;
+  if (version.licenca.url) {
+    const link = document.createElement('a');
+    link.href = version.licenca.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = `Ver a licença ${version.licenca.nome}`;
+    elements.sourceCaption.append(' ', link);
+  }
+}
+
+/**
+ * Diz quais versões já estão guardadas no aparelho (para a janela mostrar "Guardada no aparelho").
+ * @returns {Promise<Set<string>>} Ids guardados (vazio quando o navegador não deixa ver).
+ */
+async function findSavedVersions() {
+  const saved = new Set();
+  if (typeof caches !== 'object' || typeof caches?.match !== 'function') return saved;
+  await Promise.all(BIBLE_VERSIONS.filter((version) => version.fonte).map(async (version) => {
+    try {
+      if (await caches.match(versionFileUrl(version.id), { ignoreSearch: true })) saved.add(version.id);
+    } catch {
+      // Sem acesso ao cache: a janela só não diz que está guardada.
+    }
+  }));
+  return saved;
+}
+
+/**
+ * Desenha a lista da janela de versões.
+ * @param {Set<string>} [saved] Versões já guardadas no aparelho.
+ * @returns {void}
+ */
+function renderVersionList(saved = state.versionSaved) {
+  state.versionSaved = saved;
+  const loading = state.versionLoading;
+  // A lista é desenhada de novo (ex.: quando descobre o que está guardado): o foco volta para o mesmo item.
+  const focused = elements.versionList.contains(document.activeElement) ? document.activeElement.dataset.version : null;
+  elements.versionList.setAttribute('aria-busy', String(Boolean(loading)));
+  elements.versionList.replaceChildren(...BIBLE_VERSIONS.map((version) => {
+    const current = version.id === state.version;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'version-option';
+    button.dataset.version = version.id;
+    button.setAttribute('aria-pressed', String(current));
+    button.disabled = Boolean(loading) && loading !== version.id;
+    button.classList.toggle('is-loading', loading === version.id);
+
+    const head = document.createElement('span');
+    head.className = 'version-option-head';
+    const name = document.createElement('span');
+    name.className = 'version-option-name';
+    name.textContent = version.nome;
+    const sigla = document.createElement('span');
+    sigla.className = 'version-option-sigla';
+    sigla.textContent = version.sigla;
+    head.append(name, sigla);
+
+    const summary = document.createElement('span');
+    summary.className = 'version-option-summary';
+    summary.textContent = version.resumo;
+
+    const meta = document.createElement('span');
+    meta.className = 'version-option-meta';
+    let where = '';
+    if (loading === version.id) where = 'Baixando…';
+    else if (current) where = 'Lendo agora';
+    else if (!version.fonte || saved?.has(version.id)) where = 'Guardada no aparelho';
+    else where = `Baixa cerca de ${formatDownloadSize(version.tamanhoKb)} na primeira vez`;
+    meta.textContent = `${version.licenca.nome} · ${where}`;
+
+    const check = document.createElement('span');
+    check.className = 'version-option-check';
+    check.setAttribute('aria-hidden', 'true');
+    button.append(head, summary, meta, check);
+    button.addEventListener('click', () => chooseVersion(version.id));
+    return button;
+  }));
+  if (focused) {
+    elements.versionList.querySelector(`[data-version="${focused}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Mostra (ou limpa) o aviso da janela de versões.
+ * @param {string} message Texto ('' esconde).
+ * @param {boolean} [isError] Erro.
+ * @returns {void}
+ */
+function showVersionMessage(message, isError = false) {
+  elements.versionMessage.textContent = message;
+  elements.versionMessage.hidden = !message;
+  elements.versionMessage.classList.toggle('is-error', isError);
+}
+
+/**
+ * Abre a janela de versões.
+ * @returns {void}
+ */
+function openVersionDialog() {
+  // De onde a janela foi aberta (o foco volta para lá ao fechar).
+  state.versionOpener = document.activeElement;
+  // Aberta pelo painel "Aa": o painel fecha, a janela fica por cima.
+  setTextSizePanel(false);
+  showVersionMessage('');
+  renderVersionList();
+  if (!elements.versionDialog.open) elements.versionDialog.showModal();
+  // O foco vai para a versão atual (quem usa teclado ou leitor de tela começa por ela).
+  elements.versionList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  findSavedVersions().then((saved) => {
+    if (elements.versionDialog.open && !state.versionLoading) renderVersionList(saved);
+  });
+}
+
+/**
+ * Troca a versão do leitor e da busca, sem a pessoa perder o lugar.
+ * @param {string} id Versão escolhida.
+ * @param {{save?: boolean}} [options] save: guardar a escolha (false quando veio de outra aba).
+ * @returns {Promise<void>}
+ */
+async function chooseVersion(id, { save = true } = {}) {
+  const version = findVersion(id);
+  if (!version || state.versionLoading) return;
+  if (id === state.version) {
+    if (elements.versionDialog.open) elements.versionDialog.close();
+    return;
+  }
+  if (!state.books.length) {
+    showVersionMessage('Espere a Bíblia terminar de carregar e tente de novo.', true);
+    return;
+  }
+  state.versionLoading = id;
+  renderVersionList();
+  showVersionMessage(version.fonte ? `Preparando a ${version.nome}…` : '');
+  let books;
+  try {
+    books = id === DEFAULT_VERSION ? state.bpmBooks : await getVersionBooks(id);
+  } catch (error) {
+    console.warn('[versoes] Não foi possível abrir a versão.', error);
+    state.versionLoading = null;
+    renderVersionList();
+    showVersionMessage(`${error.message} Escolha outra versão ou tente de novo${navigator.onLine === false ? ' com internet' : ''}.`, true);
+    return;
+  }
+  state.versionLoading = null;
+  // Só a versão escolhida fica na memória (cada uma ocupa alguns megabytes).
+  for (const key of [...state.versionBooks.keys()]) {
+    if (key !== id) state.versionBooks.delete(key);
+  }
+  state.version = id;
+  if (save) saveVersionPreference(id);
+  state.searchBooks = books.length ? books : state.bpmBooks;
+  setTimeout(() => prepareBibleSearch(state.searchBooks), 300);
+  // A voz lia o texto da versão anterior.
+  if (state.listen.active) stopListening();
+  if (elements.versionDialog.open) elements.versionDialog.close();
+  renderVersionChrome();
+  await showTextInVersion();
+  announce(`Lendo na ${version.nome}.`);
+}
+
+/**
+ * Mostra de novo o que estava na tela, agora na versão escolhida: refaz a busca por palavra, a
+ * busca por versículos ("João 3:16-18") ou o capítulo, no mesmo ponto da leitura.
+ * @returns {Promise<void>}
+ */
+async function showTextInVersion() {
+  if (state.globalSearch) {
+    const { term } = state.globalSearch;
+    const shown = state.globalSearch.results.length;
+    const page = searchBible(state.searchBooks, term, { offset: 0, limit: Math.max(50, shown) });
+    state.globalSearch = { term, total: page.total, results: page.results, version: state.version };
+    renderChapter();
+    return;
+  }
+  if (!state.currentBookId || !state.currentVerses.length) return;
+  // Busca por versículos: depois de recarregar, mostra os mesmos números, com a mesma busca.
+  const matchNumbers = state.searchMatches ? new Set(state.searchMatches.map((verse) => verse.number)) : null;
+  const query = elements.searchInput.value;
+  const summary = elements.searchSummaryText.textContent;
+  const anchor = findReadingAnchor();
+  const loaded = await loadChapter(state.currentBookId, state.currentChapter);
+  if (!loaded) return;
+  if (matchNumbers) {
+    state.searchMatches = state.currentVerses.filter((verse) => matchNumbers.has(verse.number));
+    elements.searchInput.value = query;
+    elements.searchSummaryText.textContent = summary;
+    elements.searchSummary.hidden = false;
+    renderChapter();
+  }
+  restoreReadingAnchor(anchor);
+}
+
+/**
+ * Liga a janela de versões, o item do painel "Aa" e a troca feita em outra aba.
+ * @returns {void}
+ */
+function initializeVersions() {
+  renderVersionChrome();
+  elements.versionOpen.addEventListener('click', openVersionDialog);
+  elements.versionSetting.addEventListener('click', openVersionDialog);
+  elements.closeVersion.addEventListener('click', () => elements.versionDialog.close());
+  closeDialogOnBackdrop(elements.versionDialog);
+  // Aberta pelo item do painel "Aa" (que fechou): o foco volta para o botão "Aa", que continua na tela.
+  elements.versionDialog.addEventListener('close', () => {
+    if (state.versionOpener === elements.versionSetting) {
+      elements.textSizeToggle.focus({ preventScroll: true });
+    }
+    state.versionOpener = null;
+  });
+  // Outra aba trocou a versão: esta acompanha (sem gravar de novo).
+  window.addEventListener('storage', (event) => {
+    if (event.key !== VERSION_STORAGE_KEY) return;
+    const id = resolveVersionId(event.newValue);
+    if (id !== state.version) chooseVersion(id, { save: false });
+  });
+}
+
 /**
  * Preenche o seletor de livros usando os nomes fornecidos pela tradução.
  * @returns {void}
@@ -1484,6 +1899,8 @@ async function loadChapter(bookId, chapter, options = {}) {
       number: Number(verse.verse),
       text: verse.text,
       book: data.verses[0]?.book || getBookName(bookId),
+      // Versão do texto (só quando não é a BPM): vai junto ao favoritar, marcar, compartilhar e estudar.
+      ...versionField(state.version),
     }));
     state.focusedVerse = options.focusVerse || null;
     // Conversa do capítulo (null quando ele não tem o botão "Conversa").
@@ -1492,7 +1909,7 @@ async function loadChapter(bookId, chapter, options = {}) {
     // Modo simples: capítulo novo começa com todas as linhas fechadas.
     state.openVerseKey = null;
     // A IA só conhece o capítulo aberto: capítulo novo, conversa nova.
-    resetAskForChapter(`${bookId}:${state.currentChapter}`);
+    resetAskForChapter(`${state.version}:${bookId}:${state.currentChapter}`);
     // Se este capítulo já foi lido, o aviso aparece ao desenhar.
     state.chapterReadBefore = getChapterRecord(getReadingLog(), bookId, state.currentChapter);
     state.position = { bookId, chapter: state.currentChapter };
@@ -1589,7 +2006,7 @@ function renderChapter() {
   const bookName = getBookName(state.currentBookId);
   elements.chapterTitle.textContent = `${bookName} ${state.currentChapter}`;
   elements.chapterPosition.textContent = `${state.currentVerses.length} versículos`;
-  elements.translationLabel.textContent = 'BÍBLIA PORTUGUESA MUNDIAL · BPM';
+  elements.translationLabel.textContent = versionOf(state.version).rotulo;
   elements.verseList.replaceChildren();
 
   // Modo conversa: só no capítulo inteiro (a busca dentro do capítulo mostra a lista normal).
@@ -1629,7 +2046,7 @@ function renderGlobalSearchResults() {
   elements.verseList.classList.toggle('is-chat', false);
   elements.chapterTitle.textContent = 'Resultados da busca';
   elements.chapterPosition.textContent = `${total} resultado(s)`;
-  elements.translationLabel.textContent = 'BÍBLIA PORTUGUESA MUNDIAL · BPM';
+  elements.translationLabel.textContent = versionOf(state.globalSearch.version).rotulo;
   elements.verseList.replaceChildren();
 
   if (results.length === 0) {
@@ -1644,7 +2061,8 @@ function renderGlobalSearchResults() {
       reference.textContent = `${result.bookName} ${result.chapter}:${result.number}`;
       reference.addEventListener('click', () => openVerse(result.bookId, result.chapter, result.number));
       entry.append(reference, createVerseRow(
-        result,
+        // Resultado da busca na versão escolhida: o texto é dela.
+        { ...result, ...versionField(state.globalSearch.version) },
         result.bookName,
         result.bookId,
         result.chapter,
@@ -1720,7 +2138,7 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   });
 
   const highlightButton = createHighlightButton({
-    key, bookId, bookName, chapter, number: verse.number, text: verse.text,
+    key, bookId, bookName, chapter, number: verse.number, text: verse.text, ...versionField(verse.version),
   }, { labeled: simple });
 
   const shareButton = document.createElement('button');
@@ -1729,7 +2147,7 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   setActionContent(shareButton, '↗', simple ? 'Compartilhar' : null);
   shareButton.setAttribute('aria-label', `Compartilhar ${reference}`);
   shareButton.addEventListener('click', () => {
-    shareVerse({ bookName, chapter, number: verse.number, text: verse.text });
+    shareVerse({ bookName, chapter, number: verse.number, text: verse.text, ...versionField(verse.version) });
   });
 
   if (simple) {
@@ -1764,7 +2182,9 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   studyButton.type = 'button';
   studyButton.textContent = '✦';
   studyButton.setAttribute('aria-label', `Estudar ${reference} com IA`);
-  studyButton.addEventListener('click', () => openStudy({ bookId, bookName, chapter, verse: { number: verse.number, text: verse.text } }));
+  studyButton.addEventListener('click', () => openStudy({
+    bookId, bookName, chapter, verse: { number: verse.number, text: verse.text }, ...versionField(verse.version),
+  }));
 
   actions.append(favoriteButton, highlightButton, noteButton, shareButton, studyButton);
   if (options.crossRefs) {
@@ -1899,7 +2319,11 @@ function paintHighlightButton(button) {
  * @returns {object|null} Resultado de analyzeChapter, ou null sem conversa.
  */
 function findChapterConversation(bookId, chapterNumber, shownVerses) {
-  const book = Array.isArray(state.searchBooks) ? state.searchBooks.find((item) => item.id === bookId) : null;
+  // Só a BPM marca as falas de Jesus: nas outras versões o capítulo fica em texto.
+  if (state.version !== DEFAULT_VERSION) {
+    return null;
+  }
+  const book = Array.isArray(state.bpmBooks) ? state.bpmBooks.find((item) => item.id === bookId) : null;
   const corpusChapter = book?.chapters.find((item) => item.chapter === chapterNumber);
   if (!corpusChapter) {
     return null;
@@ -2346,7 +2770,8 @@ function openAsk() {
   }
   const reference = askReference();
   elements.askTitle.textContent = `Pergunte sobre ${reference}`;
-  elements.askContext.textContent = `Sobre ${reference} · texto da BPM`;
+  elements.askContext.textContent = `Sobre ${reference} · texto da ${versionOf(state.version).sigla}`;
+  elements.askFootnote.textContent = `Respostas da IA com base só neste capítulo (${versionOf(state.version).sigla}). Confira sempre no texto.`;
   elements.askInput.placeholder = `Pergunte sobre ${reference}…`;
   elements.askConsent.hidden = true;
   renderAskThread();
@@ -2408,6 +2833,8 @@ async function sendAskQuestion(rawQuestion) {
     text: state.currentVerses.map((verse) => `${verse.number} ${verse.text}`).join('\n'),
     question,
     history,
+    // Versão do capítulo (só quando não é a BPM): o pedido diz à IA em que tradução está.
+    ...versionField(state.version),
   };
   try {
     const result = requestFirebaseStudy
@@ -2747,7 +3174,7 @@ function decorateStudyLinks(card, heading, found) {
   const target = links.target;
   all.addEventListener('click', () => openCrossRefs({
     bookId: target.bookId, bookName: target.bookName, chapter: target.chapter,
-    verse: { number: target.verse.number, text: target.verse.text },
+    verse: { number: target.verse.number, text: target.verse.text }, ...versionField(target.version),
   }));
   card.append(note, all);
 }
@@ -2770,17 +3197,20 @@ function openStudyReference(found, index) {
 
 /**
  * Trecho ao redor do versículo, do mesmo capítulo, para a IA situá-lo ("versículo a fundo").
- * Usa o capítulo da tela quando é o mesmo (mesmo texto que a pessoa leu); senão, o arquivo BPM local.
- * @param {{bookId?: string, chapter: number, verse: {number: number}}} target Versículo escolhido.
+ * Usa o capítulo da tela quando é o mesmo (mesmo texto e mesma versão que a pessoa leu); senão,
+ * o texto da versão do versículo (BPM quando ele não diz).
+ * @param {{bookId?: string, chapter: number, verse: {number: number}, version?: string}} target Versículo escolhido.
  * @returns {Promise<Array<{number: number, text: string}>>} Até 5 versículos antes e depois, ou [] se não achar.
  */
 async function findVerseSurroundings(target) {
   let verses = null;
-  if (target.bookId === state.currentBookId && target.chapter === state.currentChapter && state.currentVerses.length) {
+  const version = target.version ?? DEFAULT_VERSION;
+  if (target.bookId === state.currentBookId && target.chapter === state.currentChapter
+      && version === state.version && state.currentVerses.length) {
     verses = state.currentVerses;
   } else if (target.bookId) {
     try {
-      const books = await getLocalCorpus();
+      const books = await getVersionBooks(version);
       verses = books.find((book) => book.id === target.bookId)
         ?.chapters.find((chapter) => chapter.chapter === target.chapter)?.verses ?? null;
     } catch (error) {
@@ -2963,6 +3393,8 @@ function toggleFavorite(verse, bookName, bookId = state.currentBookId, chapter =
       chapter,
       number: verse.number,
       text: verse.text,
+      // Favoritado lendo outra versão: o texto guardado é dela (sem o campo, é a BPM).
+      ...versionField(verse.version),
     });
   }
   if (persistValue(STORAGE_KEYS.favorites, nextFavorites)) {
@@ -3010,12 +3442,14 @@ function renderFavorites() {
     const removeButton = createTextButton('Remover', () => removeFavorite(favorite.key));
     const studyButton = createTextButton('Estudar com IA', () => openStudy({
       bookId: favorite.bookId, bookName: favorite.bookName, chapter: favorite.chapter,
-      verse: { number: favorite.number, text: favorite.text },
+      verse: { number: favorite.number, text: favorite.text }, ...versionField(favorite.version),
     }));
     // Recurso avançado: some no modo simples (o CSS esconde a classe is-advanced).
     studyButton.className = 'text-button is-advanced';
     actions.append(noteButton, shareButton, studyButton, removeButton);
     top.append(reference);
+    // Texto de outra versão: a sigla aparece ao lado da referência.
+    if (favorite.version) top.append(createVersionChip(favorite.version));
 
     const verse = document.createElement('p');
     verse.className = 'saved-verse';
@@ -3148,6 +3582,7 @@ function createHighlightCard(group) {
     chapter: group.chapter,
     number: verse.number,
     text: verse.text,
+    ...versionField(group.version),
   }));
   const card = document.createElement('article');
   card.className = 'saved-card highlight-card';
@@ -3170,6 +3605,8 @@ function createHighlightCard(group) {
   dot.setAttribute('aria-hidden', 'true');
   tag.append(dot, highlightLabel(group.color));
   top.append(reference, tag);
+  // Texto de outra versão: a sigla aparece ao lado da referência.
+  if (group.version !== DEFAULT_VERSION) top.append(createVersionChip(group.version));
 
   const text = document.createElement('p');
   text.className = 'saved-verse';
@@ -3202,6 +3639,7 @@ function createHighlightCard(group) {
     number: group.number,
     ...(group.endNumber > group.number ? { endNumber: group.endNumber } : {}),
     text: group.text,
+    ...versionField(group.version),
   }));
   share.setAttribute('aria-label', `Compartilhar ${label}`);
   const remove = createTextButton('Tirar a marca', () => chooseHighlight({ label, verses }, null));
@@ -3739,7 +4177,9 @@ function createCrossRefButton(bookId, bookName, chapter, verse) {
     // Quem já tocou no elo não precisa mais da dica.
     document.querySelector('.cross-ref-hint')?.remove();
     button.classList.remove('is-hinted');
-    openCrossRefs({ bookId, bookName, chapter, verse: { number: verse.number, text: verse.text } });
+    openCrossRefs({
+      bookId, bookName, chapter, verse: { number: verse.number, text: verse.text }, ...versionField(verse.version),
+    });
   });
   return button;
 }
@@ -3867,9 +4307,10 @@ async function loadCrossRefItems(target) {
   let books = [];
   if (refs.length) {
     try {
-      books = await getLocalCorpus();
+      // Texto das passagens na mesma versão do versículo de origem (BPM quando ele não diz).
+      books = await getVersionBooks(target.version ?? DEFAULT_VERSION);
     } catch (error) {
-      // Sem o arquivo BPM: o painel mostra só as referências.
+      // Sem o arquivo: o painel mostra só as referências.
       console.warn('[links] Texto das passagens indisponível; aparecem só as referências.', error);
     }
   }
@@ -4099,7 +4540,7 @@ function leaveCrossRefTrail({ goBack }) {
 }
 
 /**
- * Lista de passagens ligadas que vai para a IA no "versículo a fundo" (texto da BPM, cortado).
+ * Lista de passagens ligadas que vai para a IA no "versículo a fundo" (texto na versão do versículo, cortado).
  * Guarda as referências em state.studyLinks para o cartão "Ligações na Bíblia".
  * @param {{bookId?: string, chapter: number, verse: {number: number}}} target Versículo do estudo.
  * @returns {Promise<string>} Lista pronta, ou '' quando não há (o estudo segue sem ela).
@@ -4370,11 +4811,12 @@ function renderTopicChoices() {
  * @returns {void}
  */
 function selectBibleTopic(topic) {
-  if (state.searchBooks.length === 0) {
+  // Os temas buscam sempre na BPM: as palavras de cada tema foram escolhidas no texto dela.
+  if (state.bpmBooks.length === 0) {
     showStatus('A busca por temas não está disponível. Confira se o corpus local foi carregado.', true);
     return;
   }
-  const page = searchBibleByTerms(state.searchBooks, topic.terms, {
+  const page = searchBibleByTerms(state.bpmBooks, topic.terms, {
     offset: 0,
     limit: 50,
     distinguishAccents: topic.distinguishAccents,
@@ -4445,7 +4887,7 @@ function loadMoreTopicResults() {
     return;
   }
   const { topic, results } = state.topicSearch;
-  const page = searchBibleByTerms(state.searchBooks, topic.terms, {
+  const page = searchBibleByTerms(state.bpmBooks, topic.terms, {
     offset: results.length,
     limit: 50,
     distinguishAccents: topic.distinguishAccents,
@@ -4910,7 +5352,7 @@ async function runSearch(query, searchRequestVersion) {
   const page = searchBible(state.searchBooks, query, { offset: 0, limit: 50 });
   state.searchMatches = null;
   state.searchTerm = '';
-  state.globalSearch = { term: query, total: page.total, results: page.results };
+  state.globalSearch = { term: query, total: page.total, results: page.results, version: state.version };
   activateView('reader');
   renderGlobalSearchResults();
   // A busca fica no alto da página; a lista aparece lá embaixo. A tela desce até ela.
@@ -5388,24 +5830,39 @@ function applyTextSize(value, { save = false } = {}) {
  * @returns {void}
  */
 function keepReadingPosition(change) {
+  const anchor = findReadingAnchor();
+  change();
+  restoreReadingAnchor(anchor);
+}
+
+/**
+ * Versículo que está na altura de leitura (30% da tela) e onde ele está agora.
+ * @returns {{element: HTMLElement, id: string, top: number}|null} Âncora, ou null sem versículos na tela.
+ */
+function findReadingAnchor() {
   const readingLine = window.innerHeight * 0.3;
-  let anchor = null;
   // Linhas do modo texto e começos de versículo do modo conversa.
   for (const row of document.querySelectorAll('.verse-row, .chat-piece[id]')) {
     // Linhas de telas escondidas têm tamanho zero e são ignoradas.
     if (row.getBoundingClientRect().bottom > readingLine) {
-      anchor = row;
-      break;
+      return { element: row, id: row.id, top: row.getBoundingClientRect().top };
     }
   }
-  const anchorId = anchor?.id;
-  const before = anchor?.getBoundingClientRect().top;
-  change();
-  // Ao trocar entre texto e conversa o versículo é desenhado de novo: acha o novo pelo mesmo id.
-  const after = anchor?.isConnected ? anchor : (anchorId ? elements.verseList.querySelector(`[id="${anchorId}"]`) : null);
+  return null;
+}
+
+/**
+ * Rola a tela para o versículo da âncora voltar ao mesmo ponto (depois de o texto mudar).
+ * @param {{element: HTMLElement, id: string, top: number}|null} anchor Saída de findReadingAnchor.
+ * @returns {void}
+ */
+function restoreReadingAnchor(anchor) {
+  if (!anchor) return;
+  // Ao trocar entre texto e conversa (ou de versão) o versículo é desenhado de novo: acha o novo pelo mesmo id.
+  const after = anchor.element.isConnected ? anchor.element : (anchor.id ? elements.verseList.querySelector(`[id="${anchor.id}"]`) : null);
   if (after) {
     // "instant": a rolagem suave do app (scroll-behavior) atrasaria o ajuste e o versículo escorregaria.
-    window.scrollBy({ top: after.getBoundingClientRect().top - before, behavior: 'instant' });
+    window.scrollBy({ top: after.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
   }
 }
 
@@ -6238,6 +6695,7 @@ function bindEvents() {
       bookName: getBookName(state.currentBookId),
       chapter: state.currentChapter,
       currentVerses: state.currentVerses.map(({ number, text }) => ({ number, text })),
+      ...versionField(state.version),
     });
   });
   elements.dailyStudy.addEventListener('click', () => {
@@ -10328,6 +10786,7 @@ async function openMapChapter(bookId, chapter) {
 initializeStickyReader();
 initializeTheme();
 initializeTextSize();
+initializeVersions();
 initializeSimpleMode();
 initializeReadingMode();
 initializeAsk();
