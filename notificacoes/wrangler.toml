@@ -9,7 +9,7 @@ compatibility_date = "2025-06-01"
 
 # Roda a cada 30 minutos (nos minutos 00 e 30) e manda o aviso para quem escolheu aquele horário.
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["*/30 * * * *", "*/5 * * * *"]
 
 # Onde ficam as inscrições. Troque o id pelo que aparecer em:
 #   npx wrangler kv namespace create SUBS

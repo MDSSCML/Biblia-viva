@@ -1,7 +1,7 @@
 // Banco D1 falso para os testes: o MESMO SQL da migração (notificacoes/migrations/) rodando no SQLite
 // que vem com o Node (node:sqlite). Assim os testes conferem as consultas de verdade, não um imitador.
 // Interface igual à do D1 que o Worker usa: prepare().bind().first()/all()/run() e batch().
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 // No Node 22, node:sqlite ainda avisa "experimental". Só esse aviso some; os outros continuam aparecendo.
 const previousListeners = process.listeners('warning');
@@ -12,8 +12,18 @@ process.on('warning', (warning) => {
 });
 const { DatabaseSync } = await import('node:sqlite');
 
+/** Pasta das migrações aplicadas na Cloudflare. */
+const MIGRATIONS = new URL('../notificacoes/migrations/', import.meta.url);
+
 /** SQL das tabelas dos grupos (a mesma migração aplicada na Cloudflare). */
-export const GROUPS_SCHEMA = readFileSync(new URL('../notificacoes/migrations/0001_grupos.sql', import.meta.url), 'utf8');
+export const GROUPS_SCHEMA = readFileSync(new URL('0001_grupos.sql', MIGRATIONS), 'utf8');
+
+/** Todas as migrações, na ordem do nome (como o wrangler aplica): grupos e troca de aparelho. */
+export const ALL_MIGRATIONS = readdirSync(MIGRATIONS)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) => readFileSync(new URL(name, MIGRATIONS), 'utf8'))
+  .join('\n');
 
 /**
  * Valor aceito pelo SQLite (o D1 também guarda true/false como 1/0).
@@ -31,7 +41,7 @@ function toSql(value) {
  * @param {{schema?: string, fail?: (sql: string) => Error|null}} [options] schema: SQL inicial; fail: erro forçado.
  * @returns {{prepare: Function, batch: Function, stats: {calls: number, statements: number}, sqlite: object}} Banco.
  */
-export function createFakeD1({ schema = GROUPS_SCHEMA, fail = null } = {}) {
+export function createFakeD1({ schema = ALL_MIGRATIONS, fail = null } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   if (schema) sqlite.exec(schema);
   // calls = pedidos ao banco (cada um conta como 1 subrequest no Worker); statements = comandos SQL.

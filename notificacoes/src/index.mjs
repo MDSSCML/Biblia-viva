@@ -8,16 +8,28 @@
  *   O aviso vai sem conteúdo; o service worker do app mostra o versículo do dia.
  * - POST /grupos/...: grupos de leitura com amigos, guardados no banco D1 (veja src/groups.mjs).
  *   Uma vez por dia (rodada das 06:00 UTC), apaga os grupos parados há 90 dias.
+ * - POST /troca/...: troca de aparelho (veja src/transfer.mjs). Guarda por no máximo 15 minutos os
+ *   dados já embaralhados no aparelho (o servidor não consegue ler) e apaga ao entregar ou vencer.
+ *   Toda rodada do cron também limpa o que venceu.
  *
  * O que guarda (no KV, nos metadados de cada chave), e nada mais:
  *   e = endereço de notificação do aparelho, a = "auth" (para conferir o cancelamento),
  *   t = horário "HH:MM", z = fuso, d = dia da inscrição.
  * Sem nome, e-mail, IP ou leitura. Os grupos ficam no D1 (env.GRUPOS), com apelidos e leituras do grupo.
+ * A troca de aparelho usa o mesmo D1, só por minutos (com o hash do endereço de internet, contra abuso).
  *
  * Configuração (wrangler.toml e segredos): veja notificacoes/README.md.
  */
 import { GROUP_ROUTES, groupsHealth, handleGroupRequest, isCleanupSlot, runGroupCleanup } from './groups.mjs';
 import { dueSubscriptions } from './schedule.mjs';
+import {
+  TRANSFER_CLEANUP_CRON,
+  TRANSFER_MAX_BODY,
+  TRANSFER_ROUTES,
+  handleTransferRequest,
+  runTransferCleanup,
+  transfersHealth,
+} from './transfer.mjs';
 import { parseCancel, parseSubscribe } from './validate.mjs';
 import { importVapidKeys, sendPush } from './webpush.mjs';
 
@@ -84,15 +96,21 @@ export async function subscriptionKey(endpoint) {
   return `${KEY_PREFIX}${hex.slice(0, 40)}`;
 }
 
+/** Resposta de readJson quando o corpo passa do limite (a troca avisa a pessoa com outra mensagem). */
+const TOO_LARGE = Symbol('grande-demais');
+
 /**
  * Lê o corpo JSON com limite de tamanho.
  * @param {Request} request Pedido.
- * @returns {Promise<unknown>} Corpo, ou undefined se inválido.
+ * @param {number} [maxBytes] Limite (a troca de aparelho aceita mais; o resto, MAX_BODY_BYTES).
+ * @returns {Promise<unknown>} Corpo; undefined se inválido; TOO_LARGE se passar do limite.
  */
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_BODY_BYTES) {
   if (!String(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) return undefined;
+  // Tamanho declarado grande demais: nem lê.
+  if (Number(request.headers.get('Content-Length')) > maxBytes) return TOO_LARGE;
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return undefined;
+  if (new TextEncoder().encode(text).length > maxBytes) return TOO_LARGE;
   try {
     return JSON.parse(text);
   } catch {
@@ -120,18 +138,33 @@ export async function handleRequest(request, env) {
     } catch {
       chaveVapid = env.VAPID_PRIVATE_JWK ? 'invalida' : 'ausente';
     }
-    // grupos: "ok", "ausente" (banco D1 não ligado) ou "sem-tabelas" (falta aplicar a migração).
-    return json(200, { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid, grupos: await groupsHealth(env) });
+    // grupos e troca: "ok", "ausente" (banco D1 não ligado) ou "sem-tabelas" (falta aplicar a migração).
+    return json(200, {
+      ok: true, servico: 'biblia-viva-notificacoes', chaveVapid, grupos: await groupsHealth(env), troca: await transfersHealth(env),
+    });
   }
   const isGroupRoute = GROUP_ROUTES.includes(url.pathname);
-  if (!['/inscrever', '/cancelar'].includes(url.pathname) && !isGroupRoute) return json(404, { error: 'Não encontrado.' });
+  const isTransferRoute = TRANSFER_ROUTES.includes(url.pathname);
+  if (!['/inscrever', '/cancelar'].includes(url.pathname) && !isGroupRoute && !isTransferRoute) return json(404, { error: 'Não encontrado.' });
   // Só o próprio app (origens da lista) pode inscrever ou cancelar.
   if (!cors['Access-Control-Allow-Origin']) return json(403, { error: 'Origem não permitida.' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return json(405, { error: 'Método não permitido.' }, { ...cors, Allow: 'POST, OPTIONS' });
 
-  const body = await readJson(request);
-  if (body === undefined) return json(400, { error: 'Pedido inválido.' }, cors);
+  // Só "/troca/criar" leva os dados (corpo grande); as outras rotas da troca mandam poucos bytes.
+  const body = await readJson(request, url.pathname === '/troca/criar' ? TRANSFER_MAX_BODY : MAX_BODY_BYTES);
+  // Dados grandes demais na troca têm aviso próprio: o app sugere o backup em arquivo.
+  if (body === TOO_LARGE && url.pathname === '/troca/criar') {
+    return json(413, { error: 'Os dados passam do tamanho da troca. Use Exportar backup.', motivo: 'grande-demais' }, cors);
+  }
+  if (body === undefined || body === TOO_LARGE) return json(400, { error: 'Pedido inválido.' }, cors);
+
+  // Troca de aparelho (mesmo banco D1): as regras ficam em src/transfer.mjs.
+  if (isTransferRoute) {
+    const result = await handleTransferRequest(url.pathname, body, env, { ip: request.headers.get('CF-Connecting-IP') || '' });
+    const headers = result.body.esperar ? { ...cors, 'Retry-After': String(result.body.esperar) } : cors;
+    return json(result.status, result.body, headers);
+  }
 
   // Grupos de leitura (banco D1): as regras ficam em src/groups.mjs.
   if (isGroupRoute) {
@@ -245,16 +278,45 @@ export async function runSchedule({ env, scheduledTime, fetchImpl = fetch, log =
 }
 
 /**
- * Uma execução do cron: na rodada das 06:00 UTC, primeiro a limpeza dos grupos (1 pedido ao banco),
- * depois os avisos do horário. Uma falha na limpeza não impede os avisos.
+ * Limpeza da troca de aparelho numa rodada do cron (1 pedido ao banco). Uma falha só fica no log.
  * @param {object} env Variáveis.
  * @param {number} scheduledTime Horário da rodada.
- * @returns {Promise<object>} Resumo dos avisos.
+ * @returns {Promise<void>}
  */
-export async function runScheduled(env, scheduledTime) {
+async function cleanTransfers(env, scheduledTime) {
+  try {
+    const removed = await runTransferCleanup(env.GRUPOS, scheduledTime);
+    if (removed.trocas || removed.partes || removed.limites) {
+      console.log(JSON.stringify({ limpezaTroca: new Date(scheduledTime).toISOString(), ...removed }));
+    }
+  } catch (error) {
+    // Sem a migração 0002 a limpeza falha calada (a troca também fica desligada).
+    if (!/no such table/i.test(String(error?.message))) console.error('Falha na limpeza da troca', error);
+  }
+}
+
+/**
+ * Uma execução do cron:
+ * - no cron só de limpeza (TRANSFER_CLEANUP_CRON, opcional), só limpa a troca de aparelho;
+ * - nas rodadas de 30 minutos: limpa a troca (1 pedido ao banco), na rodada das 06:00 UTC também
+ *   os grupos (1 pedido), e depois manda os avisos do horário. Uma falha na limpeza não impede os avisos.
+ * @param {object} env Variáveis.
+ * @param {number} scheduledTime Horário da rodada.
+ * @param {string} [cron] Expressão do cron que disparou (vem do controller da Cloudflare).
+ * @returns {Promise<object|undefined>} Resumo dos avisos (nada no cron só de limpeza).
+ */
+export async function runScheduled(env, scheduledTime, cron = '') {
+  if (cron === TRANSFER_CLEANUP_CRON) {
+    if (env.GRUPOS) await cleanTransfers(env, scheduledTime);
+    return undefined;
+  }
   let reserved = 0;
+  if (env.GRUPOS) {
+    reserved += 1;
+    await cleanTransfers(env, scheduledTime);
+  }
   if (env.GRUPOS && isCleanupSlot(scheduledTime)) {
-    reserved = 1;
+    reserved += 1;
     try {
       const removed = await runGroupCleanup(env.GRUPOS, scheduledTime);
       console.log(JSON.stringify({ limpezaGrupos: new Date(scheduledTime).toISOString(), ...removed }));
@@ -275,6 +337,6 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runScheduled(env, controller.scheduledTime));
+    ctx.waitUntil(runScheduled(env, controller.scheduledTime, controller.cron));
   },
 };

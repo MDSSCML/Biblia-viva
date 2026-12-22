@@ -1,6 +1,6 @@
 # Servidor de notificações da Bíblia Viva
 
-Este servidor é um Cloudflare Worker gratuito. Ele envia a notificação diária "Hora da Palavra" no horário que cada pessoa escolheu no app e guarda os **grupos de leitura** (veja [Grupos de leitura](#grupos-de-leitura-banco-d1)).
+Este servidor é um Cloudflare Worker gratuito. Ele envia a notificação diária "Hora da Palavra" no horário que cada pessoa escolheu no app guarda os **grupos de leitura** (veja [Grupos de leitura](#grupos-de-leitura-banco-d1)) e faz a ponte da **troca de aparelho** (veja [Trocar de aparelho](#trocar-de-aparelho-mesmo-banco-d1)).
 
 ## Como funciona
 
@@ -18,6 +18,9 @@ Este servidor é um Cloudflare Worker gratuito. Ele envia a notificação diári
 - `src/webpush.mjs`: a assinatura VAPID e o envio.
 - `src/groups.mjs`: as rotas dos grupos de leitura (`/grupos/...`) e a limpeza diária dos grupos parados.
 - `migrations/0001_grupos.sql`: as tabelas dos grupos no banco D1.
+- `src/transfer.mjs`: as rotas da troca de aparelho (`/troca/...`) e a limpeza dos códigos vencidos.
+- `migrations/0002_trocas.sql`: as tabelas da troca de aparelho no mesmo banco.
+- `../src/transfer-rules.mjs`: regras da troca usadas pelo app e pelo Worker.
 - `../src/group-rules.mjs`: regras dos grupos usadas pelo app e pelo Worker (por isso o `deploy` roda de dentro do repositório inteiro).
 - `tools/gerar-chaves-vapid.mjs`: gera as chaves.
 - `wrangler.toml`: a configuração.
@@ -184,6 +187,64 @@ Todas são `POST` com JSON, só das origens de `ALLOWED_ORIGINS`, com no máximo
 | `/grupos/plano` | troca o plano do grupo quando o anterior terminou (só quem criou) |
 | `/grupos/resumo` | resumo curto para a notificação do dia ("Bia e Ana já leram hoje.") |
 
+## Trocar de aparelho (mesmo banco D1)
+
+O botão **Trocar de aparelho** (no rodapé do app) leva tudo de um aparelho para outro com um código de 8 letras e números, válido por 15 minutos. Usa o mesmo banco D1 dos grupos (`biblia-viva-grupos`), em três tabelas novas.
+
+**O servidor não consegue ler nada.** O aparelho antigo embaralha os dados (AES-GCM, com uma chave tirada do código por PBKDF2) e manda só o resultado. O código em si **nunca** sai do aparelho: o servidor recebe um identificador de 64 caracteres que também sai do código, mas que não deixa voltar a ele. O aparelho novo, com o mesmo código, busca e desembaralha.
+
+**O que fica guardado, e por quanto tempo:**
+- `trocas`: o identificador, o hash do "token" do aparelho que gerou (para ele trocar ou cancelar o código), tamanho, quando foi criada e quando vence.
+- `trocas_partes`: os dados embaralhados, em pedaços de até 90 mil caracteres (cada comando SQL do D1 aceita até 100 KB).
+- `trocas_limites`: o hash SHA-256 do endereço de internet de quem pede, com quantos códigos errados e quantos códigos novos ele fez nos últimos 15 minutos. Serve de freio contra quem tenta adivinhar códigos.
+
+**Quando é apagado:**
+- Os dados saem **na hora** em que o aparelho novo busca (o código só serve uma vez). Gerar outro código ou tocar em **Cancelar este código** também apaga o anterior na hora.
+- Se ninguém buscar, o código vence em 15 minutos e o registro inteiro sai na limpeza seguinte: ela roda sempre que alguém gera um código e em toda rodada das notificações (de 30 em 30 minutos). Ou seja, no pior caso, uns 30 minutos depois de vencer.
+- Os freios por endereço saem assim que a janela de 15 minutos fecha (na mesma limpeza).
+- O D1 tem a "Viagem no tempo" (Time Travel): por 7 dias, a Cloudflare guarda o histórico de mudanças do banco para você poder voltar atrás. Esse histórico não conta no espaço do plano, e o que ele guarda continua embaralhado.
+
+### Ligar a troca (uma vez só)
+
+Precisa dos grupos já ligados (o bloco `[[d1_databases]]` no `wrangler.toml`). Rode no PowerShell, dentro da pasta `notificacoes`:
+
+```powershell
+npx wrangler d1 migrations apply biblia-viva-grupos --remote
+```
+
+Responda **y**. Deve aparecer a linha com `0002_trocas.sql` e ✅ (a `0001` já foi aplicada antes e não roda de novo). Depois:
+
+```powershell
+npx wrangler deploy
+```
+
+**Conferir:** abra o endereço do Worker. Deve aparecer `"troca":"ok"`.
+- **`ausente`:** não há banco D1 ligado (veja "Ligar os grupos").
+- **`sem-tabelas`:** faltou o `migrations apply` acima.
+
+No app não há nada para configurar: o botão aparece sozinho quando o `workerUrl` de `src/notify-config.mjs` está preenchido.
+
+**Limpeza mais rápida (opcional):** para o código vencido sair em até 5 minutos (em vez de até 30), acrescente `"*/5 * * * *"` na linha `crons` do `wrangler.toml` e rode `npx wrangler deploy`:
+
+```toml
+crons = ["*/30 * * * *", "*/5 * * * *"]
+```
+
+Essa rodada de 5 minutos só faz a limpeza da troca (não manda notificação). São 288 execuções por dia, bem dentro do gratuito.
+
+### Rotas da troca
+
+Todas são `POST` com JSON, só das origens de `ALLOWED_ORIGINS`. Só `/troca/criar` aceita corpo grande (até uns 1,8 milhão de caracteres embaralhados); as outras, poucos bytes.
+
+| Rota | Manda | O que faz |
+|---|---|---|
+| `/troca/criar` | `id`, `dono`, `dados` | guarda os dados embaralhados por 15 minutos; apaga o código anterior do mesmo aparelho; no máximo 10 códigos novos por endereço a cada 15 minutos |
+| `/troca/buscar` | `id` | devolve os dados embaralhados e apaga na hora; no máximo 10 códigos errados por endereço a cada 15 minutos |
+| `/troca/situacao` | `id`, `dono` | `aguardando` (com `expira`), `recebido`, `vencido` ou `encerrado`; o aparelho antigo pergunta a cada 4 segundos enquanto a janela está aberta |
+| `/troca/cancelar` | `dono` | apaga o código do aparelho |
+
+Respostas de erro trazem `motivo`: `nao-encontrado` (404), `usado`, `vencido` ou `incompleto` (410), `repetido` (409), `grande-demais` (413), `muitos-codigos` ou `muitas-tentativas` (429, com `esperar` em segundos e o cabeçalho `Retry-After`), `indisponivel` ou `limite` (503).
+
 ## Mudanças depois
 
 - **Novo site ou outro endereço:** inclua a origem em `ALLOWED_ORIGINS` no `wrangler.toml` e rode `npx wrangler deploy`.
@@ -198,7 +259,7 @@ Crie o arquivo `notificacoes/.dev.vars` com a chave privada entre aspas simples.
 VAPID_PRIVATE_JWK=A_CHAVE_PRIVADA_DE_43_CARACTERES
 ```
 
-Para os grupos de leitura, crie as tabelas no banco local (uma vez só; fica em `notificacoes/.wrangler`, fora do Git):
+Para os grupos de leitura e a troca de aparelho, crie as tabelas no banco local (uma vez só; fica em `notificacoes/.wrangler`, fora do Git):
 
 ```powershell
 npx wrangler d1 migrations apply biblia-viva-grupos --local
@@ -212,7 +273,7 @@ npm run dev
 
 Para disparar uma rodada na hora, abra `http://localhost:8787/__scheduled?cron=*/30+*+*+*+*`. No app local (`node server.mjs`), use `workerUrl: 'http://localhost:8787'`.
 
-Os testes automáticos do Worker ficam na raiz do app: `node --test test\notificacoes.test.mjs test\grupos-servidor.test.mjs`.
+Os testes automáticos do Worker ficam na raiz do app: `node --test test\notificacoes.test.mjs test\grupos-servidor.test.mjs test\troca-servidor.test.mjs`.
 
 ## Limites do plano gratuito
 
@@ -221,7 +282,8 @@ Os testes automáticos do Worker ficam na raiz do app: `node --test test\notific
 - **Pontualidade:** o aviso sai nos minutos 00 e 30, às vezes com segundos ou poucos minutos de atraso. No modo de economia de bateria, o celular pode atrasar a entrega.
 - **Som:** é o som de notificação do celular. No silencioso ou no "Não perturbe", a notificação aparece sem som.
 - **Grupos de leitura (D1):** o gratuito dá 5 milhões de linhas lidas e 100 mil linhas gravadas por dia, e 500 MB por banco. Num grupo cheio (30 pessoas), abrir a tela do grupo lê algumas centenas de linhas e marcar uma leitura grava menos de 10 (os índices contam). Dá para milhares de pessoas lendo todo dia. Se um dia o limite for atingido, os grupos param até a meia-noite UTC (21:00 em Brasília) e o app mostra "O servidor dos grupos chegou ao limite de uso de hoje"; a leitura feita nesse meio-tempo fica guardada no aparelho e vai depois.
-- **Pedidos ao Worker:** 100 mil por dia no gratuito, somando notificações e grupos. Abrir a tela do grupo faz 1 pedido; o app espera 20 segundos entre uma atualização automática e outra.
+- **Troca de aparelho (D1):** gerar um código grava poucas linhas (os dados de um aparelho comum cabem em 1 a 3 pedaços) e buscar apaga tudo. O espaço usado volta a zero depois de cada troca; mesmo com muita gente trocando ao mesmo tempo, fica longe dos 500 MB do banco.
+- **Pedidos ao Worker:** 100 mil por dia no gratuito, somando notificações, grupos e troca. Abrir a tela do grupo faz 1 pedido; o app espera 20 segundos entre uma atualização automática e outra.
 
 ## Segurança
 
@@ -229,4 +291,5 @@ Os testes automáticos do Worker ficam na raiz do app: `node --test test\notific
 - O Worker aceita inscrições só de origens permitidas (`ALLOWED_ORIGINS`) e só com endereços dos serviços de notificação conhecidos, em https. Isso impede que ele seja usado para chamar outros sites.
 - Para mudar ou cancelar uma inscrição, é preciso o "auth" do próprio aparelho.
 - Um programa fora do navegador consegue imitar a origem. No pior caso, ele gasta gravações do KV, mas não envia nada a ninguém que não tenha ativado a notificação.
+- **Troca de aparelho:** os dados vão embaralhados com uma chave que só os dois aparelhos conhecem (o código). Um código tem 31⁸ ≈ 850 bilhões de combinações, vale 15 minutos e uma vez só, e cada endereço tem no máximo 10 erros a cada 15 minutos: adivinhar é inviável. Quem lê o banco vê só dados embaralhados.
 - **Grupos:** o código do convite (8 letras e números, sem os que se confundem) só deixa ver o nome do grupo e os apelidos, e entrar. Todo o resto pede a chave do membro (32 bytes aleatórios); o banco guarda só o hash dela. Apelidos e nomes de grupo não aceitam links, e-mails nem números de telefone. Cada rota aceita só os campos esperados.

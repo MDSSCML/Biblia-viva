@@ -1,5 +1,9 @@
 // Marca-texto: a conferência das marcações de um backup fica no módulo delas.
 import { validateHighlights } from './highlights.mjs';
+// Ofensiva, capítulos lidos e preferências também vão no backup (e na troca de aparelho).
+import { normalizePreferences } from './preferences.mjs';
+import { normalizeReadingLog } from './reading-log.mjs';
+import { normalizeStreak } from './streak.mjs';
 
 /**
  * Normaliza texto para que buscas não dependam de acentos, caixa ou espaços.
@@ -695,8 +699,9 @@ export async function shareVerseContent(text, image, { shareImage, share, copy }
  * Valida e normaliza os dados de um backup, sem alterar o armazenamento.
  * @param {unknown} value Conteúdo JSON importado.
  * @param {string[]|null} availableBookIds Livros conhecidos, quando já carregados.
- * @returns {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: {bookId: string, chapter: number}|null, highlights?: Record<string, object>}}
- *   highlights só vem quando o backup tem marca-texto (backups antigos não têm; quem importa decide o que fazer).
+ * @returns {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: {bookId: string, chapter: number}|null, highlights?: Record<string, object>, streak?: object, readingLog?: object, preferences?: object}}
+ *   highlights, streak, readingLog e preferences só vêm quando o backup tem (backups antigos não têm;
+ *   quem importa mantém o que já existe no aparelho).
  */
 export function validateBackup(value, availableBookIds = null) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1) {
@@ -767,12 +772,56 @@ export function validateBackup(value, availableBookIds = null) {
     ...(value.group && typeof value.group === 'object' && !Array.isArray(value.group) ? { group: value.group } : {}),
     // Marca-texto (backups novos): conferido aqui mesmo, com rigor; um item inválido recusa o arquivo.
     ...(value.highlights !== undefined ? { highlights: validateHighlights(value.highlights, availableBookIds) } : {}),
+    // Ofensiva e capítulos lidos (backups novos): formato errado recusa; itens estranhos são descartados.
+    ...(value.streak !== undefined ? { streak: checkVersioned(value.streak, normalizeStreak, 'O backup contém uma ofensiva inválida.') } : {}),
+    ...(value.readingLog !== undefined ? {
+      readingLog: onlyKnownBooks(
+        checkVersioned(value.readingLog, normalizeReadingLog, 'O backup contém capítulos lidos inválidos.'),
+        availableBookIds,
+      ),
+    } : {}),
+    // Preferências (tema, letra, modo simples, conversa, voz): valor inválido só fica de fora.
+    ...(value.preferences !== undefined ? { preferences: checkPreferences(value.preferences) } : {}),
   };
 }
 
 /**
+ * Confere um bloco com "version: 1" (ofensiva, capítulos lidos) e passa pelo normalizador dele.
+ * @param {unknown} value Bloco do backup.
+ * @param {(raw: unknown) => object} normalize Normalizador do módulo.
+ * @param {string} message Mensagem se o formato não servir.
+ * @returns {object} Bloco normalizado.
+ */
+function checkVersioned(value, normalize, message) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1) throw new TypeError(message);
+  return normalize(value);
+}
+
+/**
+ * Tira do registro de capítulos lidos os livros que este app não conhece.
+ * @param {{version: 1, chapters: Record<string, object>}} log Registro normalizado.
+ * @param {string[]|null} availableBookIds Livros conhecidos (null = não conferir).
+ * @returns {{version: 1, chapters: Record<string, object>}} Registro.
+ */
+function onlyKnownBooks(log, availableBookIds) {
+  if (!availableBookIds) return log;
+  const chapters = Object.fromEntries(Object.entries(log.chapters).filter(([key]) => availableBookIds.includes(key.split('.')[0])));
+  return { ...log, chapters };
+}
+
+/**
+ * Confere as preferências do backup (precisa ser um objeto; o conteúdo é filtrado).
+ * @param {unknown} value Preferências.
+ * @returns {object} Preferências válidas.
+ */
+function checkPreferences(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('O backup contém preferências inválidas.');
+  return normalizePreferences(value);
+}
+
+/**
  * Cria uma representação de backup independente do estado mutável da aplicação.
- * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null, highlights?: Record<string, object>}} data Dados locais.
+ * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null, highlights?: Record<string, object>, streak?: object, readingLog?: object, preferences?: object}} data Dados locais.
  * @param {string} exportedAt Data/hora do backup.
  * @returns {object} Objeto pronto para serialização JSON.
  */
@@ -788,6 +837,10 @@ export function createBackup(data, exportedAt = new Date().toISOString()) {
     ...(data.group ? { group: JSON.parse(JSON.stringify(data.group)) } : {}),
     // Marca-texto: sai sempre que o app manda (mesmo vazio, para a importação saber que "não há marcas").
     ...(data.highlights ? { highlights: JSON.parse(JSON.stringify(data.highlights)) } : {}),
+    // Ofensiva, capítulos lidos (mapa da leitura) e preferências do aparelho.
+    ...(data.streak ? { streak: JSON.parse(JSON.stringify(data.streak)) } : {}),
+    ...(data.readingLog ? { readingLog: JSON.parse(JSON.stringify(data.readingLog)) } : {}),
+    ...(data.preferences ? { preferences: { ...data.preferences } } : {}),
   };
 }
 

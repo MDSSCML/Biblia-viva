@@ -180,9 +180,9 @@ test('app: marca guardada junto com favoritos, sem apagar ao salvar outra coisa'
   assert.match(app, /\[STORAGE_KEYS\.highlights\]: 'highlights'/);
   // Importar: backup antigo (sem marcas) mantém as atuais.
   assert.match(app, /const highlights = backup\.highlights \?\? state\.highlights;/);
-  assert.match(app, /persistSnapshot\(localStorage, DATA_STORAGE_KEY, \{ version: 1, \.\.\.backup, highlights \}\);/);
-  // Exportar leva as marcas.
-  assert.match(app, /highlights: state\.highlights,\s*\}\);/);
+  assert.match(app, /\.\.\.\(Object\.keys\(highlights\)\.length > 0 \? \{ highlights \} : \{\}\),\s*\}\);/);
+  // Exportar (e a troca de aparelho, que usa o mesmo backup) leva as marcas.
+  assert.match(app, /function buildLocalBackup\(\) \{[\s\S]*?highlights: state\.highlights,[\s\S]*?\}\);\r?\n\}/);
   // O texto marcado entra com textContent dentro de <mark> (nada vira HTML).
   assert.match(app, /const mark = document\.createElement\('mark'\);\s*mark\.className = 'verse-mark';/);
   assert.doesNotMatch(app.slice(app.indexOf('function renderVerseText('), app.indexOf('function createHighlightButton(')), /innerHTML/);

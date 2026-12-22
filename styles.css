@@ -9664,3 +9664,339 @@ button.verse-number:focus-visible {
   background: var(--mark-color);
   color: var(--mark-ink);
 }
+
+/* ==========================================================================
+   Troca de aparelho (janela #transfer-dialog; lógica em app.mjs e src/device-transfer.mjs)
+   ========================================================================== */
+
+/* Rodapé com mais botões (modo simples, troca, backup): quebra entre os grupos, nunca no meio de um botão. */
+.main-footer {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.main-footer > span,
+.simple-mode-footer,
+.backup-actions .text-button {
+  white-space: nowrap;
+}
+.transfer-view[hidden],
+.transfer-message[hidden],
+.transfer-error[hidden],
+.transfer-replace[hidden],
+#transfer-replace[hidden] {
+  display: none;
+}
+
+.transfer-intro,
+.transfer-label {
+  margin: 16px 0 12px;
+  color: #3f4a42;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.transfer-label {
+  font-weight: 650;
+}
+
+.transfer-message {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: #2f4a3c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.transfer-message.is-error {
+  background: #f7e7e5;
+  color: #7f3a33;
+}
+
+/* Duas escolhas grandes: aparelho antigo e aparelho novo. */
+.transfer-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.transfer-choice {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 44px 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper) no-repeat right 16px center / 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23355d4b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.transfer-choice:hover {
+  border-color: #b9cbbd;
+  background-color: #f6f9f5;
+}
+
+.transfer-choice:focus-visible,
+.transfer-input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.transfer-choice-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.transfer-choice-text {
+  color: #5d6459;
+  font-size: 14px;
+}
+
+.transfer-note,
+.transfer-privacy,
+.transfer-help {
+  margin: 12px 0 0;
+  color: #5d6459;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.transfer-list {
+  margin: 0 0 4px;
+  padding-left: 22px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.transfer-main {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+}
+
+.transfer-back {
+  display: block;
+  margin: 10px auto 0;
+}
+
+/* O código: grande, espaçado, fácil de ler em voz alta e de copiar à mão. */
+.transfer-code {
+  margin: 4px 0 0;
+  padding: 16px 10px;
+  border: 2px dashed #c9d6cb;
+  border-radius: 14px;
+  background: #f6f9f5;
+  color: #20362b;
+  font-family: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, "Courier New", monospace;
+  font-size: clamp(30px, 9vw, 40px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  user-select: all;
+}
+
+.transfer-countdown {
+  margin: 8px 0 0;
+  color: #5d6459;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* "Esperando o outro aparelho…" com um pontinho que pulsa devagar. */
+.transfer-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.transfer-wait::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: transfer-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes transfer-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transfer-wait::before {
+    animation: none;
+  }
+}
+
+.transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  margin-top: 14px;
+}
+
+.transfer-steps {
+  margin: 16px 0 0;
+  padding: 12px 14px 12px 32px;
+  border-radius: 12px;
+  background: #f6f2e8;
+  color: #4b4f45;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Campo do código no aparelho novo. */
+.transfer-input {
+  width: 100%;
+  height: 58px;
+  padding: 0 12px;
+  border: 1px solid #cfd6cc;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, "Courier New", monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.transfer-input::placeholder {
+  color: #b8bcb3;
+  font-weight: 500;
+}
+
+.transfer-input[aria-invalid="true"] {
+  border-color: #c9837b;
+}
+
+.transfer-error {
+  margin: 8px 0 0;
+  color: #8f3b33;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.transfer-warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e7d8b8;
+  border-radius: 10px;
+  background: #fff8e9;
+  color: #684f2c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.transfer-done-title {
+  margin: 18px 0 6px;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.transfer-done-text {
+  margin: 0;
+  color: #4b4f45;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#transfer-title:focus {
+  outline: none;
+}
+
+/* Modo noturno. */
+:root[data-theme="dark"] .transfer-intro,
+:root[data-theme="dark"] .transfer-label,
+:root[data-theme="dark"] .transfer-list,
+:root[data-theme="dark"] .transfer-done-title {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .transfer-note,
+:root[data-theme="dark"] .transfer-privacy,
+:root[data-theme="dark"] .transfer-help,
+:root[data-theme="dark"] .transfer-countdown,
+:root[data-theme="dark"] .transfer-choice-text,
+:root[data-theme="dark"] .transfer-done-text {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .transfer-message {
+  background: var(--green-soft);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .transfer-message.is-error,
+:root[data-theme="dark"] .transfer-error {
+  background: transparent;
+  color: #f0a39a;
+}
+
+:root[data-theme="dark"] .transfer-message.is-error {
+  background: rgba(196, 92, 80, 0.16);
+}
+
+:root[data-theme="dark"] .transfer-choice {
+  border-color: var(--night-border);
+  background-color: var(--night-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fc3a2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .transfer-choice:hover {
+  border-color: #4a5a50;
+  background-color: var(--night-hover);
+}
+
+:root[data-theme="dark"] .transfer-code {
+  border-color: #3d5045;
+  background: #1c2520;
+  color: #e3efe6;
+}
+
+:root[data-theme="dark"] .transfer-wait {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .transfer-steps {
+  background: #222924;
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .transfer-input {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .transfer-input::placeholder {
+  color: #5d665f;
+}
+
+:root[data-theme="dark"] .transfer-warning {
+  border-color: #5a4a2c;
+  background: #2a2419;
+  color: #e9d3a6;
+}

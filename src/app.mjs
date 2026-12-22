@@ -145,6 +145,24 @@ import {
   setHighlight,
 } from './highlights.mjs';
 import { SIMPLE_MODE_ON, SIMPLE_MODE_STORAGE_KEY, resolveSimpleMode, simpleModeValue } from './simple-mode.mjs';
+// Troca de aparelho (código, embaralhamento e servidor) e preferências que vão no backup.
+import {
+  TransferError,
+  codeFormatMessage,
+  createTransferApi,
+  deriveTransferKeys,
+  describeTransfer,
+  describeWait,
+  formatCountdown,
+  formatTransferCode,
+  generateOwnerToken,
+  generateTransferCode,
+  normalizeTransferCode,
+  openTransfer,
+  sealTransfer,
+} from './device-transfer.mjs';
+import { TRANSFER_TTL_MS } from './transfer-rules.mjs';
+import { applyPreferences, collectPreferences } from './preferences.mjs';
 import {
   MAX_FREEZES,
   dateKey,
@@ -406,6 +424,35 @@ const elements = {
   simpleModeSwitch: document.querySelector('#simple-mode-switch'),
   simpleModeState: document.querySelector('#simple-mode-state'),
   simpleModeFooter: document.querySelector('#simple-mode-footer'),
+  // Troca de aparelho: botão do rodapé e a janela (uma parte para cada passo).
+  transferOpen: document.querySelector('#transfer-open'),
+  transferDialog: document.querySelector('#transfer-dialog'),
+  transferTitle: document.querySelector('#transfer-title'),
+  transferMessage: document.querySelector('#transfer-message'),
+  transferStart: document.querySelector('#transfer-start'),
+  transferSend: document.querySelector('#transfer-send'),
+  transferSendList: document.querySelector('#transfer-send-list'),
+  transferGenerate: document.querySelector('#transfer-generate'),
+  transferCodeView: document.querySelector('#transfer-code-view'),
+  transferCode: document.querySelector('#transfer-code'),
+  transferCountdown: document.querySelector('#transfer-countdown'),
+  transferWait: document.querySelector('#transfer-wait'),
+  transferCopy: document.querySelector('#transfer-copy'),
+  transferNew: document.querySelector('#transfer-new'),
+  transferCancel: document.querySelector('#transfer-cancel'),
+  transferReceive: document.querySelector('#transfer-receive'),
+  transferInput: document.querySelector('#transfer-input'),
+  transferInputError: document.querySelector('#transfer-input-error'),
+  transferFetch: document.querySelector('#transfer-fetch'),
+  transferConfirm: document.querySelector('#transfer-confirm'),
+  transferConfirmList: document.querySelector('#transfer-confirm-list'),
+  transferReplace: document.querySelector('#transfer-replace'),
+  transferApply: document.querySelector('#transfer-apply'),
+  transferDiscard: document.querySelector('#transfer-discard'),
+  transferDone: document.querySelector('#transfer-done'),
+  transferDoneTitle: document.querySelector('#transfer-done-title'),
+  transferDoneText: document.querySelector('#transfer-done-text'),
+  transferDoneAction: document.querySelector('#transfer-done-action'),
   // Planos de leitura.
   planHome: document.querySelector('#plan-home'),
   plansCatalog: document.querySelector('#plans-catalog'),
@@ -802,6 +849,20 @@ const state = {
   // Mapa da leitura: resumo desenhado, livro aberto na janela de capítulos e versão que descarta desenhos atrasados.
   map: { summary: null, bookId: null, version: 0 },
   // Grupo de leitura. data: estado guardado (src/group.mjs); panel: tela aberta na seção dos planos.
+  // Troca de aparelho: passo aberto na janela, código ativo deste aparelho e dados recebidos.
+  transfer: {
+    enabled: false,
+    api: null,
+    view: 'inicio',
+    busy: false,
+    // Código gerado aqui: {code, id, expira, situacao}. Fica guardado para a janela reabrir nele.
+    active: null,
+    // Dados que chegaram de outro aparelho, já conferidos, esperando a confirmação.
+    incoming: null,
+    pollTimer: 0,
+    tickTimer: 0,
+    polling: false,
+  },
   group: {
     enabled: false,
     ready: Promise.resolve(),
@@ -1061,6 +1122,8 @@ function persistValue(key, value) {
  * @returns {void}
  */
 function showStatus(message, isError = false) {
+  // Um erro novo vale mais que o aviso deixado antes de recarregar (ele não passa por cima depois).
+  if (isError) pendingReloadNotice = null;
   elements.status.textContent = message;
   elements.status.hidden = !message;
   elements.status.classList.toggle('is-error', isError);
@@ -4076,13 +4139,15 @@ function createEmptyState(message) {
 }
 
 /**
- * Gera um arquivo JSON com todas as coleções locais e a posição atual.
- * @returns {void}
+ * Junta tudo o que é da pessoa neste aparelho num backup (o mesmo formato do arquivo e da troca
+ * de aparelho): favoritos, anotações, marcas, planos, grupo, posição, ofensiva, capítulos lidos e
+ * preferências.
+ * @returns {object} Backup (createBackup).
  */
-function exportLocalBackup() {
+function buildLocalBackup() {
   // O formato antigo guardava os dias do plano de 7 dias: continua saindo, do plano "Sete dias de esperança".
   const legacy = state.plans.data.progress['esperanca-7'];
-  const backup = createBackup({
+  return createBackup({
     favorites: state.favorites,
     notes: state.notes,
     completedDays: legacy ? Array.from({ length: Math.min(legacy.done, 7) }, (_, index) => index + 1) : state.completedDays,
@@ -4092,7 +4157,19 @@ function exportLocalBackup() {
     group: groupBackup(state.group.data),
     // Marca-texto: sai sempre (vazio quer dizer "sem marcas" para quem importar).
     highlights: state.highlights,
+    // Ofensiva, capítulos lidos (mapa da leitura) e preferências (tema, letra, modo simples, voz).
+    streak: state.streak,
+    readingLog: getReadingLog(),
+    preferences: collectPreferences(localStorage),
   });
+}
+
+/**
+ * Gera um arquivo JSON com todas as coleções locais e a posição atual.
+ * @returns {void}
+ */
+function exportLocalBackup() {
+  const backup = buildLocalBackup();
   const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
@@ -4109,21 +4186,135 @@ function exportLocalBackup() {
 }
 
 /**
+ * Confere um backup (do arquivo ou da troca de aparelho) antes de qualquer gravação.
+ * @param {unknown} parsed Conteúdo já lido do JSON.
+ * @returns {Promise<object>} Backup conferido (validateBackup).
+ */
+async function prepareBackup(parsed) {
+  const availableBookIds = state.books.length ? state.books.map((book) => book.id) : null;
+  const backup = validateBackup(parsed, availableBookIds);
+  if (backup.position && state.books.length) {
+    const chapters = await getChapters(backup.position.bookId);
+    if (!chapters.some((item) => Number(item.chapter) === backup.position.chapter)) {
+      throw new TypeError('O backup aponta para um capítulo que não existe.');
+    }
+  }
+  return backup;
+}
+
+/**
+ * Grava um backup conferido neste aparelho, substituindo os dados locais. O que o backup não traz
+ * (backup antigo sem marcas, ofensiva ou preferências) fica como está. Quem chama recarrega a
+ * página depois (reloadWithNotice), para cada parte do app ler os dados novos do zero.
+ * @param {object} backup Backup de prepareBackup.
+ * @returns {Promise<void>}
+ */
+async function applyBackup(backup) {
+  closeHighlightPalette();
+  // Marca-texto: as do backup; backup antigo (sem o campo) mantém as marcas atuais.
+  const highlights = backup.highlights ?? state.highlights;
+  // Uma única chamada setItem substitui tudo ou deixa o snapshot anterior intacto.
+  persistSnapshot(localStorage, DATA_STORAGE_KEY, {
+    version: 1,
+    favorites: backup.favorites,
+    notes: backup.notes,
+    completedDays: backup.completedDays,
+    position: backup.position,
+    ...(Object.keys(highlights).length > 0 ? { highlights } : {}),
+  });
+  state.favorites = backup.favorites;
+  state.notes = backup.notes;
+  state.completedDays = backup.completedDays;
+  state.position = backup.position;
+  state.highlights = highlights;
+  // Planos: os do backup; backup antigo (sem planos) traz só os dias do plano de 7 dias.
+  await state.plans.ready;
+  const importedPlans = backup.plans
+    ? normalizePlanState(backup.plans, state.plans.list)
+    : migrateLegacyProgress(emptyPlanState(), backup.completedDays, state.plans.list, planToday());
+  await savePlans({ ...importedPlans, notifyMode: backup.plans ? importedPlans.notifyMode : state.plans.data.notifyMode });
+  // Grupo de leitura do backup (backup sem grupo não tira ninguém do grupo atual).
+  await state.group.ready;
+  const importedGroup = backup.group ? normalizeGroupState(backup.group) : null;
+  if (state.group.enabled && isInGroup(importedGroup)) {
+    await saveGroup({ ...importedGroup, pendentes: [], visao: null, visaoEm: null });
+  }
+  // Ofensiva, capítulos lidos e preferências (backups novos e troca de aparelho).
+  if (backup.streak) {
+    state.streak = backup.streak;
+    saveStreak();
+  }
+  if (backup.readingLog) {
+    state.readingLog = backup.readingLog;
+    saveReadingLog();
+  }
+  if (backup.preferences) {
+    applyPreferences(localStorage, backup.preferences);
+  }
+}
+
+/** Chave do aviso que aparece depois de recarregar (importação e troca de aparelho). */
+const RELOAD_NOTICE_KEY = 'biblia-viva:aviso-recarga';
+
+/**
+ * Recarrega a página e mostra um aviso quando ela voltar.
+ * @param {string} message Aviso.
+ * @returns {void}
+ */
+function reloadWithNotice(message) {
+  try {
+    sessionStorage.setItem(RELOAD_NOTICE_KEY, message);
+  } catch {
+    // Sem sessionStorage: recarrega sem o aviso.
+  }
+  window.location.reload();
+}
+
+/**
+ * Tira o aviso deixado antes de recarregar (lido uma vez, logo ao abrir).
+ * @returns {string|null} Aviso.
+ */
+function takeReloadNotice() {
+  try {
+    const message = globalThis.sessionStorage?.getItem(RELOAD_NOTICE_KEY) ?? null;
+    globalThis.sessionStorage?.removeItem(RELOAD_NOTICE_KEY);
+    return message;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Aviso de "importado"/"chegou do outro aparelho" esperando a primeira carga terminar.
+ * Sai sem aparecer se, nesse meio tempo, a pessoa fizer outra importação ou aparecer um erro.
+ */
+let pendingReloadNotice = takeReloadNotice();
+
+/**
+ * Mostra o aviso deixado antes de recarregar (uma vez).
+ * @returns {void}
+ */
+function showReloadNotice() {
+  const message = pendingReloadNotice;
+  pendingReloadNotice = null;
+  if (message) {
+    showStatus(message);
+    // O navegador volta a página para onde estava (o rodapé): sobe até o aviso.
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+}
+
+/**
  * Valida o arquivo inteiro antes da confirmação e da única gravação no armazenamento.
  * @param {File} file Arquivo selecionado pela pessoa usuária.
  * @returns {Promise<void>}
  */
 async function importLocalBackup(file) {
+  // Uma importação nova: o aviso da anterior (se ainda não apareceu) não serve mais.
+  pendingReloadNotice = null;
   try {
     const parsed = JSON.parse(await file.text());
-    const availableBookIds = state.books.map((book) => book.id);
-    const backup = validateBackup(parsed, availableBookIds);
-    if (backup.position) {
-      const chapters = await getChapters(backup.position.bookId);
-      if (!chapters.some((item) => Number(item.chapter) === backup.position.chapter)) {
-        throw new TypeError('O backup aponta para um capítulo que não existe.');
-      }
-    }
+    const backup = await prepareBackup(parsed);
 
     const summary = [
       `Favoritos: ${backup.favorites.length}`,
@@ -4140,38 +4331,8 @@ async function importLocalBackup(file) {
       return;
     }
 
-    // Marca-texto: as do backup; backup antigo (sem o campo) mantém as marcas atuais.
-    const highlights = backup.highlights ?? state.highlights;
-    // Uma única chamada setItem substitui tudo ou deixa o snapshot anterior intacto.
-    persistSnapshot(localStorage, DATA_STORAGE_KEY, { version: 1, ...backup, highlights });
-    closeHighlightPalette();
-    state.favorites = backup.favorites;
-    state.notes = backup.notes;
-    state.completedDays = backup.completedDays;
-    state.position = backup.position;
-    state.highlights = highlights;
-    renderFavorites();
-    renderHighlights();
-    // Planos: os do backup; backup antigo (sem planos) traz só os dias do plano de 7 dias.
-    await state.plans.ready;
-    const importedPlans = backup.plans
-      ? normalizePlanState(backup.plans, state.plans.list)
-      : migrateLegacyProgress(emptyPlanState(), backup.completedDays, state.plans.list, planToday());
-    await savePlans({ ...importedPlans, notifyMode: backup.plans ? importedPlans.notifyMode : state.plans.data.notifyMode });
-    // Grupo de leitura do backup (backup sem grupo não tira ninguém do grupo atual).
-    await state.group.ready;
-    const importedGroup = backup.group ? normalizeGroupState(backup.group) : null;
-    if (state.group.enabled && isInGroup(importedGroup)) {
-      await saveGroup({ ...importedGroup, pendentes: [], visao: null, visaoEm: null });
-      refreshGroup({ force: true });
-    }
-
-    if (backup.position) {
-      await loadChapter(backup.position.bookId, backup.position.chapter, { persistPosition: false });
-    } else {
-      renderChapter();
-    }
-    showStatus('Backup importado; os dados locais anteriores foram substituídos.');
+    await applyBackup(backup);
+    reloadWithNotice('Backup importado; os dados locais anteriores foram substituídos.');
   } catch (error) {
     console.error('[storage] Falha ao importar o backup.', error);
     let message = error.message || 'Não foi possível importar o backup. Seus dados não foram alterados.';
@@ -5311,6 +5472,495 @@ function initializeTextSize() {
       applyTextSize(resolveTextSize(event.newValue));
     }
   });
+}
+
+/* ===================== Troca de aparelho ===================== */
+
+/** Onde o aparelho antigo guarda o código ativo e o token dele (para a janela reabrir no código). */
+const TRANSFER_STORAGE_KEY = 'biblia-viva:troca-v1';
+/** De quanto em quanto tempo o aparelho antigo pergunta se o novo já recebeu. */
+const TRANSFER_POLL_MS = 4000;
+
+/**
+ * Lê o que o aparelho guardou da troca: o token (sempre o mesmo neste aparelho) e o código ativo.
+ * @returns {{dono: string, ativo: {code: string, id: string, expira: number}|null}} Estado.
+ */
+function readTransferStore() {
+  let raw = null;
+  try {
+    raw = JSON.parse(localStorage.getItem(TRANSFER_STORAGE_KEY) || 'null');
+  } catch {
+    raw = null;
+  }
+  const dono = /^[0-9a-f]{64}$/.test(raw?.dono ?? '') ? raw.dono : generateOwnerToken();
+  const active = raw?.ativo;
+  const valid = active && /^[0-9a-f]{64}$/.test(active.id ?? '') && normalizeTransferCode(active.code).ok
+    && Number.isFinite(active.expira);
+  return { dono, ativo: valid ? { code: active.code, id: active.id, expira: active.expira } : null };
+}
+
+/**
+ * Guarda o token e o código ativo deste aparelho (o código só fica aqui, nunca vai ao servidor).
+ * @param {{code: string, id: string, expira: number}|null} active Código ativo, ou null.
+ * @returns {void}
+ */
+function saveTransferStore(active) {
+  try {
+    const { dono } = readTransferStore();
+    localStorage.setItem(TRANSFER_STORAGE_KEY, JSON.stringify({ dono, ativo: active ? { code: active.code, id: active.id, expira: active.expira } : null }));
+  } catch (error) {
+    console.warn('[troca] Não foi possível guardar o código.', error);
+  }
+}
+
+/**
+ * Liga a troca de aparelho quando o servidor está configurado (o mesmo das notificações e grupos).
+ * Sem servidor, o botão do rodapé nem aparece.
+ * @returns {void}
+ */
+function initializeTransfer() {
+  state.transfer.enabled = isGroupServer(notifyConfig.workerUrl);
+  elements.transferOpen.hidden = !state.transfer.enabled;
+  if (!state.transfer.enabled) return;
+  state.transfer.api = createTransferApi({ baseUrl: notifyConfig.workerUrl });
+  // Guarda o token já na primeira vez (o mesmo token apaga o código anterior ao gerar outro).
+  const store = readTransferStore();
+  try {
+    localStorage.setItem(TRANSFER_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Sem armazenamento, a troca ainda funciona nesta visita.
+  }
+  state.transfer.active = store.ativo && store.ativo.expira > Date.now() ? { ...store.ativo, situacao: 'aguardando' } : null;
+  if (!state.transfer.active && store.ativo) saveTransferStore(null);
+
+  elements.transferOpen.addEventListener('click', () => openTransferDialog());
+  document.querySelector('#close-transfer').addEventListener('click', () => elements.transferDialog.close());
+  closeDialogOnBackdrop(elements.transferDialog);
+  elements.transferDialog.addEventListener('close', () => {
+    stopTransferTimers();
+    // Dados recebidos e não confirmados não ficam na memória.
+    state.transfer.incoming = null;
+  });
+  document.querySelector('#transfer-choose-send').addEventListener('click', () => showTransferSend());
+  document.querySelector('#transfer-choose-receive').addEventListener('click', () => setTransferView('receber'));
+  for (const back of document.querySelectorAll('[data-transfer-back]')) {
+    back.addEventListener('click', () => setTransferView('inicio'));
+  }
+  elements.transferGenerate.addEventListener('click', () => runTransferAction(createTransferCode));
+  elements.transferNew.addEventListener('click', () => runTransferAction(createTransferCode));
+  elements.transferCancel.addEventListener('click', () => runTransferAction(cancelTransferCode));
+  elements.transferCopy.addEventListener('click', copyTransferCode);
+  elements.transferInput.addEventListener('input', formatTransferInput);
+  elements.transferReceive.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runTransferAction(fetchTransferData);
+  });
+  elements.transferApply.addEventListener('click', () => runTransferAction(applyTransferData));
+  elements.transferDiscard.addEventListener('click', () => {
+    state.transfer.incoming = null;
+    setTransferView('inicio', { message: 'Nada mudou neste aparelho. Para tentar de novo, gere outro código no aparelho antigo.' });
+  });
+  elements.transferDoneAction.addEventListener('click', () => {
+    if (state.transfer.view === 'vencido') {
+      runTransferAction(createTransferCode);
+    } else {
+      elements.transferDialog.close();
+    }
+  });
+  // Voltou para a tela com o código aberto: pergunta logo se o outro aparelho já recebeu.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && elements.transferDialog.open && state.transfer.view === 'codigo') {
+      pollTransferStatus();
+    }
+  });
+}
+
+/**
+ * Abre a janela: no código ativo (se houver) ou na escolha entre aparelho antigo e novo.
+ * @returns {void}
+ */
+function openTransferDialog() {
+  // Abre antes de escolher o passo: o relógio e o foco só ligam com a janela aberta.
+  if (!elements.transferDialog.open) elements.transferDialog.showModal();
+  const active = state.transfer.active;
+  if (active && active.expira > Date.now()) {
+    setTransferView('codigo');
+    pollTransferStatus();
+  } else {
+    if (active) clearActiveTransfer();
+    setTransferView('inicio');
+  }
+}
+
+/**
+ * Mostra um passo da janela e acerta título, foco e relógio.
+ * @param {'inicio'|'enviar'|'codigo'|'receber'|'confirmar'|'enviado'|'vencido'|'recebido'} view Passo.
+ * @param {{message?: string, error?: boolean}} [options] Aviso no topo da janela.
+ * @returns {void}
+ */
+function setTransferView(view, { message = '', error = false } = {}) {
+  state.transfer.view = view;
+  const sections = {
+    inicio: elements.transferStart,
+    enviar: elements.transferSend,
+    codigo: elements.transferCodeView,
+    receber: elements.transferReceive,
+    confirmar: elements.transferConfirm,
+    enviado: elements.transferDone,
+    vencido: elements.transferDone,
+    recebido: elements.transferDone,
+  };
+  for (const section of new Set(Object.values(sections))) {
+    section.hidden = section !== sections[view];
+  }
+  const titles = {
+    inicio: 'Levar seus dados para outro aparelho',
+    enviar: 'Este é o aparelho antigo',
+    codigo: 'Seu código',
+    receber: 'Este é o aparelho novo',
+    confirmar: 'Confira o que chegou',
+    enviado: 'Pronto!',
+    vencido: 'O código venceu',
+    recebido: 'Pronto!',
+  };
+  elements.transferTitle.textContent = titles[view];
+  showTransferMessage(message, error);
+  stopTransferTimers();
+  if (view === 'codigo') {
+    renderTransferCode();
+    // Com a janela fechada (a pessoa fechou enquanto o código era gerado), nada fica rodando.
+    if (elements.transferDialog.open) startTransferTimers();
+  }
+  if (view === 'vencido') {
+    elements.transferDoneTitle.textContent = 'Este código não vale mais.';
+    elements.transferDoneText.textContent = 'Nada foi levado e os dados continuam neste aparelho. Gere outro código e digite no aparelho novo em até 15 minutos.';
+    elements.transferDoneAction.textContent = 'Gerar outro código';
+  }
+  if (view === 'enviado') {
+    elements.transferDoneTitle.textContent = 'O outro aparelho recebeu seus dados.';
+    elements.transferDoneText.textContent = 'Tudo continua neste aparelho também. O servidor já apagou a cópia que levou os dados.';
+    elements.transferDoneAction.textContent = 'Fechar';
+  }
+  if (view === 'receber') {
+    elements.transferInput.value = '';
+    showTransferInputError('');
+  }
+  // Foco no título do passo: quem usa leitor de tela ouve onde está.
+  if (elements.transferDialog.open) {
+    if (view === 'receber') {
+      elements.transferInput.focus();
+    } else {
+      elements.transferTitle.focus({ preventScroll: true });
+    }
+  }
+  renderTransferBusy();
+}
+
+/**
+ * Aviso no topo da janela (erro em vermelho).
+ * @param {string} message Texto (vazio esconde).
+ * @param {boolean} [error] É erro?
+ * @returns {void}
+ */
+function showTransferMessage(message, error = false) {
+  elements.transferMessage.textContent = message;
+  elements.transferMessage.hidden = !message;
+  elements.transferMessage.classList.toggle('is-error', Boolean(message) && error);
+}
+
+/**
+ * Erro do campo do código (fica ligado ao campo para o leitor de tela).
+ * @param {string} message Texto (vazio esconde).
+ * @returns {void}
+ */
+function showTransferInputError(message) {
+  elements.transferInputError.textContent = message;
+  elements.transferInputError.hidden = !message;
+  elements.transferInput.setAttribute('aria-invalid', String(Boolean(message)));
+}
+
+/**
+ * Trava os botões durante uma ação e mostra o que está acontecendo.
+ * @returns {void}
+ */
+function renderTransferBusy() {
+  const busy = state.transfer.busy;
+  for (const button of [elements.transferGenerate, elements.transferNew, elements.transferCancel, elements.transferFetch, elements.transferApply, elements.transferDiscard, elements.transferDoneAction]) {
+    button.disabled = busy;
+  }
+  elements.transferInput.readOnly = busy;
+  elements.transferGenerate.textContent = busy && state.transfer.view === 'enviar' ? 'Preparando…' : 'Gerar código';
+  elements.transferFetch.textContent = busy && state.transfer.view === 'receber' ? 'Conferindo o código…' : 'Buscar meus dados';
+  elements.transferApply.textContent = busy && state.transfer.view === 'confirmar' ? 'Trazendo…' : 'Trazer para este aparelho';
+}
+
+/**
+ * Roda uma ação com os botões travados; erro vira aviso amigável na janela.
+ * @param {() => Promise<void>} action Ação.
+ * @returns {Promise<void>}
+ */
+async function runTransferAction(action) {
+  if (state.transfer.busy) return;
+  state.transfer.busy = true;
+  renderTransferBusy();
+  try {
+    await action();
+  } catch (error) {
+    if (!(error instanceof TransferError)) console.error('[troca] Falha na troca de aparelho.', error);
+    const message = transferErrorMessage(error);
+    if (state.transfer.view === 'receber') {
+      showTransferInputError(message);
+      elements.transferInput.focus();
+    } else {
+      showTransferMessage(message, true);
+    }
+  } finally {
+    state.transfer.busy = false;
+    renderTransferBusy();
+  }
+}
+
+/**
+ * Mensagem para a pessoa a partir do erro.
+ * @param {unknown} error Erro.
+ * @returns {string} Mensagem.
+ */
+function transferErrorMessage(error) {
+  if (error instanceof TransferError) {
+    if (error.motivo === 'muitas-tentativas' || error.motivo === 'muitos-codigos') {
+      return `${error.message.replace(/ Espere alguns minutos e tente de novo\.$/, '')} Espere ${describeWait(error.esperar ?? 900)} e tente de novo.`;
+    }
+    return error.message;
+  }
+  if (error instanceof TypeError || error instanceof SyntaxError) {
+    // Backup recusado pela conferência (versão diferente do app, dado estragado).
+    return `Os dados recebidos não puderam ser usados: ${error.message}`;
+  }
+  if (error instanceof DOMException) {
+    return 'O navegador não deixou gravar os dados. Confira o espaço do aparelho e tente de novo.';
+  }
+  return 'Algo deu errado na troca. Tente de novo.';
+}
+
+/**
+ * Passo "aparelho antigo": mostra o que vai.
+ * @returns {void}
+ */
+function showTransferSend() {
+  const lines = describeTransfer(buildLocalBackup(), { planTitle: (id) => findPlan(state.plans.list, id)?.title ?? null });
+  elements.transferSendList.replaceChildren(...(lines.length ? lines : ['Ainda não há nada guardado neste aparelho.']).map((line) => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    return item;
+  }));
+  setTransferView('enviar');
+}
+
+/**
+ * Gera um código: embaralha o backup completo com ele e guarda no servidor por 15 minutos.
+ * Se o servidor disser que o id já existe (raríssimo), sorteia outro.
+ * @returns {Promise<void>}
+ */
+async function createTransferCode() {
+  if (!navigator.onLine) throw new TransferError('Sem internet agora. Conecte e tente de novo.', { motivo: 'rede' });
+  const backup = buildLocalBackup();
+  const { dono } = readTransferStore();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const code = generateTransferCode();
+    const { id, key } = await deriveTransferKeys(code);
+    const dados = await sealTransfer(backup, key);
+    try {
+      const response = await state.transfer.api.criar({ id, dono, dados });
+      const expira = Date.now() + Math.min(TRANSFER_TTL_MS, Math.max(0, (response.expira ?? 0) - Date.now()) || TRANSFER_TTL_MS);
+      state.transfer.active = { code, id, expira, situacao: 'aguardando' };
+      saveTransferStore(state.transfer.active);
+      setTransferView('codigo');
+      return;
+    } catch (error) {
+      if (!(error instanceof TransferError) || error.motivo !== 'repetido') throw error;
+    }
+  }
+  throw new TransferError('Não deu para gerar um código agora. Tente de novo.', { motivo: 'repetido' });
+}
+
+/**
+ * Cancela o código ativo: o servidor apaga os dados na hora.
+ * @returns {Promise<void>}
+ */
+async function cancelTransferCode() {
+  const { dono } = readTransferStore();
+  await state.transfer.api.cancelar({ dono });
+  clearActiveTransfer();
+  setTransferView('inicio', { message: 'Código cancelado. O servidor já apagou os dados dele.' });
+}
+
+/**
+ * Esquece o código ativo deste aparelho.
+ * @returns {void}
+ */
+function clearActiveTransfer() {
+  state.transfer.active = null;
+  saveTransferStore(null);
+}
+
+/**
+ * Escreve o código grande, soletrado para leitores de tela.
+ * @returns {void}
+ */
+function renderTransferCode() {
+  const active = state.transfer.active;
+  if (!active) return;
+  elements.transferCode.textContent = formatTransferCode(active.code);
+  elements.transferCode.setAttribute('aria-label', `Código: ${[...active.code].join(' ')}`);
+  elements.transferCopy.textContent = 'Copiar código';
+  renderTransferCountdown();
+}
+
+/**
+ * Atualiza o relógio do código; quando zera, mostra o passo "venceu".
+ * @returns {void}
+ */
+function renderTransferCountdown() {
+  const active = state.transfer.active;
+  if (!active) return;
+  const left = active.expira - Date.now();
+  if (left <= 0) {
+    clearActiveTransfer();
+    setTransferView('vencido');
+    return;
+  }
+  elements.transferCountdown.textContent = `Vale por mais ${formatCountdown(left)}`;
+}
+
+/**
+ * Liga o relógio (1 s) e a pergunta ao servidor (4 s) enquanto o código está na tela.
+ * @returns {void}
+ */
+function startTransferTimers() {
+  stopTransferTimers();
+  state.transfer.tickTimer = window.setInterval(renderTransferCountdown, 1000);
+  state.transfer.pollTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') pollTransferStatus();
+  }, TRANSFER_POLL_MS);
+}
+
+/**
+ * Desliga o relógio e a pergunta ao servidor.
+ * @returns {void}
+ */
+function stopTransferTimers() {
+  window.clearInterval(state.transfer.tickTimer);
+  window.clearInterval(state.transfer.pollTimer);
+  state.transfer.tickTimer = 0;
+  state.transfer.pollTimer = 0;
+}
+
+/**
+ * Pergunta ao servidor se o aparelho novo já recebeu (uma pergunta por vez; falha de rede só espera a próxima).
+ * @returns {Promise<void>}
+ */
+async function pollTransferStatus() {
+  const active = state.transfer.active;
+  if (!active || state.transfer.polling) return;
+  state.transfer.polling = true;
+  try {
+    const { dono } = readTransferStore();
+    const { situacao } = await state.transfer.api.situacao({ id: active.id, dono });
+    // A janela pode ter mudado enquanto a resposta vinha.
+    if (state.transfer.active !== active) return;
+    if (situacao === 'recebido') {
+      clearActiveTransfer();
+      if (elements.transferDialog.open) setTransferView('enviado');
+      announce('O outro aparelho recebeu seus dados.');
+    } else if (situacao === 'vencido' || situacao === 'encerrado') {
+      clearActiveTransfer();
+      if (elements.transferDialog.open) setTransferView('vencido');
+    }
+  } catch (error) {
+    // Sem internet por um instante: tenta de novo na próxima rodada.
+    if (!(error instanceof TransferError)) console.warn('[troca] Falha ao conferir o código.', error);
+  } finally {
+    state.transfer.polling = false;
+  }
+}
+
+/**
+ * Copia o código (com o traço) para colar numa mensagem para si mesmo.
+ * @returns {Promise<void>}
+ */
+async function copyTransferCode() {
+  const active = state.transfer.active;
+  if (!active) return;
+  try {
+    await navigator.clipboard.writeText(formatTransferCode(active.code));
+    elements.transferCopy.textContent = 'Copiado!';
+    announce('Código copiado.');
+  } catch {
+    elements.transferCopy.textContent = 'Não deu para copiar';
+  }
+  window.setTimeout(() => {
+    if (state.transfer.view === 'codigo') elements.transferCopy.textContent = 'Copiar código';
+  }, 2500);
+}
+
+/**
+ * Enquanto a pessoa digita: maiúsculas e o traço depois da 4ª letra, sem atrapalhar quem apaga.
+ * @param {InputEvent} event Evento.
+ * @returns {void}
+ */
+function formatTransferInput(event) {
+  showTransferInputError('');
+  if (event.inputType?.startsWith('delete')) return;
+  const clean = elements.transferInput.value.toUpperCase().replace(/[\s.\-–—_]/g, '').slice(0, 12);
+  elements.transferInput.value = clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
+}
+
+/**
+ * Aparelho novo: busca os dados pelo código, abre, confere e mostra o resumo para confirmar.
+ * @returns {Promise<void>}
+ */
+async function fetchTransferData() {
+  const typed = normalizeTransferCode(elements.transferInput.value);
+  if (!typed.ok) {
+    showTransferInputError(codeFormatMessage(typed));
+    elements.transferInput.focus();
+    return;
+  }
+  if (!navigator.onLine) throw new TransferError('Sem internet agora. Conecte e tente de novo.', { motivo: 'rede' });
+  if (!state.books.length) throw new TransferError('A Bíblia ainda está carregando. Espere um instante e tente de novo.', { motivo: 'carregando' });
+  const { id, key } = await deriveTransferKeys(typed.code);
+  const { dados } = await state.transfer.api.buscar({ id });
+  const backup = await prepareBackup(await openTransfer(dados, key));
+  state.transfer.incoming = backup;
+  const lines = describeTransfer(backup, { planTitle: (planId) => findPlan(state.plans.list, planId)?.title ?? null });
+  elements.transferConfirmList.replaceChildren(...(lines.length ? lines : ['O aparelho antigo ainda não tinha nada guardado.']).map((line) => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    return item;
+  }));
+  // Só avisa da substituição quando este aparelho já tem algo guardado.
+  const hasData = state.favorites.length > 0 || Object.keys(state.notes).length > 0 || Object.keys(state.highlights).length > 0
+    || Object.keys(state.plans.data.progress).length > 0 || state.streak.current > 0;
+  elements.transferReplace.hidden = !hasData;
+  setTransferView('confirmar');
+}
+
+/**
+ * Aparelho novo: grava os dados recebidos e recarrega o app com o aviso de pronto.
+ * @returns {Promise<void>}
+ */
+async function applyTransferData() {
+  const backup = state.transfer.incoming;
+  if (!backup) {
+    setTransferView('receber');
+    return;
+  }
+  await applyBackup(backup);
+  state.transfer.incoming = null;
+  const notify = backup.preferences?.notifyTime
+    ? ` Para receber o lembrete das ${formatNotifyTime(backup.preferences.notifyTime)} aqui, ligue a notificação neste aparelho.`
+    : '';
+  reloadWithNotice(`Pronto! Seus dados chegaram do outro aparelho.${notify}`);
 }
 
 /* ===================== Modo simples ===================== */
@@ -9687,6 +10337,7 @@ initializeInstall();
 initializeNotify();
 initializePlans();
 initializeGroup();
+initializeTransfer();
 initializeListen();
 bindEvents();
 bindPlanEvents();
@@ -9694,5 +10345,7 @@ bindGroupEvents();
 bindMapEvents();
 bindHighlightEvents();
 initializeDailyVerse();
-initializeApp();
+// O aviso de "importado"/"chegou do outro aparelho" vem depois do capítulo carregar, para nenhum
+// aviso da carga (como "usando o texto no aparelho") passar por cima dele.
+initializeApp().finally(showReloadNotice);
 registerServiceWorker();

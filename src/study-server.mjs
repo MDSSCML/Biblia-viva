@@ -60,6 +60,10 @@ const PUBLIC_FILES = new Map([
   // Marca-texto (cores nos versículos e lista "Marcados") e modo simples.
   ['/src/highlights.mjs', ['./highlights.mjs', 'text/javascript; charset=utf-8']],
   ['/src/simple-mode.mjs', ['./simple-mode.mjs', 'text/javascript; charset=utf-8']],
+  // Troca de aparelho (código, embaralhamento, regras combinadas com o servidor) e preferências no backup.
+  ['/src/device-transfer.mjs', ['./device-transfer.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/transfer-rules.mjs', ['./transfer-rules.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/preferences.mjs', ['./preferences.mjs', 'text/javascript; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],

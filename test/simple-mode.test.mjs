@@ -104,7 +104,7 @@ test('app: guarda, aplica no <html>, redesenha sem perder o lugar e acompanha ou
   assert.match(app, /keepReadingPosition\(\(\) => \{\s*applySimpleMode\(enabled\);/);
   assert.match(app, /event\.key !== SIMPLE_MODE_STORAGE_KEY && event\.key !== null/);
   // Aplica a escolha antes do primeiro desenho do leitor.
-  assert.ok(app.indexOf('\ninitializeSimpleMode();') < app.indexOf('\ninitializeApp();'));
+  assert.ok(app.indexOf('\ninitializeSimpleMode();') < app.indexOf('\ninitializeApp()'));
 });
 
 test('app: no modo simples não há conversa, elos, campo de perguntas nem dica dos elos', () => {

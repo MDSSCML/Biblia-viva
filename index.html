@@ -669,6 +669,8 @@
           <!-- Modo simples também aqui embaixo: fácil de achar para ligar e, principalmente, para sair. -->
           <button id="simple-mode-footer" class="text-button simple-mode-footer" type="button" aria-pressed="false">Usar o modo simples</button>
           <div class="backup-actions" aria-label="Backup dos dados locais">
+            <!-- Troca de aparelho: só aparece com o servidor configurado (src/notify-config.mjs). -->
+            <button id="transfer-open" class="text-button transfer-open" type="button" hidden>Trocar de aparelho</button>
             <button id="export-backup" class="text-button" type="button">Exportar backup</button>
             <button id="import-backup" class="text-button" type="button" disabled aria-disabled="true">Importar backup</button>
             <input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Selecionar arquivo de backup">
@@ -897,6 +899,91 @@
           </label>
         </fieldset>
         <p class="notify-privacy">Para o aviso chegar, o servidor de notificações guarda só o endereço de notificação deste aparelho, o horário e o fuso. Nada de nome, e-mail ou leitura. O som é o de notificação do celular; no silencioso ou no “Não perturbe”, ela aparece sem som.</p>
+      </div>
+    </dialog>
+
+    <!-- Troca de aparelho: o antigo gera um código; o novo digita e recebe tudo (src/device-transfer.mjs).
+         Cada parte é um passo; app.mjs mostra uma por vez (setTransferView). -->
+    <dialog id="transfer-dialog" class="note-dialog mood-sheet transfer-sheet" aria-labelledby="transfer-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">TROCAR DE APARELHO</p>
+          <h2 id="transfer-title" tabindex="-1">Levar seus dados para outro aparelho</h2>
+        </div>
+        <button id="close-transfer" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <p id="transfer-message" class="transfer-message" role="status" aria-live="polite" hidden></p>
+
+      <!-- 1. Qual aparelho é este? -->
+      <div id="transfer-start" class="transfer-view">
+        <p class="transfer-intro">Favoritos, marcações, anotações, planos, ofensiva e preferências passam para o outro aparelho com um código. Sem cadastro e sem senha.</p>
+        <div class="transfer-choices">
+          <button id="transfer-choose-send" class="transfer-choice" type="button">
+            <span class="transfer-choice-title">Este é o aparelho antigo</span>
+            <span class="transfer-choice-text">Gerar um código para levar os dados</span>
+          </button>
+          <button id="transfer-choose-receive" class="transfer-choice" type="button">
+            <span class="transfer-choice-title">Este é o aparelho novo</span>
+            <span class="transfer-choice-text">Digitar o código e receber os dados</span>
+          </button>
+        </div>
+        <p class="transfer-note">Sem o aparelho antigo por perto, ou sem internet? Use “Exportar backup” e “Importar backup”, no fim da página.</p>
+      </div>
+
+      <!-- 2. Aparelho antigo: o que vai. -->
+      <div id="transfer-send" class="transfer-view" hidden>
+        <p class="transfer-label">Vai para o outro aparelho:</p>
+        <ul id="transfer-send-list" class="transfer-list"></ul>
+        <button id="transfer-generate" class="primary-button transfer-main" type="button">Gerar código</button>
+        <p class="transfer-privacy">Os dados saem daqui já embaralhados com o código, que fica só com você: nem o servidor consegue ler. O código vale 15 minutos e uma vez só, e depois o servidor apaga tudo. Nada sai deste aparelho.</p>
+        <button class="text-button transfer-back" type="button" data-transfer-back>Voltar</button>
+      </div>
+
+      <!-- 3. Aparelho antigo: o código, o tempo e "esperando o outro aparelho". -->
+      <div id="transfer-code-view" class="transfer-view" hidden>
+        <p class="transfer-label">Digite este código no aparelho novo:</p>
+        <p id="transfer-code" class="transfer-code"></p>
+        <p id="transfer-countdown" class="transfer-countdown"></p>
+        <p id="transfer-wait" class="transfer-wait">Esperando o outro aparelho…</p>
+        <div class="transfer-actions">
+          <button id="transfer-copy" class="secondary-button" type="button">Copiar código</button>
+          <button id="transfer-new" class="text-button" type="button">Gerar outro código</button>
+          <button id="transfer-cancel" class="text-button" type="button">Cancelar este código</button>
+        </div>
+        <ol class="transfer-steps">
+          <li>No aparelho novo, abra a Bíblia Viva.</li>
+          <li>Role até o fim da página e toque em “Trocar de aparelho”.</li>
+          <li>Toque em “Este é o aparelho novo” e digite o código.</li>
+        </ol>
+      </div>
+
+      <!-- 4. Aparelho novo: digitar o código. -->
+      <form id="transfer-receive" class="transfer-view" hidden novalidate>
+        <label for="transfer-input" class="transfer-label">Código que aparece no aparelho antigo</label>
+        <input id="transfer-input" class="transfer-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" aria-describedby="transfer-input-help transfer-input-error">
+        <p id="transfer-input-help" class="transfer-help">8 letras e números. O código não usa O, 0, I, 1 nem L.</p>
+        <p id="transfer-input-error" class="transfer-error" role="alert" hidden></p>
+        <button id="transfer-fetch" class="primary-button transfer-main" type="submit">Buscar meus dados</button>
+        <button class="text-button transfer-back" type="button" data-transfer-back>Voltar</button>
+      </form>
+
+      <!-- 5. Aparelho novo: conferir e confirmar. -->
+      <div id="transfer-confirm" class="transfer-view" hidden>
+        <p class="transfer-label">Chegou do aparelho antigo:</p>
+        <ul id="transfer-confirm-list" class="transfer-list"></ul>
+        <p id="transfer-replace" class="transfer-warning">Isso substitui o que está guardado neste aparelho.</p>
+        <button id="transfer-apply" class="primary-button transfer-main" type="button">Trazer para este aparelho</button>
+        <button id="transfer-discard" class="text-button transfer-back" type="button">Cancelar</button>
+        <p class="transfer-note">Se cancelar, este código já foi usado: para tentar de novo, gere outro no aparelho antigo.</p>
+      </div>
+
+      <!-- 6. Fim: recebido pelo outro aparelho ou código vencido. -->
+      <div id="transfer-done" class="transfer-view" hidden>
+        <p id="transfer-done-title" class="transfer-done-title"></p>
+        <p id="transfer-done-text" class="transfer-done-text"></p>
+        <button id="transfer-done-action" class="primary-button transfer-main" type="button">Fechar</button>
       </div>
     </dialog>
 
