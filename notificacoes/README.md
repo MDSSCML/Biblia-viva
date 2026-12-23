@@ -245,6 +245,79 @@ Todas são `POST` com JSON, só das origens de `ALLOWED_ORIGINS`. Só `/troca/cr
 
 Respostas de erro trazem `motivo`: `nao-encontrado` (404), `usado`, `vencido` ou `incompleto` (410), `repetido` (409), `grande-demais` (413), `muitos-codigos` ou `muitas-tentativas` (429, com `esperar` em segundos e o cabeçalho `Retry-After`), `indisponivel` ou `limite` (503).
 
+## Proteger meus dados (banco D1 separado)
+
+O botão **Proteger meus dados** (no rodapé do app) guarda uma cópia trancada dos dados de cada pessoa, atualizada sozinha, para ela recuperar depois de limpar o navegador ou trocar de celular. Protege com a chave de acesso do celular (digital, rosto ou PIN) ou com um código de recuperação de 16 letras e números.
+
+**O servidor não consegue ler nada.** O app tranca os dados (AES-GCM) com uma chave que sai da chave de acesso (extensão PRF) ou do código, e manda só o resultado e um "endereço" de 64 caracteres tirado da mesma chave. O servidor guarda só o **hash** do endereço: nem quem lê o banco consegue apagar ou trocar a cópia de alguém.
+
+**Por que um banco separado:** as cópias ficam num banco D1 próprio, `biblia-viva-copias`, com binding `COPIAS`. Assim elas nunca ocupam o espaço dos grupos (cada banco do plano gratuito vai até 500 MB), e dá para apagar ou mudar um sem mexer no outro. As tabelas ficam em `notificacoes/migrations-copias/` (pasta própria, para o `migrations apply` de um banco não tentar criar as tabelas do outro).
+
+**O que fica guardado:**
+- `copias`: **uma linha por pessoa**, sempre gravada por cima (sem versões antigas): o hash do endereço, a versão (sobe 1 a cada gravação), em quantos pedaços, o tamanho, a hora da última gravação, a hora do último uso, uma marca sorteada da gravação e o primeiro pedaço dos dados trancados.
+- `copias_partes`: os outros pedaços de uma cópia grande (cada comando do D1 vai até 100 KB). Quase ninguém usa: uma cópia comum tem de 3 KB a 60 KB.
+- `copias_limites`: o hash SHA-256 do endereço de internet com quantas cópias ele criou na última hora (no máximo 30; folgado porque no celular muita gente divide o mesmo endereço).
+
+**Quando é apagado:**
+- Na hora, quando a pessoa toca em **Parar de proteger**.
+- Sozinho, quando a cópia fica **2 anos sem uso** (nenhum aparelho abriu o app). Abrir o app conta como uso: ele avisa o servidor no máximo uma vez por mês. A faxina roda **aos domingos**, na rodada das 06:00 UTC (3:00 em Brasília), num pedido só ao banco. O prazo fica em `COPY_RETENTION_DAYS`, em `src/cloud-rules.mjs`.
+- Os freios por endereço de internet saem na mesma faxina.
+- O D1 guarda 7 dias de "Viagem no tempo" (Time Travel); o que ele guarda continua trancado.
+
+### Ligar a cópia na nuvem (uma vez só)
+
+Rode no PowerShell, dentro da pasta `notificacoes`:
+
+**1. Criar o banco:**
+
+```powershell
+npx wrangler d1 create biblia-viva-copias
+```
+
+Ele mostra um bloco com `database_id`. **Não** apague o bloco dos grupos: o `wrangler.toml` passa a ter **dois** `[[d1_databases]]`.
+
+**2. Acrescentar no fim do `wrangler.toml`** (troque o `database_id` pelo que apareceu; ele não é segredo):
+
+```toml
+[[d1_databases]]
+binding = "COPIAS"
+database_name = "biblia-viva-copias"
+database_id = "COLE_AQUI_O_ID_QUE_APARECEU"
+migrations_dir = "migrations-copias"
+```
+
+O `migrations_dir` é obrigatório: sem ele, o wrangler procuraria as tabelas das cópias na pasta dos grupos.
+
+**3. Criar as tabelas e publicar:**
+
+```powershell
+npx wrangler d1 migrations apply biblia-viva-copias --remote
+npx wrangler deploy
+```
+
+Responda **y**. Deve aparecer `0001_copias.sql` com ✅.
+
+**Conferir:** abra o endereço do Worker. Deve aparecer `"copias":"ok"`.
+- **`ausente`:** faltou o bloco `COPIAS` no `wrangler.toml` (ou o `deploy` depois dele). O botão do app aparece, mas proteger mostra "A cópia na nuvem ainda não foi ligada neste servidor".
+- **`sem-tabelas`:** faltou o `migrations apply` acima.
+
+No app não há nada para configurar: o botão aparece sozinho quando o `workerUrl` de `src/notify-config.mjs` está preenchido. A chave de acesso funciona no endereço publicado (`https://mdsscml.github.io/...`) e em `http://localhost`; não funciona em `http://127.0.0.1` (o navegador não aceita número de IP).
+
+**Opcional:** `COPIAS_LIMITE_MB` (em `[vars]`) muda o tamanho do banco a partir do qual cópias **novas** são recusadas (padrão 450 MB, abaixo dos 500 MB do gratuito). Quem já tem cópia continua gravando. No plano pago, o banco vai até 10 GB.
+
+### Rotas da cópia
+
+Todas são `POST` com JSON, só das origens de `ALLOWED_ORIGINS`. Só `/copia/guardar` aceita corpo grande (até uns 900 mil caracteres trancados); as outras, poucos bytes.
+
+| Rota | Manda | O que faz |
+|---|---|---|
+| `/copia/estado` | `endereco` | devolve `versao` e `atualizado`; marca o uso se o último passou de 1 mês |
+| `/copia/buscar` | `endereco` | devolve a cópia trancada (`dados`), com `versao` e `atualizado` |
+| `/copia/guardar` | `endereco`, `base`, `dados` | `base` 0 cria; `base` igual à versão atual grava por cima e devolve a versão nova; no máximo 1 gravação por minuto por cópia |
+| `/copia/apagar` | `endereco` | apaga a cópia e os pedaços |
+
+Respostas de erro trazem `motivo`: `invalido` (400), `sem-copia` (404), `conflito` (409, com a `versao` atual: outro aparelho gravou antes; o app junta e grava de novo), `incompleto` (410), `grande-demais` (413), `cedo-demais` ou `muitas-copias` (429, com `esperar` em segundos e `Retry-After`), `indisponivel` ou `limite` (503) e `cheio` (507).
+
 ## Mudanças depois
 
 - **Novo site ou outro endereço:** inclua a origem em `ALLOWED_ORIGINS` no `wrangler.toml` e rode `npx wrangler deploy`.
@@ -263,6 +336,7 @@ Para os grupos de leitura e a troca de aparelho, crie as tabelas no banco local 
 
 ```powershell
 npx wrangler d1 migrations apply biblia-viva-grupos --local
+npx wrangler d1 migrations apply biblia-viva-copias --local
 ```
 
 Depois rode:
@@ -273,7 +347,7 @@ npm run dev
 
 Para disparar uma rodada na hora, abra `http://localhost:8787/__scheduled?cron=*/30+*+*+*+*`. No app local (`node server.mjs`), use `workerUrl: 'http://localhost:8787'`.
 
-Os testes automáticos do Worker ficam na raiz do app: `node --test test\notificacoes.test.mjs test\grupos-servidor.test.mjs test\troca-servidor.test.mjs`.
+Os testes automáticos do Worker ficam na raiz do app: `node --test test\notificacoes.test.mjs test\grupos-servidor.test.mjs test\troca-servidor.test.mjs test\copia-servidor.test.mjs`.
 
 ## Limites do plano gratuito
 
@@ -283,7 +357,8 @@ Os testes automáticos do Worker ficam na raiz do app: `node --test test\notific
 - **Som:** é o som de notificação do celular. No silencioso ou no "Não perturbe", a notificação aparece sem som.
 - **Grupos de leitura (D1):** o gratuito dá 5 milhões de linhas lidas e 100 mil linhas gravadas por dia, e 500 MB por banco. Num grupo cheio (30 pessoas), abrir a tela do grupo lê algumas centenas de linhas e marcar uma leitura grava menos de 10 (os índices contam). Dá para milhares de pessoas lendo todo dia. Se um dia o limite for atingido, os grupos param até a meia-noite UTC (21:00 em Brasília) e o app mostra "O servidor dos grupos chegou ao limite de uso de hoje"; a leitura feita nesse meio-tempo fica guardada no aparelho e vai depois.
 - **Troca de aparelho (D1):** gerar um código grava poucas linhas (os dados de um aparelho comum cabem em 1 a 3 pedaços) e buscar apaga tudo. O espaço usado volta a zero depois de cada troca; mesmo com muita gente trocando ao mesmo tempo, fica longe dos 500 MB do banco.
-- **Pedidos ao Worker:** 100 mil por dia no gratuito, somando notificações, grupos e troca. Abrir a tela do grupo faz 1 pedido; o app espera 20 segundos entre uma atualização automática e outra.
+- **Cópia na nuvem (D1 `biblia-viva-copias`):** feita para gastar pouco. Gravar por cima grava **1 linha** (o banco não tem índice na hora de uso, que custaria mais uma gravação; a faxina semanal varre a tabela, e leituras são 50 vezes mais baratas que gravações no gratuito). Perguntar a versão lê 1 linha e não grava (o "ainda estou aqui" grava 1 linha por mês). O app só grava quando algo mudou, no máximo 1 vez por minuto, e confere a nuvem no máximo a cada 6 horas ao abrir. Uma pessoa que lê todo dia gasta umas 2 a 4 gravações por dia: as 100 mil gravações diárias dão para dezenas de milhares de pessoas. Espaço: uma cópia comum tem de 3 KB a 60 KB (compactada); 450 MB dão para mais de 10 mil pessoas muito ativas e dezenas de milhares de comuns. Se o limite do dia for atingido, a cópia para até a meia-noite UTC e o app tenta de novo depois (os dados continuam no aparelho).
+- **Pedidos ao Worker:** 100 mil por dia no gratuito, somando notificações, grupos, troca e cópia na nuvem (cada pessoa protegida faz uns 3 a 6 por dia). Abrir a tela do grupo faz 1 pedido; o app espera 20 segundos entre uma atualização automática e outra.
 
 ## Segurança
 
@@ -292,4 +367,5 @@ Os testes automáticos do Worker ficam na raiz do app: `node --test test\notific
 - Para mudar ou cancelar uma inscrição, é preciso o "auth" do próprio aparelho.
 - Um programa fora do navegador consegue imitar a origem. No pior caso, ele gasta gravações do KV, mas não envia nada a ninguém que não tenha ativado a notificação.
 - **Troca de aparelho:** os dados vão embaralhados com uma chave que só os dois aparelhos conhecem (o código). Um código tem 31⁸ ≈ 850 bilhões de combinações, vale 15 minutos e uma vez só, e cada endereço tem no máximo 10 erros a cada 15 minutos: adivinhar é inviável. Quem lê o banco vê só dados embaralhados.
+- **Cópia na nuvem:** os dados vão trancados (AES-GCM) com uma chave que só o aparelho tem, tirada da chave de acesso (PRF) ou do código de recuperação (16 símbolos, cerca de 74 bits sorteados). O servidor guarda só o hash do endereço da cópia, então nem quem lê o banco consegue gravar por cima ou apagar a cópia de alguém. Gravar por cima exige conhecer a versão atual (dois aparelhos não se apagam um ao outro), e criar cópias é limitado por endereço de internet e pelo tamanho do banco.
 - **Grupos:** o código do convite (8 letras e números, sem os que se confundem) só deixa ver o nome do grupo e os apelidos, e entrar. Todo o resto pede a chave do membro (32 bytes aleatórios); o banco guarda só o hash dela. Apelidos e nomes de grupo não aceitam links, e-mails nem números de telefone. Cada rota aceita só os campos esperados.

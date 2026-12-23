@@ -82,7 +82,7 @@ import {
   startPlan,
   yearPlanHighlight,
 } from './plans.mjs';
-import { readPlanDb, readPlanMirror, writePlanState } from './plan-store.mjs';
+import { readDbKey, readPlanDb, readPlanMirror, writeDbKey, writePlanState } from './plan-store.mjs';
 import { createPlanDoneCard, formatPlanDate, formatPlanDayMonth } from './plan-card.mjs';
 import {
   GROUP_MAX_MEMBERS,
@@ -157,12 +157,44 @@ import {
   formatCountdown,
   formatTransferCode,
   generateOwnerToken,
+  fromBase64Url,
   generateTransferCode,
   normalizeTransferCode,
   openTransfer,
   sealTransfer,
+  toBase64Url,
 } from './device-transfer.mjs';
 import { TRANSFER_TTL_MS } from './transfer-rules.mjs';
+// Cópia na nuvem ("Proteger meus dados"): código de recuperação, tranca, junção e servidor; chave de acesso.
+import {
+  CLOUD_CARD_KEY,
+  CLOUD_KEEPALIVE_MAX_CHARS,
+  CLOUD_KEY_DB_KEY,
+  CLOUD_NUDGE_SNOOZE_MS,
+  CLOUD_STORAGE_KEY,
+  CLOUD_SYNC_INTERVAL_MS,
+  CloudError,
+  copyFingerprint,
+  createCloudApi,
+  deriveCloudKeys,
+  describeCopyAge,
+  emptyCloudState,
+  formatRecoveryCode,
+  generateRecoveryCode,
+  hasUserData,
+  importCloudKey,
+  mergeBackups,
+  normalizeCloudState,
+  normalizeRecoveryCode,
+  openCloudCopy,
+  recoveryCodeMessage,
+  sealCloudCopy,
+  secretFromCode,
+  shouldCheckRemote,
+  shouldSendCopy,
+  userDataWeight,
+} from './cloud-backup.mjs';
+import { createPasskeySecret, getPasskeySecret, passkeySupport } from './cloud-passkey.mjs';
 // Palavras difíceis e medidas: palavras sublinhadas no texto, a explicação e a lista completa.
 import {
   GLOSSARY_CATEGORIES,
@@ -519,6 +551,57 @@ const elements = {
   transferDoneTitle: document.querySelector('#transfer-done-title'),
   transferDoneText: document.querySelector('#transfer-done-text'),
   transferDoneAction: document.querySelector('#transfer-done-action'),
+  // Cópia na nuvem: botão do rodapé, cartão do topo e a janela.
+  cloudOpen: document.querySelector('#cloud-open'),
+  cloudCard: document.querySelector('#cloud-card'),
+  cloudCardTitle: document.querySelector('#cloud-card-title'),
+  cloudCardText: document.querySelector('#cloud-card-text'),
+  cloudCardAccept: document.querySelector('#cloud-card-accept'),
+  cloudCardDismiss: document.querySelector('#cloud-card-dismiss'),
+  cloudDialog: document.querySelector('#cloud-dialog'),
+  cloudTitle: document.querySelector('#cloud-title'),
+  cloudMessage: document.querySelector('#cloud-message'),
+  cloudStart: document.querySelector('#cloud-start'),
+  cloudChoosePasskey: document.querySelector('#cloud-choose-passkey'),
+  cloudChooseCode: document.querySelector('#cloud-choose-code'),
+  cloudChooseRecover: document.querySelector('#cloud-choose-recover'),
+  cloudCodeView: document.querySelector('#cloud-code-view'),
+  cloudCodeLabel: document.querySelector('#cloud-code-label'),
+  cloudCode: document.querySelector('#cloud-code'),
+  cloudCopy: document.querySelector('#cloud-copy'),
+  cloudCodeHelp: document.querySelector('#cloud-code-help'),
+  cloudCodeCheck: document.querySelector('#cloud-code-check'),
+  cloudCodeSaved: document.querySelector('#cloud-code-saved'),
+  cloudCodeActivate: document.querySelector('#cloud-code-activate'),
+  cloudCodeBack: document.querySelector('#cloud-code-back'),
+  cloudStatus: document.querySelector('#cloud-status'),
+  cloudState: document.querySelector('#cloud-status .cloud-state'),
+  cloudStateTitle: document.querySelector('#cloud-state-title'),
+  cloudStateMethod: document.querySelector('#cloud-state-method'),
+  cloudStateWhen: document.querySelector('#cloud-state-when'),
+  cloudUnlockHelp: document.querySelector('#cloud-unlock-help'),
+  cloudUnlock: document.querySelector('#cloud-unlock'),
+  cloudSyncNow: document.querySelector('#cloud-sync-now'),
+  cloudShowCode: document.querySelector('#cloud-show-code'),
+  cloudStop: document.querySelector('#cloud-stop'),
+  cloudFactRecover: document.querySelector('#cloud-fact-recover'),
+  cloudRecover: document.querySelector('#cloud-recover'),
+  cloudRecoverPasskey: document.querySelector('#cloud-recover-passkey'),
+  cloudCodeInput: document.querySelector('#cloud-code-input'),
+  cloudCodeInputError: document.querySelector('#cloud-code-input-error'),
+  cloudRecoverCode: document.querySelector('#cloud-recover-code'),
+  cloudConfirm: document.querySelector('#cloud-confirm'),
+  cloudConfirmLabel: document.querySelector('#cloud-confirm-label'),
+  cloudConfirmList: document.querySelector('#cloud-confirm-list'),
+  cloudMerge: document.querySelector('#cloud-merge'),
+  cloudApply: document.querySelector('#cloud-apply'),
+  cloudDiscard: document.querySelector('#cloud-discard'),
+  cloudStopView: document.querySelector('#cloud-stop-view'),
+  cloudStopConfirm: document.querySelector('#cloud-stop-confirm'),
+  cloudDone: document.querySelector('#cloud-done'),
+  cloudDoneTitle: document.querySelector('#cloud-done-title'),
+  cloudDoneText: document.querySelector('#cloud-done-text'),
+  cloudDoneAction: document.querySelector('#cloud-done-action'),
   // Planos de leitura.
   planHome: document.querySelector('#plan-home'),
   plansCatalog: document.querySelector('#plans-catalog'),
@@ -948,6 +1031,35 @@ const state = {
     pollTimer: 0,
     tickTimer: 0,
     polling: false,
+  },
+  // Cópia na nuvem ("Proteger meus dados"). data: estado guardado (src/cloud-backup.mjs).
+  cloud: {
+    enabled: false,
+    api: null,
+    // true depois da primeira carga (planos e grupo lidos): antes disso nada é copiado, para nunca
+    // mandar por cima uma cópia sem os planos.
+    ready: false,
+    data: emptyCloudState(),
+    // Cadeado (CryptoKey) carregado e para qual endereço.
+    key: null,
+    keyFor: null,
+    // Sem o cadeado neste aparelho (chave de acesso precisa ser usada de novo).
+    locked: false,
+    // O que o navegador sabe fazer com chave de acesso (passkeySupport).
+    support: null,
+    view: 'inicio',
+    busy: false,
+    // Código novo esperando "Ligar a proteção"; codeMode: 'novo' ou 'ver'.
+    pendingCode: null,
+    codeMode: 'novo',
+    // Cópia trazida da nuvem, já conferida, esperando a confirmação.
+    incoming: null,
+    // Cópia em andamento (uma por vez) e relógios.
+    syncing: null,
+    timer: 0,
+    retryTimer: 0,
+    // Outro aparelho mudou a cópia: aplica na próxima hora boa (abrir ou voltar ao app).
+    pending: false,
   },
   // Grupo de leitura. data: estado guardado (src/group.mjs); panel: tela aberta na seção dos planos.
   group: {
@@ -6957,6 +7069,1032 @@ async function applyTransferData() {
   reloadWithNotice(`Pronto! Seus dados chegaram do outro aparelho.${notify}`);
 }
 
+/* ===================== Cópia na nuvem ("Proteger meus dados") =====================
+ * Uma cópia trancada de tudo o que é da pessoa, guardada no servidor (o mesmo Worker dos grupos, num
+ * banco D1 próprio) e atualizada sozinha. Protege com a chave de acesso do celular (digital, rosto ou
+ * PIN) ou com um código de recuperação. O servidor não consegue ler nada (veja src/cloud-backup.mjs).
+ *
+ * Quando copia (só se algo mudou desde a última cópia, comparando a impressão digital dos dados):
+ * - ao esconder ou fechar o app (pagehide/visibilitychange), que é quando a leitura termina;
+ * - a cada 10 minutos com o app aberto; quando a internet volta; e em "Copiar agora".
+ * Quando confere se outro aparelho mudou a cópia: ao abrir (no máximo a cada 6 horas), em "Copiar agora"
+ * e quando o servidor recusa a gravação por ter uma versão mais nova (aí junta os dois e grava de novo).
+ * A mudança de outro aparelho só é aplicada ao abrir ou voltar ao app (recarrega com aviso), nunca no
+ * meio da leitura, com uma janela aberta ou com texto sendo digitado.
+ */
+
+/**
+ * Lê o estado da proteção guardado neste aparelho.
+ * @returns {object} Estado (normalizeCloudState).
+ */
+function readCloudState() {
+  try {
+    return normalizeCloudState(JSON.parse(localStorage.getItem(CLOUD_STORAGE_KEY) || 'null'));
+  } catch {
+    return emptyCloudState();
+  }
+}
+
+/**
+ * Guarda o estado da proteção (sem proteção e sem aviso, apaga a chave do navegador).
+ * @param {object} next Estado completo.
+ * @returns {void}
+ */
+function saveCloudState(next) {
+  state.cloud.data = next;
+  try {
+    if (next.endereco || next.aviso) {
+      localStorage.setItem(CLOUD_STORAGE_KEY, JSON.stringify(next));
+    } else {
+      localStorage.removeItem(CLOUD_STORAGE_KEY);
+    }
+  } catch (error) {
+    console.warn('[cópia] Não foi possível guardar o estado da proteção.', error);
+  }
+}
+
+/**
+ * Muda só alguns campos do estado da proteção.
+ * @param {object} changes Campos.
+ * @returns {void}
+ */
+function updateCloudState(changes) {
+  saveCloudState({ ...state.cloud.data, ...changes });
+}
+
+/**
+ * Guarda o cadeado neste aparelho: no IndexedDB, como chave que não pode ser copiada para fora.
+ * Sem IndexedDB (navegação privada em alguns navegadores), devolve os bytes para ficarem no estado.
+ * @param {string} endereco Endereço da cópia (para conferir na hora de ler).
+ * @param {Uint8Array} keyBytes Material do cadeado.
+ * @returns {Promise<string|null>} Bytes em base64url quando o IndexedDB falhou; senão null.
+ */
+async function storeCloudKey(endereco, keyBytes) {
+  const key = await importCloudKey(keyBytes);
+  const saved = await writeDbKey(CLOUD_KEY_DB_KEY, { endereco, chave: key }, { structured: true });
+  state.cloud.key = key;
+  state.cloud.keyFor = endereco;
+  state.cloud.locked = false;
+  return saved ? null : toBase64Url(keyBytes);
+}
+
+/**
+ * Carrega o cadeado da proteção ligada. Com o código, refaz sozinho se o IndexedDB tiver sido apagado;
+ * com a chave de acesso, precisa da pessoa ("Usar a chave de acesso").
+ * @returns {Promise<CryptoKey|null>} Cadeado, ou null se precisar da pessoa.
+ */
+async function loadCloudKey() {
+  const data = state.cloud.data;
+  if (!data.endereco) return null;
+  if (state.cloud.key && state.cloud.keyFor === data.endereco) return state.cloud.key;
+  let key = null;
+  if (data.chave) {
+    key = await importCloudKey(fromBase64Url(data.chave));
+  } else {
+    const stored = await readDbKey(CLOUD_KEY_DB_KEY);
+    if (stored?.endereco === data.endereco && stored.chave?.type === 'secret') key = stored.chave;
+  }
+  if (!key && data.metodo === 'codigo' && data.codigo) {
+    const keys = await deriveCloudKeys(await secretFromCode(data.codigo));
+    if (keys.endereco === data.endereco) {
+      const raw = await storeCloudKey(keys.endereco, keys.keyBytes);
+      if (raw) updateCloudState({ chave: raw });
+      return state.cloud.key;
+    }
+  }
+  state.cloud.key = key;
+  state.cloud.keyFor = key ? data.endereco : null;
+  return key;
+}
+
+/**
+ * Pede ao navegador para não apagar os dados do app sozinho quando faltar espaço
+ * (navigator.storage.persist). Não impede a pessoa de limpar; por isso a cópia na nuvem.
+ * @returns {void}
+ */
+function requestPersistentStorage() {
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+  } catch {
+    // Navegador sem o recurso: segue sem ele.
+  }
+}
+
+/**
+ * Liga a cópia na nuvem quando o servidor está configurado (o mesmo dos grupos e da troca).
+ * Sem servidor, nada aparece.
+ * @returns {void}
+ */
+function initializeCloud() {
+  state.cloud.enabled = isGroupServer(notifyConfig.workerUrl);
+  elements.cloudOpen.hidden = !state.cloud.enabled;
+  if (!state.cloud.enabled) return;
+  state.cloud.api = createCloudApi({ baseUrl: notifyConfig.workerUrl });
+  state.cloud.data = readCloudState();
+  renderCloudOpen();
+  passkeySupport().then((support) => {
+    state.cloud.support = support;
+    renderCloudChoices();
+  }).catch(() => {});
+
+  elements.cloudOpen.addEventListener('click', () => openCloudDialog());
+  document.querySelector('#close-cloud').addEventListener('click', () => elements.cloudDialog.close());
+  closeDialogOnBackdrop(elements.cloudDialog);
+  elements.cloudDialog.addEventListener('close', () => {
+    // Código não confirmado e cópia trazida e não aplicada não ficam na memória.
+    state.cloud.pendingCode = null;
+    state.cloud.incoming = null;
+    elements.cloudOpen.focus?.({ preventScroll: true });
+  });
+  elements.cloudChoosePasskey.addEventListener('click', () => runCloudAction(protectWithPasskey));
+  elements.cloudChooseCode.addEventListener('click', () => showNewRecoveryCode());
+  elements.cloudChooseRecover.addEventListener('click', () => setCloudView('recuperar'));
+  elements.cloudCodeSaved.addEventListener('change', renderCloudBusy);
+  elements.cloudCodeActivate.addEventListener('click', () => runCloudAction(protectWithCode));
+  elements.cloudCodeBack.addEventListener('click', () => setCloudView(state.cloud.data.endereco ? 'ligado' : 'inicio'));
+  elements.cloudCopy.addEventListener('click', copyRecoveryCode);
+  elements.cloudSyncNow.addEventListener('click', () => runCloudAction(syncCloudNow));
+  elements.cloudUnlock.addEventListener('click', () => runCloudAction(unlockCloud));
+  elements.cloudShowCode.addEventListener('click', () => showSavedRecoveryCode());
+  elements.cloudStop.addEventListener('click', () => setCloudView('parar'));
+  elements.cloudStopConfirm.addEventListener('click', () => runCloudAction(stopCloud));
+  elements.cloudRecoverPasskey.addEventListener('click', () => runCloudAction(recoverWithPasskey));
+  elements.cloudCodeInput.addEventListener('input', formatRecoveryInput);
+  elements.cloudRecover.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runCloudAction(recoverWithCode);
+  });
+  elements.cloudApply.addEventListener('click', () => runCloudAction(applyCloudIncoming));
+  elements.cloudDiscard.addEventListener('click', () => {
+    state.cloud.incoming = null;
+    setCloudView(state.cloud.data.endereco ? 'ligado' : 'inicio', { message: 'Nada mudou neste aparelho.' });
+  });
+  for (const back of document.querySelectorAll('[data-cloud-back]')) {
+    back.addEventListener('click', () => setCloudView(state.cloud.data.endereco ? 'ligado' : 'inicio'));
+  }
+  elements.cloudDoneAction.addEventListener('click', () => elements.cloudDialog.close());
+  elements.cloudCardAccept.addEventListener('click', () => {
+    const mode = elements.cloudCard.dataset.mode;
+    openCloudDialog();
+    if (mode === 'recuperar') setCloudView('recuperar');
+  });
+  elements.cloudCardDismiss.addEventListener('click', () => {
+    try {
+      localStorage.setItem(CLOUD_CARD_KEY, JSON.stringify({ modo: elements.cloudCard.dataset.mode, em: Date.now() }));
+    } catch {
+      // Sem armazenamento: só esconde agora.
+    }
+    elements.cloudCard.hidden = true;
+  });
+
+  // Quando copiar: ao esconder ou fechar o app (o fim da leitura), ao voltar e quando a internet volta.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      syncCloud('saindo');
+    } else {
+      // O cartão do topo acompanha os dados (o "Já usava?" some depois que a pessoa começa a guardar coisas).
+      renderCloudCard();
+      syncCloud('voltar');
+    }
+  });
+  window.addEventListener('pagehide', () => syncCloud('saindo'));
+  window.addEventListener('online', () => syncCloud('internet'));
+  // Outra aba ligou, desligou ou copiou: acompanha (sem gravar de novo).
+  window.addEventListener('storage', (event) => {
+    if (event.key !== CLOUD_STORAGE_KEY && event.key !== null) return;
+    const before = state.cloud.data.endereco;
+    state.cloud.data = readCloudState();
+    if (state.cloud.data.endereco !== before) {
+      state.cloud.key = null;
+      state.cloud.keyFor = null;
+      if (state.cloud.data.endereco) startCloudTimer();
+      else stopCloudTimer();
+    }
+    renderCloudOpen();
+    renderCloudCard();
+    if (elements.cloudDialog.open && ['inicio', 'ligado'].includes(state.cloud.view)) {
+      setCloudView(state.cloud.data.endereco ? 'ligado' : 'inicio');
+    }
+  });
+}
+
+/**
+ * Depois da primeira carga (Bíblia, planos e grupo prontos): libera a cópia, mostra o cartão e faz a
+ * primeira conferência. Antes disso nada é copiado (os planos ainda vazios iriam por cima da nuvem).
+ * @returns {Promise<void>}
+ */
+async function startCloudSync() {
+  if (!state.cloud.enabled) return;
+  try {
+    await Promise.all([state.plans.ready, state.group.ready]);
+  } catch {
+    // Falha ao ler planos ou grupo: continua com o que houver.
+  }
+  state.cloud.ready = true;
+  renderCloudCard();
+  // Instalado como aplicativo: pede ao navegador para não apagar os dados por falta de espaço.
+  if (isRunningInstalled()) requestPersistentStorage();
+  if (state.cloud.data.endereco) {
+    startCloudTimer();
+    syncCloud('abrir');
+  }
+}
+
+/**
+ * Liga a conferência de 10 em 10 minutos (só copia se algo mudou).
+ * @returns {void}
+ */
+function startCloudTimer() {
+  stopCloudTimer();
+  state.cloud.timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') syncCloud('relogio');
+  }, CLOUD_SYNC_INTERVAL_MS);
+}
+
+/**
+ * Desliga os relógios da cópia.
+ * @returns {void}
+ */
+function stopCloudTimer() {
+  window.clearInterval(state.cloud.timer);
+  window.clearTimeout(state.cloud.retryTimer);
+  state.cloud.timer = 0;
+  state.cloud.retryTimer = 0;
+}
+
+/**
+ * Tenta de novo depois do tempo que o servidor pediu (uma tentativa marcada por vez).
+ * @param {number|null} seconds Segundos.
+ * @returns {void}
+ */
+function scheduleCloudRetry(seconds) {
+  window.clearTimeout(state.cloud.retryTimer);
+  state.cloud.retryTimer = window.setTimeout(() => {
+    state.cloud.retryTimer = 0;
+    if (document.visibilityState === 'visible') syncCloud('relogio');
+  }, Math.min(Math.max(Number(seconds) || 60, 1), 600) * 1000 + 500);
+}
+
+/**
+ * A pessoa está no meio de algo (janela aberta, texto sendo digitado)? Então a mudança de outro
+ * aparelho espera (aplicar recarrega o app).
+ * @returns {boolean} true se ocupada.
+ */
+function isUserBusyForReload() {
+  const open = [...document.querySelectorAll('dialog[open]')].some((dialog) => dialog !== elements.cloudDialog);
+  const active = document.activeElement;
+  const typing = Boolean(active && (active.tagName === 'TEXTAREA' || (active.tagName === 'INPUT' && active.type !== 'checkbox'))
+    && active !== elements.cloudCodeInput);
+  return open || typing || Boolean(state.listen?.active);
+}
+
+/**
+ * Faz uma rodada da cópia (uma por vez). Falhas comuns (sem internet) ficam caladas e tentam de novo
+ * depois; em "Copiar agora" (reason 'agora') o erro vai para a tela.
+ * @param {'abrir'|'voltar'|'saindo'|'relogio'|'internet'|'agora'} reason Por que está copiando.
+ * @returns {Promise<void>}
+ */
+function syncCloud(reason) {
+  if (!state.cloud.enabled || !state.cloud.ready || !state.cloud.data.endereco) return Promise.resolve();
+  if (state.cloud.syncing) {
+    // "Copiar agora" espera a rodada atual e faz outra; os outros motivos aproveitam a que já está indo.
+    return reason === 'agora' ? state.cloud.syncing.then(() => syncCloud(reason)) : state.cloud.syncing;
+  }
+  const run = runCloudSync(reason).catch((error) => {
+    if (reason === 'agora') throw error;
+    if (!(error instanceof CloudError)) console.warn('[cópia] Falha ao copiar para a nuvem.', error);
+  }).finally(() => {
+    state.cloud.syncing = null;
+    renderCloudOpen();
+    if (elements.cloudDialog.open && state.cloud.view === 'ligado') renderCloudStatus();
+  });
+  state.cloud.syncing = run;
+  renderCloudOpen();
+  if (elements.cloudDialog.open && state.cloud.view === 'ligado') renderCloudStatus();
+  return run;
+}
+
+/**
+ * Uma rodada: confere a versão da nuvem (quando é hora), traz a mudança de outro aparelho (quando dá)
+ * e manda os dados se mudaram aqui.
+ * @param {string} reason Motivo (veja syncCloud).
+ * @returns {Promise<void>}
+ */
+async function runCloudSync(reason) {
+  if (navigator.onLine === false) {
+    if (reason === 'agora') throw new CloudError('Sem internet agora. A cópia sai sozinha quando a conexão voltar.', { motivo: 'rede' });
+    return;
+  }
+  const key = await loadCloudKey();
+  if (!key) {
+    state.cloud.locked = true;
+    if (reason === 'agora') throw new CloudError('Use a chave de acesso para este aparelho voltar a copiar.', { motivo: 'trancado' });
+    return;
+  }
+  state.cloud.locked = false;
+  const now = Date.now();
+  const safeToApply = reason === 'agora' || ((reason === 'abrir' || reason === 'voltar') && !isUserBusyForReload());
+
+  // 1. Outro aparelho mudou a cópia? (ao abrir no máximo a cada 6 horas; sempre em "Copiar agora")
+  if (reason === 'agora' || state.cloud.pending || (reason !== 'saindo' && shouldCheckRemote(state.cloud.data, now))) {
+    let remote;
+    try {
+      remote = await state.cloud.api.estado({ endereco: state.cloud.data.endereco });
+    } catch (error) {
+      if (error instanceof CloudError && error.motivo === 'sem-copia') {
+        await cloudGone();
+        return;
+      }
+      throw error;
+    }
+    updateCloudState({ conferidoEm: now });
+    if (remote.versao > state.cloud.data.base) {
+      state.cloud.pending = true;
+      // Não dá para aplicar agora: espera abrir ou voltar ao app (sem mandar nada por cima).
+      if (safeToApply) await pullCloud(key);
+      return;
+    }
+    state.cloud.pending = false;
+  }
+
+  // 2. Algo mudou aqui desde a última cópia? Manda por cima.
+  const backup = buildLocalBackup();
+  const fingerprint = await copyFingerprint(backup);
+  if (state.cloud.data.adotar) {
+    // Primeira rodada depois de trazer a cópia: estes dados já são os da nuvem.
+    updateCloudState({ hash: fingerprint, adotar: false });
+    return;
+  }
+  if (!shouldSendCopy({ state: state.cloud.data, fingerprint, now, reason })) return;
+  // Proteção contra apagar a nuvem por engano: um aparelho vazio só manda por cima em "Copiar agora".
+  if (!hasUserData(backup) && reason !== 'agora') return;
+  await pushCloud(key, backup, fingerprint, reason, safeToApply);
+}
+
+/**
+ * Manda os dados por cima da cópia (base = versão que este aparelho conhece).
+ * @param {CryptoKey} key Cadeado.
+ * @param {object} backup Backup completo.
+ * @param {string} fingerprint Impressão digital do backup.
+ * @param {string} reason Motivo (veja syncCloud).
+ * @param {boolean} safeToApply Dá para trazer a versão de outro aparelho agora?
+ * @returns {Promise<void>}
+ */
+async function pushCloud(key, backup, fingerprint, reason, safeToApply) {
+  const data = state.cloud.data;
+  const dados = await sealCloudCopy(backup, key);
+  try {
+    // Fechando o app: "keepalive" deixa o pedido terminar depois que a página sai (até ~60 KB).
+    const response = await state.cloud.api.guardar(
+      { endereco: data.endereco, base: data.base, dados },
+      { keepalive: reason === 'saindo' && dados.length <= CLOUD_KEEPALIVE_MAX_CHARS },
+    );
+    updateCloudState({ base: response.versao, hash: fingerprint, enviadoEm: Date.now(), aviso: null });
+  } catch (error) {
+    if (!(error instanceof CloudError)) throw error;
+    if (error.motivo === 'conflito') {
+      // Outro aparelho gravou antes: junta os dois (quando dá) e grava de novo na próxima rodada.
+      state.cloud.pending = true;
+      updateCloudState({ conferidoEm: null });
+      if (safeToApply) await pullCloud(key);
+      return;
+    }
+    if (error.motivo === 'sem-copia') {
+      await cloudGone();
+      return;
+    }
+    if (error.motivo === 'cedo-demais') {
+      scheduleCloudRetry(error.esperar);
+      if (reason === 'agora') {
+        throw new CloudError(`A última cópia foi há menos de 1 minuto. A próxima sai sozinha em ${error.esperar ?? 60} segundos.`, { motivo: 'cedo-demais' });
+      }
+      return;
+    }
+    if (error.motivo === 'grande-demais') updateCloudState({ aviso: error.message });
+    throw error;
+  }
+}
+
+/**
+ * Traz a cópia de outro aparelho: se nada mudou aqui, fica a da nuvem; se mudou, junta as duas.
+ * Grava neste aparelho e recarrega com aviso. O estado da proteção só muda depois de gravar: se o app
+ * for fechado no meio, a próxima rodada junta de novo (nada se perde).
+ * @param {CryptoKey} key Cadeado.
+ * @returns {Promise<void>}
+ */
+async function pullCloud(key) {
+  const remote = await state.cloud.api.buscar({ endereco: state.cloud.data.endereco });
+  const remoteBackup = await prepareBackup(await openCloudCopy(remote.dados, key));
+  const raw = buildLocalBackup();
+  const changedHere = (await copyFingerprint(raw)) !== state.cloud.data.hash;
+  const merged = changedHere ? mergeBackups(await prepareBackup(raw), remoteBackup) : remoteBackup;
+  await applyBackup(merged);
+  // Sem mudança aqui: estes dados já são os da nuvem. Com mudança: a junção vai para a nuvem depois.
+  updateCloudState({ base: remote.versao, hash: null, adotar: !changedHere, conferidoEm: Date.now(), ...(changedHere ? {} : { enviadoEm: remote.atualizado }) });
+  state.cloud.pending = false;
+  reloadWithNotice(changedHere
+    ? 'Seus dados foram juntados com as mudanças feitas em outro aparelho.'
+    : 'Seus dados foram atualizados com as mudanças feitas em outro aparelho.');
+}
+
+/**
+ * A cópia não existe mais no servidor (apagada em outro aparelho, ou 2 anos sem uso): desliga aqui,
+ * sem tocar nos dados, e avisa.
+ * @returns {Promise<void>}
+ */
+async function cloudGone() {
+  const message = 'A cópia na nuvem não existe mais: foi apagada em outro aparelho ou ficou 2 anos sem uso. Seus dados continuam aqui. Para voltar a proteger, toque em “Proteger meus dados”, no fim da página.';
+  await forgetCloud({ aviso: message });
+  showStatus(message);
+  // Janela aberta na situação da proteção: volta às escolhas, já com o aviso (mostrado uma vez só).
+  if (elements.cloudDialog.open && state.cloud.view !== 'inicio') {
+    setCloudView('inicio', { message });
+    updateCloudState({ aviso: null });
+  }
+}
+
+/**
+ * Esquece a proteção neste aparelho (os dados continuam).
+ * @param {{aviso?: string|null}} [options] Aviso para mostrar na próxima vez que a janela abrir.
+ * @returns {Promise<void>}
+ */
+async function forgetCloud({ aviso = null } = {}) {
+  stopCloudTimer();
+  state.cloud.key = null;
+  state.cloud.keyFor = null;
+  state.cloud.locked = false;
+  state.cloud.pending = false;
+  saveCloudState({ ...emptyCloudState(), aviso });
+  await writeDbKey(CLOUD_KEY_DB_KEY, null);
+  renderCloudOpen();
+  renderCloudCard();
+}
+
+/**
+ * Botão do rodapé: "Proteger meus dados" ou, com a proteção ligada, "Dados protegidos" com um visto.
+ * @returns {void}
+ */
+function renderCloudOpen() {
+  const on = Boolean(state.cloud.data.endereco);
+  elements.cloudOpen.hidden = !state.cloud.enabled;
+  elements.cloudOpen.textContent = on ? 'Dados protegidos' : 'Proteger meus dados';
+  elements.cloudOpen.classList.toggle('is-on', on && !state.cloud.locked);
+}
+
+/**
+ * Cartão do topo: "Já usava a Bíblia Viva? Recuperar" quando o app está vazio, ou "Proteja seus dados"
+ * quando já há bastante coisa guardada sem proteção (no máximo a cada 30 dias, e depois do cartão de
+ * instalar sair da tela).
+ * @returns {void}
+ */
+function renderCloudCard() {
+  let mode = null;
+  if (state.cloud.enabled && state.cloud.ready && !state.cloud.data.endereco) {
+    let dismissed = null;
+    try {
+      dismissed = JSON.parse(localStorage.getItem(CLOUD_CARD_KEY) || 'null');
+    } catch {
+      dismissed = null;
+    }
+    const backup = buildLocalBackup();
+    if (!hasUserData(backup)) {
+      if (dismissed?.modo !== 'recuperar') mode = 'recuperar';
+    } else if (userDataWeight(backup) >= 5 && elements.installCard.hidden
+      && !(dismissed?.modo === 'proteger' && Date.now() - Number(dismissed.em) < CLOUD_NUDGE_SNOOZE_MS)) {
+      mode = 'proteger';
+    }
+  }
+  elements.cloudCard.hidden = !mode;
+  elements.cloudCard.dataset.mode = mode ?? '';
+  if (mode === 'recuperar') {
+    elements.cloudCardTitle.textContent = 'Já usava a Bíblia Viva?';
+    elements.cloudCardText.textContent = 'Se protegeu seus dados e limpou o navegador ou trocou de celular, traga de volta favoritos, anotações e planos.';
+    elements.cloudCardAccept.textContent = 'Recuperar';
+  } else if (mode === 'proteger') {
+    elements.cloudCardTitle.textContent = 'Proteja seus dados';
+    elements.cloudCardText.textContent = 'Se o navegador for limpo, favoritos, anotações e planos somem. Guarde uma cópia trancada com a digital ou o rosto.';
+    elements.cloudCardAccept.textContent = 'Proteger';
+  }
+}
+
+/**
+ * Mostra ou esconde as opções com chave de acesso conforme o navegador.
+ * @returns {void}
+ */
+function renderCloudChoices() {
+  const supported = state.cloud.support?.ok !== false;
+  elements.cloudChoosePasskey.hidden = !supported;
+  elements.cloudRecoverPasskey.hidden = !supported;
+}
+
+/**
+ * Abre a janela: na situação da proteção (ligada) ou nas escolhas (desligada).
+ * @returns {void}
+ */
+function openCloudDialog() {
+  if (!elements.cloudDialog.open) elements.cloudDialog.showModal();
+  const aviso = state.cloud.data.aviso;
+  if (state.cloud.data.endereco) {
+    setCloudView('ligado', aviso ? { message: aviso, error: true } : {});
+  } else {
+    setCloudView('inicio', aviso ? { message: aviso } : {});
+    // O aviso de "cópia apagada" aparece uma vez só.
+    if (aviso) updateCloudState({ aviso: null });
+  }
+}
+
+/**
+ * Mostra um passo da janela e acerta título, foco e botões.
+ * @param {'inicio'|'codigo'|'ligado'|'recuperar'|'confirmar'|'parar'|'pronto'} view Passo.
+ * @param {{message?: string, error?: boolean, title?: string, text?: string}} [options]
+ *   message: aviso no topo; title/text: textos do passo "pronto".
+ * @returns {void}
+ */
+function setCloudView(view, { message = '', error = false, title = '', text = '' } = {}) {
+  state.cloud.view = view;
+  const sections = {
+    inicio: elements.cloudStart,
+    codigo: elements.cloudCodeView,
+    ligado: elements.cloudStatus,
+    recuperar: elements.cloudRecover,
+    confirmar: elements.cloudConfirm,
+    parar: elements.cloudStopView,
+    pronto: elements.cloudDone,
+  };
+  for (const section of Object.values(sections)) {
+    section.hidden = section !== sections[view];
+  }
+  const titles = {
+    inicio: 'Proteger meus dados',
+    codigo: 'Seu código de recuperação',
+    ligado: 'Cópia na nuvem',
+    recuperar: 'Recuperar meus dados',
+    confirmar: 'Confira a cópia',
+    parar: 'Parar de proteger',
+    pronto: 'Cópia na nuvem',
+  };
+  elements.cloudTitle.textContent = titles[view];
+  showCloudMessage(message, error);
+  renderCloudChoices();
+  if (view === 'ligado') renderCloudStatus();
+  if (view === 'recuperar') {
+    elements.cloudCodeInput.value = '';
+    showCloudInputError('');
+  }
+  if (view === 'pronto') {
+    elements.cloudDoneTitle.textContent = title;
+    elements.cloudDoneText.textContent = text;
+  }
+  // Foco no título do passo: quem usa leitor de tela ouve onde está.
+  if (elements.cloudDialog.open) elements.cloudTitle.focus({ preventScroll: true });
+  renderCloudBusy();
+}
+
+/**
+ * Aviso no topo da janela (erro em vermelho).
+ * @param {string} message Texto (vazio esconde).
+ * @param {boolean} [error] É erro?
+ * @returns {void}
+ */
+function showCloudMessage(message, error = false) {
+  elements.cloudMessage.textContent = message;
+  elements.cloudMessage.hidden = !message;
+  elements.cloudMessage.classList.toggle('is-error', Boolean(message) && error);
+}
+
+/**
+ * Erro do campo do código de recuperação (ligado ao campo para o leitor de tela).
+ * @param {string} message Texto (vazio esconde).
+ * @returns {void}
+ */
+function showCloudInputError(message) {
+  elements.cloudCodeInputError.textContent = message;
+  elements.cloudCodeInputError.hidden = !message;
+  elements.cloudCodeInput.setAttribute('aria-invalid', String(Boolean(message)));
+}
+
+/**
+ * Situação da proteção ligada: como protege, quando copiou e se precisa da chave de acesso.
+ * @returns {void}
+ */
+function renderCloudStatus() {
+  const data = state.cloud.data;
+  const byPasskey = data.metodo === 'chave';
+  const locked = state.cloud.locked && byPasskey;
+  elements.cloudState.classList.toggle('is-warning', locked);
+  elements.cloudStateTitle.textContent = locked ? 'A cópia está parada neste aparelho' : 'Seus dados estão protegidos';
+  elements.cloudStateMethod.textContent = byPasskey
+    ? 'Com a chave de acesso do celular (digital, rosto ou PIN da tela).'
+    : 'Com o código de recuperação.';
+  let when = 'A primeira cópia sai assim que houver internet.';
+  if (state.cloud.syncing) when = 'Copiando agora…';
+  else if (data.enviadoEm) when = `Última cópia: ${describeCopyAge(data.enviadoEm, Date.now())}.`;
+  elements.cloudStateWhen.textContent = when;
+  elements.cloudUnlockHelp.hidden = !locked;
+  elements.cloudUnlock.hidden = !locked;
+  elements.cloudSyncNow.hidden = locked;
+  elements.cloudShowCode.hidden = data.metodo !== 'codigo' || !data.codigo;
+  elements.cloudFactRecover.textContent = byPasskey
+    ? 'Para recuperar em outro aparelho: no fim da página, toque em “Proteger meus dados”, depois em “Recuperar meus dados”, e use a digital ou o rosto. Num celular novo, entre antes na mesma conta Google ou iCloud.'
+    : 'Para recuperar em outro aparelho: no fim da página, toque em “Proteger meus dados”, depois em “Recuperar meus dados”, e digite o código.';
+}
+
+/**
+ * Trava os botões durante uma ação e mostra o que está acontecendo.
+ * @returns {void}
+ */
+function renderCloudBusy() {
+  const busy = state.cloud.busy;
+  for (const button of [
+    elements.cloudChoosePasskey, elements.cloudChooseCode, elements.cloudChooseRecover, elements.cloudSyncNow,
+    elements.cloudUnlock, elements.cloudStop, elements.cloudStopConfirm, elements.cloudRecoverPasskey,
+    elements.cloudRecoverCode, elements.cloudApply, elements.cloudDiscard, elements.cloudDoneAction, elements.cloudCodeBack,
+  ]) {
+    button.disabled = busy;
+  }
+  elements.cloudCodeActivate.disabled = busy || !elements.cloudCodeSaved.checked;
+  elements.cloudCodeInput.readOnly = busy;
+  elements.cloudDialog.setAttribute('aria-busy', String(busy));
+  const view = state.cloud.view;
+  elements.cloudSyncNow.textContent = busy && view === 'ligado' ? 'Copiando…' : 'Copiar agora';
+  elements.cloudCodeActivate.textContent = busy && view === 'codigo' ? 'Ligando…' : 'Ligar a proteção';
+  elements.cloudRecoverCode.textContent = busy && view === 'recuperar' ? 'Buscando a cópia…' : 'Recuperar com o código';
+  elements.cloudApply.textContent = busy && view === 'confirmar'
+    ? 'Trazendo…'
+    : (state.cloud.incoming?.local ? 'Juntar com este aparelho' : 'Trazer para este aparelho');
+  elements.cloudStopConfirm.textContent = busy && view === 'parar' ? 'Apagando…' : 'Apagar a cópia e parar';
+}
+
+/**
+ * Roda uma ação com os botões travados; erro vira aviso amigável na janela.
+ * @param {() => Promise<void>} action Ação.
+ * @returns {Promise<void>}
+ */
+async function runCloudAction(action) {
+  if (state.cloud.busy) return;
+  state.cloud.busy = true;
+  renderCloudBusy();
+  try {
+    await action();
+  } catch (error) {
+    if (!(error instanceof CloudError)) console.error('[cópia] Falha na cópia na nuvem.', error);
+    const message = cloudErrorMessage(error);
+    if (state.cloud.view === 'recuperar' && error instanceof CloudError && ['sem-copia', 'corrompido'].includes(error.motivo)
+      && document.activeElement !== elements.cloudRecoverPasskey) {
+      showCloudInputError(message);
+      elements.cloudCodeInput.focus();
+    } else {
+      // "Espere 1 minuto" não é erro: é só aviso.
+      showCloudMessage(message, !(error instanceof CloudError && error.motivo === 'cedo-demais'));
+    }
+  } finally {
+    state.cloud.busy = false;
+    renderCloudBusy();
+  }
+}
+
+/**
+ * Mensagem para a pessoa a partir do erro.
+ * @param {unknown} error Erro.
+ * @returns {string} Mensagem.
+ */
+function cloudErrorMessage(error) {
+  if (error instanceof CloudError) {
+    if (error.motivo === 'muitas-copias') {
+      return `Muitas cópias criadas desta internet. Espere ${describeWait(error.esperar ?? 3600)} e tente de novo.`;
+    }
+    if (error.motivo === 'corrompido') {
+      return 'Não deu para abrir a cópia. Confira se é a mesma chave de acesso ou o mesmo código usado para proteger.';
+    }
+    return error.message;
+  }
+  if (error instanceof TypeError || error instanceof SyntaxError) {
+    // Cópia recusada pela conferência (versão diferente do app, dado estragado).
+    return `A cópia não pôde ser usada: ${error.message}`;
+  }
+  if (error instanceof DOMException) {
+    return 'O navegador não deixou gravar os dados. Confira o espaço do aparelho e tente de novo.';
+  }
+  return 'Algo deu errado. Tente de novo.';
+}
+
+/**
+ * Confere internet e Bíblia carregada antes de falar com a nuvem.
+ * @returns {void}
+ */
+function assertCloudReady() {
+  if (navigator.onLine === false) throw new CloudError('Sem internet agora. Conecte e tente de novo.', { motivo: 'rede' });
+  if (!state.books.length) throw new CloudError('A Bíblia ainda está carregando. Espere um instante e tente de novo.', { motivo: 'carregando' });
+}
+
+/**
+ * Proteger com a chave de acesso: cria a chave (digital, rosto ou PIN) e liga a proteção.
+ * Sem suporte a PRF neste aparelho: avisa e deixa só o código.
+ * @returns {Promise<void>}
+ */
+async function protectWithPasskey() {
+  assertCloudReady();
+  let created;
+  try {
+    created = await createPasskeySecret();
+  } catch (error) {
+    if (error instanceof CloudError && ['sem-prf', 'sem-suporte'].includes(error.motivo)) {
+      state.cloud.support = { ...(state.cloud.support ?? {}), ok: false };
+      renderCloudChoices();
+    }
+    throw error;
+  }
+  await activateCloud({ metodo: 'chave', secret: created.secret, credencial: created.credencial });
+}
+
+/**
+ * Proteger com código: sorteia um código novo e mostra para a pessoa anotar.
+ * @returns {void}
+ */
+function showNewRecoveryCode() {
+  state.cloud.pendingCode = generateRecoveryCode();
+  state.cloud.codeMode = 'novo';
+  renderRecoveryCode(state.cloud.pendingCode);
+  setCloudView('codigo');
+}
+
+/**
+ * "Ver o código de recuperação" com a proteção ligada.
+ * @returns {void}
+ */
+function showSavedRecoveryCode() {
+  const code = state.cloud.data.codigo;
+  if (!code) return;
+  state.cloud.codeMode = 'ver';
+  renderRecoveryCode(code);
+  setCloudView('codigo');
+}
+
+/**
+ * Escreve o código grande (soletrado para leitores de tela) e ajusta o passo para "novo" ou "ver".
+ * @param {string} code Código.
+ * @returns {void}
+ */
+function renderRecoveryCode(code) {
+  const viewing = state.cloud.codeMode === 'ver';
+  elements.cloudCode.textContent = formatRecoveryCode(code);
+  elements.cloudCode.setAttribute('aria-label', `Código: ${[...code].join(' ')}`);
+  elements.cloudCodeLabel.textContent = viewing ? 'Seu código de recuperação:' : 'Anote este código e guarde em lugar seguro:';
+  elements.cloudCopy.textContent = 'Copiar código';
+  elements.cloudCodeSaved.checked = false;
+  elements.cloudCodeCheck.hidden = viewing;
+  elements.cloudCodeActivate.hidden = viewing;
+}
+
+/**
+ * Copia o código (com os traços) para colar no gerenciador de senhas.
+ * @returns {Promise<void>}
+ */
+async function copyRecoveryCode() {
+  const code = state.cloud.codeMode === 'ver' ? state.cloud.data.codigo : state.cloud.pendingCode;
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(formatRecoveryCode(code));
+    elements.cloudCopy.textContent = 'Copiado!';
+    announce('Código copiado.');
+  } catch {
+    elements.cloudCopy.textContent = 'Não deu para copiar';
+  }
+  window.setTimeout(() => {
+    if (state.cloud.view === 'codigo') elements.cloudCopy.textContent = 'Copiar código';
+  }, 2500);
+}
+
+/**
+ * Liga a proteção com o código mostrado (depois de "Anotei o código").
+ * @returns {Promise<void>}
+ */
+async function protectWithCode() {
+  const code = state.cloud.pendingCode;
+  if (!code || !elements.cloudCodeSaved.checked) return;
+  assertCloudReady();
+  await activateCloud({ metodo: 'codigo', secret: await secretFromCode(code), codigo: code });
+}
+
+/**
+ * Liga a proteção: tira endereço e cadeado do segredo, tranca os dados e cria a cópia no servidor.
+ * Se já houver cópia nesse endereço (a mesma chave usada antes), mostra para juntar.
+ * @param {{metodo: 'chave'|'codigo', secret: Uint8Array, credencial?: string|null, codigo?: string|null}} options Como protege.
+ * @returns {Promise<void>}
+ */
+async function activateCloud({ metodo, secret, credencial = null, codigo = null }) {
+  const { endereco, keyBytes } = await deriveCloudKeys(secret);
+  const key = await importCloudKey(keyBytes);
+  const backup = buildLocalBackup();
+  const fingerprint = await copyFingerprint(backup);
+  const dados = await sealCloudCopy(backup, key);
+  let response;
+  try {
+    response = await state.cloud.api.guardar({ endereco, base: 0, dados });
+  } catch (error) {
+    if (error instanceof CloudError && error.motivo === 'conflito') {
+      await showCloudIncoming({ metodo, endereco, keyBytes, credencial, codigo });
+      return;
+    }
+    throw error;
+  }
+  const raw = await storeCloudKey(endereco, keyBytes);
+  const now = Date.now();
+  saveCloudState({
+    ...emptyCloudState(),
+    metodo,
+    endereco,
+    credencial,
+    codigo,
+    chave: raw,
+    base: response.versao,
+    hash: fingerprint,
+    enviadoEm: now,
+    conferidoEm: now,
+    ativadoEm: now,
+  });
+  state.cloud.pendingCode = null;
+  requestPersistentStorage();
+  startCloudTimer();
+  renderCloudOpen();
+  renderCloudCard();
+  setCloudView('pronto', {
+    title: 'Pronto! Seus dados estão protegidos.',
+    text: metodo === 'chave'
+      ? 'A cópia fica atualizada sozinha. Se perder os dados, toque em “Proteger meus dados”, no fim da página, depois em “Recuperar meus dados”, e use a digital ou o rosto. A cópia é apagada se ficar 2 anos sem você abrir o app.'
+      : 'A cópia fica atualizada sozinha. Se perder os dados, toque em “Proteger meus dados”, no fim da página, depois em “Recuperar meus dados”, e digite o código. A cópia é apagada se ficar 2 anos sem você abrir o app.',
+  });
+  announce('Proteção ligada.');
+}
+
+/**
+ * Recuperar com a chave de acesso (a pessoa escolhe a chave da Bíblia Viva).
+ * @returns {Promise<void>}
+ */
+async function recoverWithPasskey() {
+  assertCloudReady();
+  const { credencial, secret } = await getPasskeySecret();
+  const { endereco, keyBytes } = await deriveCloudKeys(secret);
+  await showCloudIncoming({ metodo: 'chave', endereco, keyBytes, credencial });
+}
+
+/**
+ * Recuperar com o código digitado.
+ * @returns {Promise<void>}
+ */
+async function recoverWithCode() {
+  const typed = normalizeRecoveryCode(elements.cloudCodeInput.value);
+  if (!typed.ok) {
+    showCloudInputError(recoveryCodeMessage(typed));
+    elements.cloudCodeInput.focus();
+    return;
+  }
+  assertCloudReady();
+  const { endereco, keyBytes } = await deriveCloudKeys(await secretFromCode(typed.code));
+  await showCloudIncoming({ metodo: 'codigo', endereco, keyBytes, codigo: typed.code });
+}
+
+/**
+ * Busca a cópia, abre, confere e mostra o resumo para confirmar (juntando se este aparelho tem dados).
+ * @param {{metodo: string, endereco: string, keyBytes: Uint8Array, credencial?: string|null, codigo?: string|null}} found Cópia achada.
+ * @returns {Promise<void>}
+ */
+async function showCloudIncoming({ metodo, endereco, keyBytes, credencial = null, codigo = null }) {
+  let remote;
+  try {
+    remote = await state.cloud.api.buscar({ endereco });
+  } catch (error) {
+    if (error instanceof CloudError && error.motivo === 'sem-copia') {
+      throw new CloudError(metodo === 'chave'
+        ? 'Não há cópia guardada para esta chave de acesso. Ela pode ter sido apagada (2 anos sem uso ou “Parar de proteger”).'
+        : 'Não há cópia guardada para este código. Confira as letras: a cópia pode ter sido apagada (2 anos sem uso ou “Parar de proteger”).', { motivo: 'sem-copia' });
+    }
+    throw error;
+  }
+  const backup = await prepareBackup(await openCloudCopy(remote.dados, await importCloudKey(keyBytes)));
+  let local = null;
+  try {
+    local = await prepareBackup(buildLocalBackup());
+  } catch {
+    local = null;
+  }
+  state.cloud.incoming = {
+    metodo, endereco, keyBytes, credencial, codigo, versao: remote.versao, atualizado: remote.atualizado, backup,
+    local: local && hasUserData(local) ? local : null,
+  };
+  const lines = describeTransfer(backup, { planTitle: (planId) => findPlan(state.plans.list, planId)?.title ?? null });
+  elements.cloudConfirmList.replaceChildren(...(lines.length ? lines : ['A cópia ainda não tinha nada guardado.']).map((line) => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    return item;
+  }));
+  elements.cloudConfirmLabel.textContent = `Sua cópia na nuvem (atualizada ${describeCopyAge(remote.atualizado, Date.now())}) tem:`;
+  elements.cloudMerge.hidden = !state.cloud.incoming.local;
+  setCloudView('confirmar');
+}
+
+/**
+ * Grava a cópia trazida (juntando com os dados daqui, se houver), deixa a proteção ligada neste
+ * aparelho e recarrega com aviso.
+ * @returns {Promise<void>}
+ */
+async function applyCloudIncoming() {
+  const incoming = state.cloud.incoming;
+  if (!incoming) {
+    setCloudView('recuperar');
+    return;
+  }
+  const merged = incoming.local ? mergeBackups(incoming.local, incoming.backup) : incoming.backup;
+  await applyBackup(merged);
+  const raw = await storeCloudKey(incoming.endereco, incoming.keyBytes);
+  const now = Date.now();
+  // Juntou com dados daqui: a junção vai para a nuvem na primeira rodada depois de recarregar.
+  saveCloudState({
+    ...emptyCloudState(),
+    metodo: incoming.metodo,
+    endereco: incoming.endereco,
+    credencial: incoming.credencial,
+    codigo: incoming.codigo,
+    chave: raw,
+    base: incoming.versao,
+    adotar: !incoming.local,
+    enviadoEm: incoming.local ? null : incoming.atualizado,
+    conferidoEm: now,
+    ativadoEm: now,
+  });
+  state.cloud.incoming = null;
+  requestPersistentStorage();
+  const notify = merged.preferences?.notifyTime
+    ? ` Para receber o lembrete das ${formatNotifyTime(merged.preferences.notifyTime)} aqui, ligue a notificação neste aparelho.`
+    : '';
+  reloadWithNotice(incoming.local
+    ? `Pronto! Seus dados foram juntados com os da cópia na nuvem, e a proteção continua ligada.${notify}`
+    : `Pronto! Seus dados voltaram, e a proteção continua ligada neste aparelho.${notify}`);
+}
+
+/**
+ * Enquanto a pessoa digita o código: maiúsculas e um traço a cada 4 letras.
+ * @param {InputEvent} event Evento.
+ * @returns {void}
+ */
+function formatRecoveryInput(event) {
+  showCloudInputError('');
+  if (event.inputType?.startsWith('delete')) return;
+  const clean = elements.cloudCodeInput.value.toUpperCase().replace(/[\s.\-–—_]/g, '').slice(0, 16);
+  elements.cloudCodeInput.value = clean.match(/.{1,4}/g)?.join('-') ?? '';
+}
+
+/**
+ * "Copiar agora": confere a nuvem e manda os dados mesmo sem mudança.
+ * @returns {Promise<void>}
+ */
+async function syncCloudNow() {
+  await syncCloud('agora');
+  // A cópia não existia mais (cloudGone já mostrou o aviso) ou o app recarregou com a versão de outro aparelho.
+  if (!state.cloud.data.endereco || state.cloud.view !== 'ligado') return;
+  setCloudView('ligado', { message: 'Cópia feita agora.' });
+}
+
+/**
+ * Chave de acesso de novo (o cadeado sumiu deste aparelho): confere que é a mesma cópia e volta a copiar.
+ * @returns {Promise<void>}
+ */
+async function unlockCloud() {
+  assertCloudReady();
+  const data = state.cloud.data;
+  const { secret } = await getPasskeySecret({ credencial: data.credencial });
+  const { endereco, keyBytes } = await deriveCloudKeys(secret);
+  if (endereco !== data.endereco) {
+    throw new CloudError('Essa chave de acesso é de outra cópia. Use a mesma chave usada para proteger.', { motivo: 'outra-chave' });
+  }
+  const raw = await storeCloudKey(endereco, keyBytes);
+  if (raw) updateCloudState({ chave: raw });
+  await syncCloudNow();
+}
+
+/**
+ * "Parar de proteger": apaga a cópia no servidor e esquece a proteção (os dados continuam aqui).
+ * A chave de acesso que sobrou no gerenciador é marcada como sem uso (quando o navegador deixa).
+ * @returns {Promise<void>}
+ */
+async function stopCloud() {
+  if (navigator.onLine === false) throw new CloudError('Sem internet agora. Conecte e tente de novo.', { motivo: 'rede' });
+  const data = state.cloud.data;
+  await state.cloud.api.apagar({ endereco: data.endereco });
+  if (data.metodo === 'chave' && data.credencial) {
+    try {
+      await window.PublicKeyCredential?.signalUnknownCredential?.({ rpId: window.location.hostname, credentialId: data.credencial });
+    } catch {
+      // Sem esse recurso: a chave sem uso fica no gerenciador, sem atrapalhar.
+    }
+  }
+  await forgetCloud();
+  setCloudView('pronto', {
+    title: 'A cópia foi apagada do servidor.',
+    text: 'Seus dados continuam neste aparelho. Para voltar a proteger, toque em “Proteger meus dados” quando quiser.',
+  });
+}
+
 /* ===================== Modo simples ===================== */
 
 /**
@@ -7618,6 +8756,8 @@ function initializeInstall() {
       // Sem armazenamento: só esconde agora.
     }
     elements.installCard.hidden = true;
+    // O lembrete de proteger os dados espera o cartão de instalar sair da tela.
+    renderCloudCard();
   });
   elements.installNav.addEventListener('click', () => {
     if (state.installPrompt) {
@@ -11335,6 +12475,7 @@ initializeNotify();
 initializePlans();
 initializeGroup();
 initializeTransfer();
+initializeCloud();
 initializeListen();
 bindEvents();
 bindPlanEvents();
@@ -11343,6 +12484,10 @@ bindMapEvents();
 bindHighlightEvents();
 initializeDailyVerse();
 // O aviso de "importado"/"chegou do outro aparelho" vem depois do capítulo carregar, para nenhum
-// aviso da carga (como "usando o texto no aparelho") passar por cima dele.
-initializeApp().finally(showReloadNotice);
+// aviso da carga (como "usando o texto no aparelho") passar por cima dele. A cópia na nuvem também
+// só começa depois da primeira carga (com a Bíblia, os planos e o grupo já lidos).
+initializeApp().finally(() => {
+  showReloadNotice();
+  startCloudSync();
+});
 registerServiceWorker();

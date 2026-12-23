@@ -11,6 +11,9 @@
  * - POST /troca/...: troca de aparelho (veja src/transfer.mjs). Guarda por no máximo 15 minutos os
  *   dados já embaralhados no aparelho (o servidor não consegue ler) e apaga ao entregar ou vencer.
  *   Toda rodada do cron também limpa o que venceu.
+ * - POST /copia/...: cópia na nuvem ("Proteger meus dados", veja src/backups.mjs), num banco D1
+ *   separado (env.COPIAS). Os dados chegam trancados no aparelho (o servidor não consegue ler), uma
+ *   cópia por pessoa, sempre por cima. Uma vez por semana apaga as cópias sem uso há 2 anos.
  *
  * O que guarda (no KV, nos metadados de cada chave), e nada mais:
  *   e = endereço de notificação do aparelho, a = "auth" (para conferir o cancelamento),
@@ -20,6 +23,14 @@
  *
  * Configuração (wrangler.toml e segredos): veja notificacoes/README.md.
  */
+import {
+  COPY_MAX_BODY,
+  COPY_ROUTES,
+  copiesHealth,
+  handleCopyRequest,
+  isCopyCleanupSlot,
+  runCopyCleanup,
+} from './backups.mjs';
 import { GROUP_ROUTES, groupsHealth, handleGroupRequest, isCleanupSlot, runGroupCleanup } from './groups.mjs';
 import { dueSubscriptions } from './schedule.mjs';
 import {
@@ -138,30 +149,49 @@ export async function handleRequest(request, env) {
     } catch {
       chaveVapid = env.VAPID_PRIVATE_JWK ? 'invalida' : 'ausente';
     }
-    // grupos e troca: "ok", "ausente" (banco D1 não ligado) ou "sem-tabelas" (falta aplicar a migração).
+    // grupos, troca e copias: "ok", "ausente" (banco D1 não ligado) ou "sem-tabelas" (falta aplicar a migração).
     return json(200, {
-      ok: true, servico: 'biblia-viva-notificacoes', chaveVapid, grupos: await groupsHealth(env), troca: await transfersHealth(env),
+      ok: true,
+      servico: 'biblia-viva-notificacoes',
+      chaveVapid,
+      grupos: await groupsHealth(env),
+      troca: await transfersHealth(env),
+      copias: await copiesHealth(env),
     });
   }
   const isGroupRoute = GROUP_ROUTES.includes(url.pathname);
   const isTransferRoute = TRANSFER_ROUTES.includes(url.pathname);
-  if (!['/inscrever', '/cancelar'].includes(url.pathname) && !isGroupRoute && !isTransferRoute) return json(404, { error: 'Não encontrado.' });
+  const isCopyRoute = COPY_ROUTES.includes(url.pathname);
+  if (!['/inscrever', '/cancelar'].includes(url.pathname) && !isGroupRoute && !isTransferRoute && !isCopyRoute) {
+    return json(404, { error: 'Não encontrado.' });
+  }
   // Só o próprio app (origens da lista) pode inscrever ou cancelar.
   if (!cors['Access-Control-Allow-Origin']) return json(403, { error: 'Origem não permitida.' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return json(405, { error: 'Método não permitido.' }, { ...cors, Allow: 'POST, OPTIONS' });
 
-  // Só "/troca/criar" leva os dados (corpo grande); as outras rotas da troca mandam poucos bytes.
-  const body = await readJson(request, url.pathname === '/troca/criar' ? TRANSFER_MAX_BODY : MAX_BODY_BYTES);
-  // Dados grandes demais na troca têm aviso próprio: o app sugere o backup em arquivo.
+  // Só "/troca/criar" e "/copia/guardar" levam os dados (corpo grande); as outras rotas mandam poucos bytes.
+  const bodyLimits = { '/troca/criar': TRANSFER_MAX_BODY, '/copia/guardar': COPY_MAX_BODY };
+  const body = await readJson(request, bodyLimits[url.pathname] ?? MAX_BODY_BYTES);
+  // Dados grandes demais têm aviso próprio: o app sugere o backup em arquivo.
   if (body === TOO_LARGE && url.pathname === '/troca/criar') {
     return json(413, { error: 'Os dados passam do tamanho da troca. Use Exportar backup.', motivo: 'grande-demais' }, cors);
+  }
+  if (body === TOO_LARGE && url.pathname === '/copia/guardar') {
+    return json(413, { error: 'Seus dados passam do tamanho da cópia na nuvem. Use Exportar backup.', motivo: 'grande-demais' }, cors);
   }
   if (body === undefined || body === TOO_LARGE) return json(400, { error: 'Pedido inválido.' }, cors);
 
   // Troca de aparelho (mesmo banco D1): as regras ficam em src/transfer.mjs.
   if (isTransferRoute) {
     const result = await handleTransferRequest(url.pathname, body, env, { ip: request.headers.get('CF-Connecting-IP') || '' });
+    const headers = result.body.esperar ? { ...cors, 'Retry-After': String(result.body.esperar) } : cors;
+    return json(result.status, result.body, headers);
+  }
+
+  // Cópia na nuvem (banco D1 próprio, env.COPIAS): as regras ficam em src/backups.mjs.
+  if (isCopyRoute) {
+    const result = await handleCopyRequest(url.pathname, body, env, { ip: request.headers.get('CF-Connecting-IP') || '' });
     const headers = result.body.esperar ? { ...cors, 'Retry-After': String(result.body.esperar) } : cors;
     return json(result.status, result.body, headers);
   }
@@ -299,7 +329,8 @@ async function cleanTransfers(env, scheduledTime) {
  * Uma execução do cron:
  * - no cron só de limpeza (TRANSFER_CLEANUP_CRON, opcional), só limpa a troca de aparelho;
  * - nas rodadas de 30 minutos: limpa a troca (1 pedido ao banco), na rodada das 06:00 UTC também
- *   os grupos (1 pedido), e depois manda os avisos do horário. Uma falha na limpeza não impede os avisos.
+ *   os grupos (1 pedido), aos domingos nessa mesma rodada as cópias na nuvem paradas há 2 anos
+ *   (1 pedido), e depois manda os avisos do horário. Uma falha na limpeza não impede os avisos.
  * @param {object} env Variáveis.
  * @param {number} scheduledTime Horário da rodada.
  * @param {string} [cron] Expressão do cron que disparou (vem do controller da Cloudflare).
@@ -322,6 +353,16 @@ export async function runScheduled(env, scheduledTime, cron = '') {
       console.log(JSON.stringify({ limpezaGrupos: new Date(scheduledTime).toISOString(), ...removed }));
     } catch (error) {
       console.error('Falha na limpeza dos grupos', error);
+    }
+  }
+  if (env.COPIAS && isCopyCleanupSlot(scheduledTime, isCleanupSlot)) {
+    reserved += 1;
+    try {
+      const removed = await runCopyCleanup(env.COPIAS, scheduledTime);
+      console.log(JSON.stringify({ limpezaCopias: new Date(scheduledTime).toISOString(), ...removed }));
+    } catch (error) {
+      // Sem a migração das cópias a faxina falha calada (a cópia também fica desligada).
+      if (!/no such table/i.test(String(error?.message))) console.error('Falha na limpeza das cópias', error);
     }
   }
   return runSchedule({ env, scheduledTime, reserved });

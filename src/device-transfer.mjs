@@ -126,11 +126,11 @@ export async function deriveTransferKeys(code, { iterations = TRANSFER_PBKDF2_IT
 }
 
 /**
- * Bytes em base64url (sem "=").
+ * Bytes em base64url (sem "="). Também usado pela cópia na nuvem (src/cloud-backup.mjs).
  * @param {Uint8Array} bytes Bytes.
  * @returns {string} Texto.
  */
-function toBase64Url(bytes) {
+export function toBase64Url(bytes) {
   let binary = '';
   for (let start = 0; start < bytes.length; start += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
@@ -143,7 +143,7 @@ function toBase64Url(bytes) {
  * @param {string} text Texto.
  * @returns {Uint8Array} Bytes.
  */
-function fromBase64Url(text) {
+export function fromBase64Url(text) {
   const base64 = text.replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
   const bytes = new Uint8Array(binary.length);
@@ -182,47 +182,51 @@ async function pipeBytes(bytes, transform, limit) {
 }
 
 /**
- * Embaralha os dados para a viagem: JSON → gzip (quando o navegador tem) → AES-GCM.
+ * Tranca dados num envelope: JSON → gzip (quando o navegador tem) → AES-GCM. Usado pela troca de
+ * aparelho e pela cópia na nuvem, cada uma com o seu "dado extra" (amarra o envelope ao uso).
  * @param {unknown} data Dados (o backup completo).
- * @param {CryptoKey} key Chave de deriveTransferKeys.
- * @param {{compress?: boolean}} [options] compress: false força sem gzip (navegador antigo; testes).
+ * @param {CryptoKey} key Chave AES-GCM.
+ * @param {{additionalData: string, maxChars: number, tooLarge: string, compress?: boolean}} options
+ *   additionalData: amarra o envelope ao uso; maxChars: maior envelope aceito; tooLarge: mensagem se passar;
+ *   compress: false força sem gzip (navegador antigo; testes).
  * @returns {Promise<string>} Envelope "1g.<iv>.<dados>" (ou "1n." sem gzip).
  */
-export async function sealTransfer(data, key, { compress = typeof CompressionStream === 'function' } = {}) {
+export async function sealEnvelope(data, key, { additionalData, maxChars, tooLarge, compress = typeof CompressionStream === 'function' }) {
   const json = new TextEncoder().encode(JSON.stringify(data));
   const plain = compress ? await pipeBytes(json, new CompressionStream('gzip'), Number.MAX_SAFE_INTEGER) : json;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = new Uint8Array(await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(ADDITIONAL_DATA) },
+    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(additionalData) },
     key,
     plain,
   ));
   const envelope = `1${compress ? 'g' : 'n'}.${toBase64Url(iv)}.${toBase64Url(sealed)}`;
-  if (envelope.length > MAX_TRANSFER_CHARS) {
-    throw new TransferError('Seus dados passam do tamanho da troca. Use “Exportar backup” e “Importar backup”.', { motivo: 'grande-demais' });
-  }
+  if (envelope.length > maxChars) throw new TransferError(tooLarge, { motivo: 'grande-demais' });
   return envelope;
 }
 
 /**
- * Abre o envelope com a chave do código (o contrário de sealTransfer).
- * @param {string} envelope Envelope vindo do servidor.
- * @param {CryptoKey} key Chave de deriveTransferKeys.
+ * Abre um envelope (o contrário de sealEnvelope). Erros saem como TransferError com o motivo
+ * "corrompido" (chave errada ou dados alterados) ou "navegador" (sem descompactação).
+ * @param {string} envelope Envelope.
+ * @param {CryptoKey} key Chave AES-GCM.
+ * @param {{additionalData: string, valid: (envelope: string) => boolean, wrongKey: string}} options
+ *   additionalData: o mesmo do selamento; valid: confere o formato; wrongKey: mensagem para chave errada.
  * @returns {Promise<unknown>} Dados.
  */
-export async function openTransfer(envelope, key) {
-  if (!isEnvelope(envelope)) throw new TransferError('Os dados recebidos vieram estragados.', { motivo: 'corrompido' });
+export async function openEnvelope(envelope, key, { additionalData, valid, wrongKey }) {
+  if (!valid(envelope)) throw new TransferError('Os dados recebidos vieram estragados.', { motivo: 'corrompido' });
   const [format, ivText, sealedText] = envelope.split('.');
   let plain;
   try {
     plain = new Uint8Array(await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: fromBase64Url(ivText), additionalData: new TextEncoder().encode(ADDITIONAL_DATA) },
+      { name: 'AES-GCM', iv: fromBase64Url(ivText), additionalData: new TextEncoder().encode(additionalData) },
       key,
       fromBase64Url(sealedText),
     ));
   } catch {
-    // Código diferente do que embaralhou, ou dados alterados no caminho.
-    throw new TransferError('Não deu para abrir os dados com esse código.', { motivo: 'corrompido' });
+    // Chave diferente da que trancou, ou dados alterados no caminho.
+    throw new TransferError(wrongKey, { motivo: 'corrompido' });
   }
   if (format === '1g') {
     if (typeof DecompressionStream !== 'function') {
@@ -240,6 +244,36 @@ export async function openTransfer(envelope, key) {
   } catch {
     throw new TransferError('Os dados recebidos vieram estragados.', { motivo: 'corrompido' });
   }
+}
+
+/**
+ * Embaralha os dados para a viagem: JSON → gzip (quando o navegador tem) → AES-GCM.
+ * @param {unknown} data Dados (o backup completo).
+ * @param {CryptoKey} key Chave de deriveTransferKeys.
+ * @param {{compress?: boolean}} [options] compress: false força sem gzip (navegador antigo; testes).
+ * @returns {Promise<string>} Envelope "1g.<iv>.<dados>" (ou "1n." sem gzip).
+ */
+export function sealTransfer(data, key, { compress = typeof CompressionStream === 'function' } = {}) {
+  return sealEnvelope(data, key, {
+    additionalData: ADDITIONAL_DATA,
+    maxChars: MAX_TRANSFER_CHARS,
+    tooLarge: 'Seus dados passam do tamanho da troca. Use “Exportar backup” e “Importar backup”.',
+    compress,
+  });
+}
+
+/**
+ * Abre o envelope com a chave do código (o contrário de sealTransfer).
+ * @param {string} envelope Envelope vindo do servidor.
+ * @param {CryptoKey} key Chave de deriveTransferKeys.
+ * @returns {Promise<unknown>} Dados.
+ */
+export function openTransfer(envelope, key) {
+  return openEnvelope(envelope, key, {
+    additionalData: ADDITIONAL_DATA,
+    valid: isEnvelope,
+    wrongKey: 'Não deu para abrir os dados com esse código.',
+  });
 }
 
 /**

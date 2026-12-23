@@ -206,9 +206,9 @@ test('recusa chave errada com mensagem clara e sem mostrar o segredo', async () 
 test('o endereço do Worker mostra se a chave está certa, sem mostrar a chave', async () => {
   const config = await env();
   const check = async (overrides) => (await handleRequest(new Request('https://w.example/'), { ...config, ...overrides })).json();
-  // grupos e troca: 'ausente' enquanto o banco D1 não estiver ligado (veja test/grupos-servidor.test.mjs
+  // grupos, troca e copias: 'ausente' enquanto o banco D1 não estiver ligado (veja test/grupos-servidor.test.mjs
   // e test/troca-servidor.test.mjs).
-  assert.deepEqual(await check({}), { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid: 'ok', grupos: 'ausente', troca: 'ausente' });
+  assert.deepEqual(await check({}), { ok: true, servico: 'biblia-viva-notificacoes', chaveVapid: 'ok', grupos: 'ausente', troca: 'ausente', copias: 'ausente' });
   assert.equal((await check({ VAPID_PRIVATE_JWK: config.VAPID_PRIVATE_JWK.slice(1) })).chaveVapid, 'ok');
   assert.equal((await check({ VAPID_PRIVATE_JWK: 'quebrada' })).chaveVapid, 'invalida');
   assert.equal((await check({ VAPID_PRIVATE_JWK: undefined })).chaveVapid, 'ausente');

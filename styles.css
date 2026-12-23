@@ -10016,6 +10016,209 @@ button.verse-number:focus-visible {
 }
 
 /* ==========================================================================
+   Cópia na nuvem (janela #cloud-dialog e cartão #cloud-card; lógica em app.mjs e src/cloud-*.mjs).
+   A janela usa o visual da troca de aparelho (transfer-*); aqui só o que é dela.
+   ========================================================================== */
+
+#cloud-title:focus {
+  outline: none;
+}
+
+.cloud-sheet [hidden],
+.cloud-card[hidden] {
+  display: none;
+}
+
+/* Escudo com o visto: o mesmo desenho no cartão e na situação da proteção. */
+.cloud-card-icon,
+.cloud-state-icon {
+  display: block;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--green-soft) no-repeat center / 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23355d4b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+
+.cloud-or {
+  margin: 20px 0 8px;
+  color: #3f4a42;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.cloud-recover-open {
+  width: 100%;
+  min-height: 46px;
+}
+
+/* O código de recuperação tem 19 caracteres: letra um pouco menor que a do código da troca. */
+.cloud-code {
+  font-size: clamp(21px, 6.4vw, 30px);
+  letter-spacing: 0.08em;
+}
+
+.cloud-code-input {
+  font-size: clamp(18px, 5.4vw, 22px);
+  letter-spacing: 0.08em;
+}
+
+.cloud-code-label {
+  margin-top: 22px;
+}
+
+#cloud-recover .transfer-choice {
+  margin-top: 4px;
+}
+
+/* "Anotei o código": caixa grande, fácil de tocar. */
+.cloud-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin: 12px 0 0;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cloud-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+/* Situação da proteção ligada. */
+.cloud-state {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 4px;
+  padding: 14px;
+  border: 1px solid #d4e2d6;
+  border-radius: 14px;
+  background: #f6f9f5;
+}
+
+.cloud-state.is-warning {
+  border-color: #e7d8b8;
+  background: #fff8e9;
+}
+
+.cloud-state.is-warning .cloud-state-icon {
+  background-color: #f6e7c4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23845d1f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E");
+}
+
+.cloud-state-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.cloud-state-text {
+  margin: 2px 0 0;
+  color: #5d6459;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cloud-state-text:empty {
+  display: none;
+}
+
+.cloud-facts {
+  margin: 16px 0 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: 12px;
+  background: #f6f2e8;
+  color: #4b4f45;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.cloud-stop {
+  color: #8f3b33;
+}
+
+.cloud-danger {
+  background: #a5473d;
+  border-color: #a5473d;
+}
+
+.cloud-danger:hover {
+  background: #8f3b33;
+  border-color: #8f3b33;
+}
+
+/* Rodapé: o botão ganha um visto quando a proteção está ligada. */
+.cloud-open.is-on::before {
+  content: "✓ ";
+  color: var(--green);
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .cloud-card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background-size: 24px;
+  }
+}
+
+/* Modo noturno. */
+:root[data-theme="dark"] .cloud-card-icon,
+:root[data-theme="dark"] .cloud-state-icon {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fc3a2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] .cloud-or,
+:root[data-theme="dark"] .cloud-check,
+:root[data-theme="dark"] .cloud-state-title {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .cloud-state {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .cloud-state.is-warning {
+  border-color: #5a4a2c;
+  background: #2a2419;
+}
+
+:root[data-theme="dark"] .cloud-state.is-warning .cloud-state-icon {
+  background-color: #3a311f;
+}
+
+:root[data-theme="dark"] .cloud-state-text {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .cloud-facts {
+  background: #222924;
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .cloud-stop {
+  color: #f0a39a;
+}
+
+:root[data-theme="dark"] .cloud-open.is-on::before {
+  color: var(--night-green-text);
+}
+
+/* ==========================================================================
    Versões da Bíblia (janela #version-dialog; lógica em app.mjs e src/bible-versions.mjs)
    ========================================================================== */
 

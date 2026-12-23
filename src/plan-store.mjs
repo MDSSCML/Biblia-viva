@@ -177,14 +177,17 @@ export async function readDbKey(key, { indexedDBImpl = globalThis.indexedDB } = 
  * Grava (ou apaga, com value null) outra chave do mesmo banco.
  * @param {string} key Chave.
  * @param {object|null} value Valor (cópia simples) ou null para apagar.
- * @param {{indexedDBImpl?: IDBFactory}} [options] Dependências.
+ * @param {{indexedDBImpl?: IDBFactory, structured?: boolean}} [options] Dependências; structured: grava
+ *   o objeto como está (o IndexedDB copia sozinho), para guardar uma CryptoKey que não pode sair do
+ *   navegador (a cópia na nuvem guarda o cadeado assim). Sem ele, grava uma cópia JSON.
  * @returns {Promise<boolean>} true se gravou.
  */
-export async function writeDbKey(key, value, { indexedDBImpl = globalThis.indexedDB } = {}) {
+export async function writeDbKey(key, value, { indexedDBImpl = globalThis.indexedDB, structured = false } = {}) {
   const db = await openPlanDb(indexedDBImpl);
   if (!db) return false;
   try {
-    await runTransaction(db, 'readwrite', (store) => (value === null ? store.delete(key) : store.put(JSON.parse(JSON.stringify(value)), key)));
+    const stored = structured ? value : JSON.parse(JSON.stringify(value));
+    await runTransaction(db, 'readwrite', (store) => (value === null ? store.delete(key) : store.put(stored, key)));
     return true;
   } catch {
     return false;

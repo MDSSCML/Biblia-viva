@@ -24,6 +24,12 @@ database_name = "biblia-viva-grupos"
 database_id = "60d858d9-5a95-4f40-bf63-2407f5dd5882"
 migrations_dir = "migrations"
 
+[[d1_databases]]
+binding = "COPIAS"
+database_name = "biblia-viva-copias"
+database_id = "5ef310ef-a4b2-4541-a493-4a8c5dcb1393"
+migrations_dir = "migrations-copias"
+
 [vars]
 # Sites que podem ativar a notificação (o GitHub Pages e o servidor local do app).
 ALLOWED_ORIGINS = "https://mdsscml.github.io,http://localhost:4173,http://127.0.0.1:4173"

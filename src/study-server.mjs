@@ -64,6 +64,9 @@ const PUBLIC_FILES = new Map([
   // Troca de aparelho (código, embaralhamento, regras combinadas com o servidor) e preferências no backup.
   ['/src/device-transfer.mjs', ['./device-transfer.mjs', 'text/javascript; charset=utf-8']],
   ['/src/transfer-rules.mjs', ['./transfer-rules.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/cloud-backup.mjs', ['./cloud-backup.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/cloud-passkey.mjs', ['./cloud-passkey.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/cloud-rules.mjs', ['./cloud-rules.mjs', 'text/javascript; charset=utf-8']],
   ['/src/preferences.mjs', ['./preferences.mjs', 'text/javascript; charset=utf-8']],
   ['/src/bible-versions.mjs', ['./bible-versions.mjs', 'text/javascript; charset=utf-8']],
   ['/src/glossary.mjs', ['./glossary.mjs', 'text/javascript; charset=utf-8']],

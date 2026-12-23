@@ -18,12 +18,24 @@ const MIGRATIONS = new URL('../notificacoes/migrations/', import.meta.url);
 /** SQL das tabelas dos grupos (a mesma migração aplicada na Cloudflare). */
 export const GROUPS_SCHEMA = readFileSync(new URL('0001_grupos.sql', MIGRATIONS), 'utf8');
 
-/** Todas as migrações, na ordem do nome (como o wrangler aplica): grupos e troca de aparelho. */
-export const ALL_MIGRATIONS = readdirSync(MIGRATIONS)
-  .filter((name) => name.endsWith('.sql'))
-  .sort()
-  .map((name) => readFileSync(new URL(name, MIGRATIONS), 'utf8'))
-  .join('\n');
+/**
+ * Junta as migrações de uma pasta, na ordem do nome (como o wrangler aplica).
+ * @param {URL} folder Pasta.
+ * @returns {string} SQL.
+ */
+function readMigrations(folder) {
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .map((name) => readFileSync(new URL(name, folder), 'utf8'))
+    .join('\n');
+}
+
+/** Todas as migrações do banco dos grupos: grupos e troca de aparelho. */
+export const ALL_MIGRATIONS = readMigrations(MIGRATIONS);
+
+/** Migrações do banco separado da cópia na nuvem (notificacoes/migrations-copias/, banco COPIAS). */
+export const COPY_MIGRATIONS = readMigrations(new URL('../notificacoes/migrations-copias/', import.meta.url));
 
 /**
  * Valor aceito pelo SQLite (o D1 também guarda true/false como 1/0).
@@ -38,14 +50,19 @@ function toSql(value) {
 
 /**
  * Cria um D1 falso em memória.
- * @param {{schema?: string, fail?: (sql: string) => Error|null}} [options] schema: SQL inicial; fail: erro forçado.
+ * @param {{schema?: string, fail?: (sql: string) => Error|null, sizeAfter?: () => number}} [options]
+ *   schema: SQL inicial; fail: erro forçado; sizeAfter: tamanho do banco informado em meta.size_after
+ *   (sem ele, o tamanho real do SQLite em memória).
  * @returns {{prepare: Function, batch: Function, stats: {calls: number, statements: number}, sqlite: object}} Banco.
  */
-export function createFakeD1({ schema = ALL_MIGRATIONS, fail = null } = {}) {
+export function createFakeD1({ schema = ALL_MIGRATIONS, fail = null, sizeAfter = null } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   if (schema) sqlite.exec(schema);
   // calls = pedidos ao banco (cada um conta como 1 subrequest no Worker); statements = comandos SQL.
   const stats = { calls: 0, statements: 0 };
+  // Como o D1: meta.size_after = tamanho do banco depois do comando (bytes).
+  const size = () => (sizeAfter ? sizeAfter() : Number(sqlite.prepare('PRAGMA page_count').get().page_count)
+    * Number(sqlite.prepare('PRAGMA page_size').get().page_size));
 
   class Statement {
     constructor(sql, params = []) {
@@ -65,10 +82,14 @@ export function createFakeD1({ schema = ALL_MIGRATIONS, fail = null } = {}) {
       const statement = sqlite.prepare(this.sql);
       if (/^\s*(SELECT|WITH)\b/i.test(this.sql)) {
         // Linhas do node:sqlite vêm sem protótipo: vira objeto comum, como no D1.
-        return { results: statement.all(...this.params).map((row) => ({ ...row })), success: true, meta: { changes: 0 } };
+        return { results: statement.all(...this.params).map((row) => ({ ...row })), success: true, meta: { changes: 0, size_after: size() } };
       }
       const info = statement.run(...this.params);
-      return { results: [], success: true, meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) } };
+      return {
+        results: [],
+        success: true,
+        meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid), size_after: size() },
+      };
     }
 
     async first(column) {

@@ -108,6 +108,20 @@
           </div>
         </section>
 
+        <!-- Cópia na nuvem: "Já usava? Recuperar" (app ainda vazio) ou "Proteja seus dados" (já tem o que
+             perder). Só aparece com o servidor configurado; app.mjs escolhe o texto. -->
+        <section id="cloud-card" class="install-card cloud-card" aria-labelledby="cloud-card-title" hidden>
+          <span class="cloud-card-icon" aria-hidden="true"></span>
+          <div class="install-copy">
+            <h2 id="cloud-card-title">Proteja seus dados</h2>
+            <p id="cloud-card-text"></p>
+          </div>
+          <div class="install-actions">
+            <button id="cloud-card-accept" class="primary-button" type="button">Proteger</button>
+            <button id="cloud-card-dismiss" class="text-button" type="button">Agora não</button>
+          </div>
+        </section>
+
         <section id="reader-view" class="view is-visible" aria-labelledby="reader-heading">
           <div class="welcome-row">
             <div>
@@ -695,7 +709,8 @@
           <!-- Modo simples também aqui embaixo: fácil de achar para ligar e, principalmente, para sair. -->
           <button id="simple-mode-footer" class="text-button simple-mode-footer" type="button" aria-pressed="false">Usar o modo simples</button>
           <div class="backup-actions" aria-label="Backup dos dados locais">
-            <!-- Troca de aparelho: só aparece com o servidor configurado (src/notify-config.mjs). -->
+            <!-- Cópia na nuvem e troca de aparelho: só aparecem com o servidor configurado (src/notify-config.mjs). -->
+            <button id="cloud-open" class="text-button cloud-open" type="button" hidden>Proteger meus dados</button>
             <button id="transfer-open" class="text-button transfer-open" type="button" hidden>Trocar de aparelho</button>
             <button id="export-backup" class="text-button" type="button">Exportar backup</button>
             <button id="import-backup" class="text-button" type="button" disabled aria-disabled="true">Importar backup</button>
@@ -1075,6 +1090,118 @@
         <p id="transfer-done-title" class="transfer-done-title"></p>
         <p id="transfer-done-text" class="transfer-done-text"></p>
         <button id="transfer-done-action" class="primary-button transfer-main" type="button">Fechar</button>
+      </div>
+    </dialog>
+
+    <!-- Cópia na nuvem: proteger, recuperar e parar (app.mjs + src/cloud-backup.mjs + src/cloud-passkey.mjs).
+         Usa o visual da troca de aparelho (classes transfer-*). -->
+    <dialog id="cloud-dialog" class="note-dialog mood-sheet transfer-sheet cloud-sheet" aria-labelledby="cloud-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">CÓPIA NA NUVEM</p>
+          <h2 id="cloud-title" tabindex="-1">Proteger meus dados</h2>
+        </div>
+        <button id="close-cloud" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <p id="cloud-message" class="transfer-message" role="status" aria-live="polite" hidden></p>
+
+      <!-- 1. Sem proteção: escolher como proteger, ou recuperar. -->
+      <div id="cloud-start" class="transfer-view">
+        <p class="transfer-intro">Se o navegador for limpo, o app apagado ou o celular trocado, seus favoritos, marcações, anotações, planos e ofensiva podem sumir. Com a cópia na nuvem, eles voltam.</p>
+        <div class="transfer-choices">
+          <button id="cloud-choose-passkey" class="transfer-choice" type="button">
+            <span class="transfer-choice-title">Proteger com a digital ou o rosto</span>
+            <span class="transfer-choice-text">Usa a chave de acesso do celular (conta Google ou iCloud). Nada para anotar.</span>
+          </button>
+          <button id="cloud-choose-code" class="transfer-choice" type="button">
+            <span class="transfer-choice-title">Proteger com um código</span>
+            <span class="transfer-choice-text">Você anota um código de 16 letras e guarda em lugar seguro.</span>
+          </button>
+        </div>
+        <p class="cloud-or">Já protegeu antes, limpou o navegador ou trocou de celular?</p>
+        <button id="cloud-choose-recover" class="secondary-button cloud-recover-open" type="button">Recuperar meus dados</button>
+        <p class="transfer-privacy">Os dados saem daqui trancados com uma chave que só você tem: nem o servidor consegue ler. Sem cadastro, e-mail ou senha. A cópia é atualizada sozinha e apagada se ficar 2 anos sem você abrir o app.</p>
+      </div>
+
+      <!-- 2. Código de recuperação: anotar antes de ligar (ou ver de novo). -->
+      <div id="cloud-code-view" class="transfer-view" hidden>
+        <p id="cloud-code-label" class="transfer-label">Anote este código e guarde em lugar seguro:</p>
+        <p id="cloud-code" class="transfer-code cloud-code"></p>
+        <div class="transfer-actions">
+          <button id="cloud-copy" class="secondary-button" type="button">Copiar código</button>
+        </div>
+        <p id="cloud-code-help" class="transfer-warning">Sem este código não dá para recuperar os dados. Escreva num papel ou salve no gerenciador de senhas. Não compartilhe: quem tiver o código pode ver e apagar sua cópia.</p>
+        <label id="cloud-code-check" class="cloud-check">
+          <input id="cloud-code-saved" type="checkbox">
+          <span>Anotei o código em lugar seguro</span>
+        </label>
+        <button id="cloud-code-activate" class="primary-button transfer-main" type="button" disabled>Ligar a proteção</button>
+        <button id="cloud-code-back" class="text-button transfer-back" type="button">Voltar</button>
+      </div>
+
+      <!-- 3. Proteção ligada: situação, copiar agora, ver o código, parar. -->
+      <div id="cloud-status" class="transfer-view" hidden>
+        <div class="cloud-state">
+          <span class="cloud-state-icon" aria-hidden="true"></span>
+          <div>
+            <p id="cloud-state-title" class="cloud-state-title">Seus dados estão protegidos</p>
+            <p id="cloud-state-method" class="cloud-state-text"></p>
+            <p id="cloud-state-when" class="cloud-state-text"></p>
+          </div>
+        </div>
+        <p id="cloud-unlock-help" class="transfer-warning" hidden>Este aparelho precisa da sua chave de acesso de novo para continuar copiando.</p>
+        <button id="cloud-unlock" class="primary-button transfer-main" type="button" hidden>Usar a chave de acesso</button>
+        <button id="cloud-sync-now" class="secondary-button transfer-main" type="button">Copiar agora</button>
+        <div class="transfer-actions">
+          <button id="cloud-show-code" class="text-button" type="button" hidden>Ver o código de recuperação</button>
+          <button id="cloud-stop" class="text-button cloud-stop" type="button">Parar de proteger</button>
+        </div>
+        <ul class="cloud-facts">
+          <li>A cópia é atualizada sozinha quando você muda algo e o app tem internet.</li>
+          <li id="cloud-fact-recover">Para recuperar em outro aparelho: toque em “Proteger meus dados”, no fim da página, e em “Recuperar meus dados”.</li>
+          <li>A cópia é apagada se ficar 2 anos sem você abrir o app em nenhum aparelho.</li>
+        </ul>
+      </div>
+
+      <!-- 4. Recuperar: com a chave de acesso ou com o código. -->
+      <form id="cloud-recover" class="transfer-view" hidden novalidate>
+        <p class="transfer-intro">Como você protegeu seus dados?</p>
+        <button id="cloud-recover-passkey" class="transfer-choice" type="button">
+          <span class="transfer-choice-title">Com a digital ou o rosto</span>
+          <span class="transfer-choice-text">A chave de acesso da Bíblia Viva, na mesma conta Google ou iCloud</span>
+        </button>
+        <label for="cloud-code-input" class="transfer-label cloud-code-label">Ou digite o código de recuperação</label>
+        <input id="cloud-code-input" class="transfer-input cloud-code-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" aria-describedby="cloud-code-input-help cloud-code-input-error">
+        <p id="cloud-code-input-help" class="transfer-help">16 letras e números. O código não usa O, 0, I, 1 nem L.</p>
+        <p id="cloud-code-input-error" class="transfer-error" role="alert" hidden></p>
+        <button id="cloud-recover-code" class="primary-button transfer-main" type="submit">Recuperar com o código</button>
+        <button class="text-button transfer-back" type="button" data-cloud-back>Voltar</button>
+      </form>
+
+      <!-- 5. Recuperar: conferir o que veio da nuvem e confirmar. -->
+      <div id="cloud-confirm" class="transfer-view" hidden>
+        <p id="cloud-confirm-label" class="transfer-label">Sua cópia na nuvem tem:</p>
+        <ul id="cloud-confirm-list" class="transfer-list"></ul>
+        <p id="cloud-merge" class="transfer-warning" hidden>Este aparelho também tem dados: os dois vão ser juntados e nada se perde. No mesmo versículo, fica o deste aparelho (anotações diferentes ficam as duas).</p>
+        <button id="cloud-apply" class="primary-button transfer-main" type="button">Trazer para este aparelho</button>
+        <button id="cloud-discard" class="text-button transfer-back" type="button">Cancelar</button>
+      </div>
+
+      <!-- 6. Parar de proteger: confirmar. -->
+      <div id="cloud-stop-view" class="transfer-view" hidden>
+        <p class="transfer-done-title">Parar de proteger e apagar a cópia?</p>
+        <p class="transfer-done-text">A cópia na nuvem é apagada agora. Seus dados continuam neste aparelho, mas, se o navegador for limpo, não vai dar para recuperar. Os outros aparelhos com esta proteção também param de copiar.</p>
+        <button id="cloud-stop-confirm" class="primary-button transfer-main cloud-danger" type="button">Apagar a cópia e parar</button>
+        <button class="text-button transfer-back" type="button" data-cloud-back>Voltar</button>
+      </div>
+
+      <!-- 7. Fim de um passo (proteção ligada, cópia apagada). -->
+      <div id="cloud-done" class="transfer-view" hidden>
+        <p id="cloud-done-title" class="transfer-done-title"></p>
+        <p id="cloud-done-text" class="transfer-done-text"></p>
+        <button id="cloud-done-action" class="primary-button transfer-main" type="button">Fechar</button>
       </div>
     </dialog>
 
