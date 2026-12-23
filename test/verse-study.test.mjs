@@ -7,7 +7,7 @@ import {
   MAX_VERSE_CONTEXT_LENGTH,
   VERSE_CONTEXT_RADIUS,
 } from '../src/study-prompt.mjs';
-import { runStudy, splitStudySections } from '../src/study-ui.mjs';
+import { readStudyPiece, runStudy, splitStudySections } from '../src/study-ui.mjs';
 import { createStudyHandler } from '../src/study-handler.mjs';
 import { requestStudy } from '../src/study-client.mjs';
 import { createGeminiGenerator } from '../src/gemini-provider.mjs';
@@ -43,7 +43,7 @@ test('versículo a fundo: o pedido explica frase por frase, sem inventar, com o 
   assert.match(prompt, /sem escolher um lado/);
   // Tom natural e o formato do "frase por frase".
   assert.match(prompt, /Evite frases feitas/);
-  assert.match(prompt, /começa com o trecho exato do versículo entre aspas curvas/);
+  assert.match(prompt, /começa com o pedaço, igual ao da lista, entre aspas curvas/);
   // Versículo e trecho ao redor no fim, separados.
   assert.match(prompt, /Versículo para explicar:\nJonas 4:2\nEle orou ao SENHOR/);
   assert.match(prompt, /Trecho ao redor, do mesmo capítulo \(só para situar; explique apenas o versículo acima\):\n1 Mas isso desagradou/);
@@ -234,6 +234,40 @@ test('trecho ao redor (±5 versículos) cabe no limite do servidor em toda a Bí
     }
   }
   assert.ok(longest > 0 && longest <= MAX_VERSE_CONTEXT_LENGTH, `maior trecho: ${longest}`);
+});
+
+test('pedido: palavra original deste versículo, fato de fora sem pôr na boca do texto e autoria curta', () => {
+  const prompt = buildVerseStudyPrompt({ reference: 'Atos 17:18', text: 'Alguns filósofos conversavam com ele.' });
+  assert.match(prompt, /certeza de que ela está neste versículo \(e não num vizinho\)/);
+  assert.match(prompt, /valem só para o que está escrito no versículo ou no trecho ao redor/);
+  assert.match(prompt, /diga só o que era mesmo daquele grupo/);
+  assert.match(prompt, /nunca como a medida exata/);
+  assert.match(prompt, /O debate sobre autoria ou data só entra quando muda o sentido deste versículo/);
+  // O pedido não pode voltar a pedir o debate em todo versículo.
+  assert.doesNotMatch(prompt, /com o debate quando houver|e o que se debate sobre isso/);
+});
+
+test('Frase por frase: fala dentro do versículo não corta o trecho', () => {
+  const acts = 'A reação destes foi: “O que este tagarela está tentando dizer?”; ou: “Ele está fazendo propaganda de alguma religião estrangeira”.';
+  const cases = [
+    // Casos vistos nas respostas de João 4:9 e Atos 17:18 (ONBV).
+    ['““Como o Senhor, sendo um judeu, pede água para beber?”” — Ela destaca.', '“Como o Senhor, sendo um judeu, pede água para beber?”', 'Ela destaca.'],
+    ['““Como o Senhor, sendo um judeu,” — A fala.', '“Como o Senhor, sendo um judeu,”', 'A fala.'],
+    ['““O que este tagarela está tentando dizer?”;” — A palavra.', '“O que este tagarela está tentando dizer?”', 'A palavra.'],
+    ['“ou: “Ele está fazendo propaganda de alguma religião estrangeira”.” — A acusação.', '“ou: ‘Ele está fazendo propaganda de alguma religião estrangeira’”', 'A acusação.'],
+    ['ou: “Ele está fazendo propaganda de alguma religião estrangeira”. — A segunda.', '“ou: ‘Ele está fazendo propaganda de alguma religião estrangeira’”', 'A segunda.'],
+    ['“(Ela disse isso porque os judeus não se dão com os samaritanos.)” — O texto.', '“(Ela disse isso porque os judeus não se dão com os samaritanos.)”', 'O texto.'],
+    ['“Ele disse: “Vai” e saiu” — Uma ordem.', '“Ele disse: ‘Vai’ e saiu”', 'Uma ordem.'],
+    // O que já funcionava continua igual, também com aspas na explicação.
+    ['“No princípio” — O começo de “tudo” — mesmo.', '“No princípio”', 'O começo de “tudo” — mesmo.'],
+    ['“e foi para Nínive.” O destino.', '“e foi para Nínive.”', 'O destino.'],
+    ['"No princípio": o começo.', '“No princípio”', 'o começo.'],
+    ['” diz o SENHOR,” — Quem fala.', '“diz o SENHOR,”', 'Quem fala.'],
+  ];
+  for (const [raw, excerpt, explanation] of cases) assert.deepEqual(readStudyPiece(raw, acts), { excerpt, explanation }, raw);
+  // Texto comum com aspas não vira trecho.
+  assert.equal(readStudyPiece('A palavra grega “logos” — razão — aparece aqui.', acts), null);
+  assert.equal(readStudyPiece('Sem aspas nenhuma.', acts), null);
 });
 
 test('tela: janela, destaque do trecho citado e ✦ com o livro', () => {

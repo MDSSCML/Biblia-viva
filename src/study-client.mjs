@@ -7,7 +7,8 @@ export async function requestStudy(data, transport = fetch, signal) {
     response = await transport('/api/study', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // Capítulo: só referência e texto. Versículo: também o tipo, o trecho ao redor e as passagens ligadas.
+      // Capítulo: só referência e texto. Versículo: também o tipo, o trecho ao redor, as passagens ligadas
+      // e os resumos da Wikipédia.
       // Nos dois, a versão do texto quando não é a BPM.
       body: JSON.stringify({
         reference: data.reference,
@@ -15,6 +16,9 @@ export async function requestStudy(data, transport = fetch, signal) {
         ...(data.kind ? { kind: data.kind } : {}),
         ...(data.context ? { context: data.context } : {}),
         ...(data.links ? { links: data.links } : {}),
+        ...(data.wiki ? { wiki: data.wiki } : {}),
+        // Nota do app sobre uma palavra ou trecho.
+        ...(data.note ? { note: data.note } : {}),
         ...(data.version ? { version: data.version } : {}),
       }),
       signal,

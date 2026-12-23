@@ -97,7 +97,7 @@ export function buildAskPrompt({ reference, text, question, history = [], versio
 
 Regras:
 - Baseie a resposta no capítulo abaixo. Se ele não responder à pergunta, diga isso com honestidade e, se souber, diga em que parte da Bíblia o assunto aparece, sem inventar.
-- Não invente fatos. Deixe claro quando algo for interpretação, debate ou incerto. Em temas em que as igrejas cristãs discordam, apresente as leituras principais sem escolher um lado.
+- Não invente fatos. Deixe claro quando algo for interpretação, debate ou incerto. Em temas em que as igrejas protestantes discordam, apresente as leituras principais entre elas, sem escolher um lado. Não compare com outras tradições cristãs nem as critique, a não ser que a pessoa pergunte sobre uma delas; nesse caso, responda com respeito e sem julgar.
 - Responda à pergunta já na primeira frase. Não faça introdução e não sermoneie.
 - Se a pergunta afirmar algo que o texto não diz, corrija com gentileza já na primeira frase, citando o versículo.
 - Use no máximo 120 palavras, sem contar as sugestões.

@@ -22,7 +22,7 @@ import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
-import { runStudy, splitStudySections } from './study-ui.mjs';
+import { dropRepeatedLinks, readStudyPiece, restoreVerseSections, runStudy, splitStudySections } from './study-ui.mjs';
 import { MAX_VERSE_LINKS_LENGTH, VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
 // Passagens ligadas (referências cruzadas da OpenBible.info, filtradas e conferidas com a BPM).
 import {
@@ -195,6 +195,10 @@ import {
   userDataWeight,
 } from './cloud-backup.mjs';
 import { createPasskeySecret, getPasskeySecret, passkeySupport } from './cloud-passkey.mjs';
+// Notas prontas sobre palavras e trechos do versículo, para o "versículo a fundo".
+import { findVerseNote, formatVerseNote } from './bpm-notes.mjs';
+// Wikipédia: resumos sobre os nomes do versículo, para o "versículo a fundo".
+import { createWikiStore, formatWikiArticles } from './wiki.mjs';
 // Introdução de cada livro ("Sobre o livro"): regras dos dados de data/introducoes.json.
 import {
   INTRO_GROUPS,
@@ -234,6 +238,7 @@ import {
   versionField,
   versionFileUrl,
   versionOf,
+  findSameVerse,
 } from './bible-versions.mjs';
 import {
   MAX_FREEZES,
@@ -346,6 +351,14 @@ const requestFirebaseStudy = STUDY_MODE === 'firebase'
 
 // Passagens ligadas: um arquivo por livro em data/referencias, baixado só quando o livro é aberto
 // (com a Bíblia do aparelho pronta) e guardado pelo service worker para usar sem internet.
+// Artigos da Wikipédia para o "versículo a fundo", guardados no aparelho por 30 dias. Navegador que
+// bloqueia o armazenamento segue sem guardar.
+const wikiStore = createWikiStore({
+  storage: {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+  },
+});
 const crossRefStore = createCrossRefStore({
   fetchJson: async (url) => {
     const response = await fetch(url);
@@ -973,6 +986,8 @@ const state = {
   studyVersion: 0,
   // Passagens ligadas que foram junto no último estudo de versículo (para o cartão "Ligações na Bíblia").
   studyLinks: null,
+  // Artigos da Wikipédia que foram junto no último estudo de versículo: { target, articles }.
+  studyWiki: null,
   // Leitura única do corpus local, compartilhada pelo versículo do dia e pelas emoções.
   localCorpusPromise: null,
   // true depois que o arquivo BPM do aparelho foi lido (as passagens ligadas só aparecem com ele).
@@ -3338,17 +3353,18 @@ function requestStudy(data, signal) {
  * Cria parágrafos de texto puro para manter o conteúdo do modelo inerte.
  * @param {HTMLElement} container Elemento que recebe os parágrafos.
  * @param {string} text Conteúdo textual da seção.
+ * @param {{quotes?: boolean, references?: Array<object>|null, verseText?: string}} [options] Destaques e o versículo estudado.
  * @returns {void}
  */
-function appendStudyParagraphs(container, text, { quotes = false, references = null } = {}) {
+function appendStudyParagraphs(container, text, { quotes = false, references = null, verseText = '' } = {}) {
   // Parágrafos separados por linha em branco; em "Frase por frase", cada linha também é um trecho.
   // Em "Ligações na Bíblia", cada linha que começa com uma referência também é uma ligação.
   const separator = quotes ? /\n\s*\n|\n(?=\s*[“"”])/ : (references ? /\n\s*\n|\n/ : /\n\s*\n/);
   for (const paragraphText of text.split(separator).map((part) => part.trim()).filter(Boolean)) {
     const paragraph = document.createElement('p');
     // “trecho” — explicação: o trecho vira uma linha de destaque e a explicação segue abaixo.
-    // Às vezes a IA abre o trecho com a aspa de fechar (” diz o SENHOR,”), copiando as aspas internas da BPM.
-    const quote = quotes ? paragraphText.match(/^(“[^”]+”|"[^"]+"|”[^”“]+”)\s*(?:[—–-]+\s*|:\s*)?([\s\S]*)$/) : null;
+    // As aspas de falas dentro do versículo são tratadas em readStudyPiece (src/study-ui.mjs).
+    const quote = quotes ? readStudyPiece(paragraphText, verseText) : null;
     // Referência — explicação: a referência vira um botão que abre a passagem no leitor.
     const found = references ? readLeadingReference(paragraphText, state.books) : null;
     if (found) {
@@ -3370,8 +3386,8 @@ function appendStudyParagraphs(container, text, { quotes = false, references = n
       paragraph.className = 'study-piece';
       const excerpt = document.createElement('span');
       excerpt.className = 'study-quote';
-      excerpt.textContent = quote[1].replace(/^”\s*/, '“');
-      paragraph.append(excerpt, quote[2]);
+      excerpt.textContent = quote.excerpt;
+      paragraph.append(excerpt, quote.explanation);
     } else {
       paragraph.textContent = paragraphText;
     }
@@ -3487,7 +3503,13 @@ function renderStudyResult(study) {
   heading.append(kicker, title, summary);
   fragment.append(heading);
 
-  for (const [index, section] of splitStudySections(study).entries()) {
+  // Versículo a fundo: recria a parte "Frase por frase" se a IA esqueceu o título.
+  const sections = target?.verse
+    ? restoreVerseSections(splitStudySections(study), target.verse.text)
+    : splitStudySections(study);
+  // Passagem já citada no Frase por frase não volta nas Ligações.
+  const phraseText = sections.find((section) => section.title === 'Frase por frase')?.text ?? '';
+  for (const [index, section] of sections.entries()) {
     const card = document.createElement('article');
     card.className = section.title === 'Oração'
       ? 'study-section-card study-prayer-card'
@@ -3509,9 +3531,10 @@ function renderStudyResult(study) {
       copy.className = 'study-section-copy';
       // Em "Frase por frase", o trecho citado no começo de cada parágrafo ganha destaque.
       // Em "Ligações na Bíblia", a referência do começo de cada ligação abre a passagem no leitor.
-      appendStudyParagraphs(copy, section.text, {
+      appendStudyParagraphs(copy, isLinks ? dropRepeatedLinks(section.text, phraseText) : section.text, {
         quotes: section.title === 'Frase por frase',
         references: isLinks ? studyRefs : null,
+        verseText: target?.verse?.text ?? '',
       });
       card.append(copy);
     }
@@ -3531,7 +3554,91 @@ function renderStudyResult(study) {
     fragment.append(card);
   }
 
+  const sources = createStudySources();
+  if (sources) fragment.append(sources);
   elements.studyResult.replaceChildren(fragment);
+}
+
+/**
+ * Crédito dos artigos da Wikipédia que foram junto no pedido (a licença CC BY-SA pede), com links.
+ * Diz "consultados": a IA recebe os resumos e escolhe o que aproveitar.
+ * @returns {HTMLElement|null} Bloco, ou null quando nenhum artigo foi junto.
+ */
+function createStudySources() {
+  const wiki = state.studyWiki?.target === state.studyTarget ? state.studyWiki : null;
+  if (!wiki?.articles.length) return null;
+  const link = (text, href) => {
+    const anchor = document.createElement('a');
+    anchor.textContent = text;
+    anchor.href = href;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    return anchor;
+  };
+  const box = document.createElement('section');
+  box.className = 'study-sources';
+  const title = document.createElement('h4');
+  title.textContent = wiki.articles.length === 1 ? 'Artigo da Wikipédia consultado' : 'Artigos da Wikipédia consultados';
+  const list = document.createElement('ul');
+  for (const article of wiki.articles) {
+    const item = document.createElement('li');
+    item.append(link(article.title, article.url));
+    list.append(item);
+  }
+  const note = document.createElement('p');
+  note.append(
+    'A IA recebeu o resumo deles para conferir lugares, épocas e costumes. A explicação é da IA. Texto da Wikipédia sob a licença ',
+    link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br'),
+    '.',
+  );
+  box.append(title, list, note);
+  return box;
+}
+
+/**
+ * Busca na Wikipédia os artigos sobre os nomes do versículo, o livro e o trecho ao redor.
+ * Nunca atrasa o estudo além do limite de src/wiki.mjs nem o impede: sem resposta, segue sem artigos.
+ * @param {object} target Versículo escolhido.
+ * @param {Array<{number: number, text: string}>} surrounding Trecho ao redor.
+ * @param {string} bpm O mesmo versículo na BPM (vazio para quem já lê a BPM).
+ * @param {AbortSignal} signal Cancelamento.
+ * @returns {Promise<string>} Resumos para o pedido (vazio sem artigos).
+ */
+async function findStudyWiki(target, surrounding, bpm, signal) {
+  const articles = await wikiStore.forVerse({
+    bookId: target.bookId, chapter: target.chapter, verse: target.verse.number, text: target.verse.text, bpm, surrounding,
+  }, signal);
+  if (signal.aborted) return '';
+  state.studyWiki = { target, articles };
+  return formatWikiArticles(articles);
+}
+
+/** Tempo máximo esperando o arquivo da BPM: quase sempre ele já está na memória. */
+const STUDY_BPM_TIMEOUT_MS = 4000;
+
+/**
+ * O mesmo versículo na BPM, quando a pessoa lê outra versão: serve para achar os nomes da Wikipédia e a
+ * nota do que a tradução deixou de fora. Vem do arquivo do aparelho; sem ele, o estudo segue.
+ * @param {{bookId?: string, chapter: number, verse: {number: number, text: string}, version?: string}} target Versículo escolhido.
+ * @returns {Promise<string>} Texto da BPM, ou vazio.
+ */
+async function findStudyBpm(target) {
+  if (!target.bookId || (target.version ?? DEFAULT_VERSION) === DEFAULT_VERSION) return '';
+  let timer;
+  try {
+    const books = await Promise.race([
+      getLocalCorpus(),
+      new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('demorou')), STUDY_BPM_TIMEOUT_MS); }),
+    ]);
+    const verses = books.find((book) => book.id === target.bookId)
+      ?.chapters.find((chapter) => chapter.chapter === target.chapter)?.verses;
+    return findSameVerse(target.verse.text, verses, target.verse.number);
+  } catch (error) {
+    console.warn('[study] Versículo na BPM indisponível; o estudo segue sem a comparação.', error);
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function generateStudy() {
@@ -3552,12 +3659,22 @@ async function generateStudy() {
   try {
     // Versículo: junta até 5 versículos antes e depois, do mesmo capítulo, só para situar,
     // e as passagens ligadas a ele (a IA escolhe nelas as "Ligações na Bíblia").
-    const surrounding = target.verse ? await findVerseSurroundings(target) : [];
+    const [surrounding, bpm] = target.verse
+      ? await Promise.all([findVerseSurroundings(target), findStudyBpm(target)])
+      : [[], ''];
     if (version !== state.studyVersion) return;
     state.studyLinks = null;
-    const links = target.verse ? await findStudyLinks(target) : '';
+    state.studyWiki = null;
+    // As duas buscas ao mesmo tempo: a Wikipédia não atrasa quem já tem as ligações guardadas.
+    const [links, wiki] = target.verse
+      ? await Promise.all([findStudyLinks(target), findStudyWiki(target, surrounding, bpm, controller.signal)])
+      : ['', ''];
     if (version !== state.studyVersion) return;
-    const result = await runStudy({ ...target, surrounding, links, consent: true },
+    // Nota do app, só quando o versículo tem uma palavra ou um trecho das listas de src/bpm-notes.mjs.
+    const note = target.verse
+      ? formatVerseNote(findVerseNote({ bookId: target.bookId, chapter: target.chapter, verse: target.verse.number, text: target.verse.text, bpm }))
+      : '';
+    const result = await runStudy({ ...target, surrounding, links, wiki, note, consent: true },
       (data) => requestStudy(data, controller.signal));
     if (version !== state.studyVersion) return;
     renderStudyResult(result.study);

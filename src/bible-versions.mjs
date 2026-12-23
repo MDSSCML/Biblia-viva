@@ -60,6 +60,7 @@ export const BIBLE_VERSIONS = Object.freeze([
     compartilhar: 'Bíblia Portuguesa Mundial (BPM)',
     cartao: 'BÍBLIA PORTUGUESA MUNDIAL · BPM',
     notaIa: '',
+    livre: false,
     fonte: null,
     tamanhoKb: 0,
   }),
@@ -74,6 +75,7 @@ export const BIBLE_VERSIONS = Object.freeze([
     compartilhar: 'Biblica® Open Nova Bíblia Viva (ONBV), CC BY-SA 4.0',
     cartao: 'BIBLICA® OPEN NOVA BÍBLIA VIVA · ONBV · CC BY-SA 4.0',
     notaIa: '',
+    livre: true,
     fonte: Object.freeze({ arquivo: 'por-onbv.usfx.xml', blob: '49f47705b52d7115fc95400c5f8a2a607e88ba4d', bytes: 6304737 }),
     tamanhoKb: 1450,
   }),
@@ -88,6 +90,7 @@ export const BIBLE_VERSIONS = Object.freeze([
     compartilhar: 'Bíblia Livre (BLIVRE)',
     cartao: 'BÍBLIA LIVRE · BLIVRE',
     notaIa: '',
+    livre: false,
     fonte: Object.freeze({ arquivo: 'por-blivre.usfx.xml', blob: 'dd44e10c20a710ab20e2acc5ac390d14e1dff1b9', bytes: 5214567 }),
     tamanhoKb: 1240,
   }),
@@ -102,6 +105,7 @@ export const BIBLE_VERSIONS = Object.freeze([
     compartilhar: 'Almeida Revista e Corrigida 1911 (ARC1911)',
     cartao: 'ALMEIDA REVISTA E CORRIGIDA 1911 · ARC1911',
     notaIa: ', com a grafia da época',
+    livre: false,
     fonte: Object.freeze({ arquivo: 'por-arc1911.usfx.xml', blob: 'f2834fc8a578bcab0aa0789fff38d45ec907f675', bytes: 7120909 }),
     tamanhoKb: 1230,
   }),
@@ -166,6 +170,31 @@ export function versionPromptName(id, style = 'citacao') {
   const version = versionOf(id);
   const name = style === 'pergunta' ? `${version.nome}, ${version.sigla}` : `${version.nome} (${version.sigla})`;
   return `${name}${version.notaIa}`;
+}
+
+/** Palavras com 4 letras ou mais, sem acento, para comparar dois textos do mesmo versículo. */
+const wordsOf = (text) => new Set(String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z]{4,}/g) ?? []);
+
+/**
+ * Acha, na BPM, o mesmo versículo que a pessoa lê em outra versão. Em poucos lugares a numeração muda
+ * (1 Reis 22:44–53, Mateus 23:13–14): se o versículo vizinho se parece bem mais, não devolve nada, para
+ * não comparar textos diferentes.
+ * @param {string} text Versículo na versão da pessoa.
+ * @param {Array<{number: number, text: string}>|null|undefined} bpmVerses Capítulo na BPM.
+ * @param {number} number Número do versículo.
+ * @returns {string} Texto da BPM, ou vazio quando não há, é igual ou não corresponde.
+ */
+export function findSameVerse(text, bpmVerses, number) {
+  const at = (wanted) => bpmVerses?.find((verse) => verse.number === wanted)?.text ?? '';
+  const same = at(number).trim();
+  if (!same || same === String(text ?? '').trim()) return '';
+  const words = wordsOf(text);
+  if (!words.size) return same;
+  /** Parte das palavras do versículo que também está no outro texto (0 a 1). */
+  const likeness = (other) => [...wordsOf(other)].filter((word) => words.has(word)).length / words.size;
+  const own = likeness(same);
+  const near = Math.max(likeness(at(number - 1)), likeness(at(number + 1)));
+  return near >= 0.4 && near > own + 0.2 ? '' : same;
 }
 
 /**

@@ -130,6 +130,28 @@ Cada versículo que tem ligação com outras partes da Bíblia ganha, no leitor,
 - **Sem internet:** os arquivos das ligações (`data/referencias/`, um por livro, 1,6 MB ao todo) não entram na instalação; cada livro fica guardado no aparelho na primeira vez que é aberto e depois funciona sem internet.
 - **Atualizar as ligações:** baixe a base da OpenBible.info e rode `node tools\gerar-referencias.mjs caminho\para\cross_references.txt`. Os passos estão em [data/referencias/LEIA-ME.md](data/referencias/LEIA-ME.md). O teste confere cada ligação com a BPM.
 
+## Wikipédia no versículo a fundo
+
+No estudo de um versículo, o app busca na Wikipédia em português resumos de até 3 artigos sobre os lugares, povos, reis e costumes do versículo e os manda junto no pedido ao Gemini. Vale para o ✦ do versículo, para os favoritos e para o versículo do dia. O estudo do capítulo e o "Pergunte sobre o capítulo" ainda não usam a Wikipédia.
+
+- **Para que serve:** só fatos do mundo do texto (onde fica Jope, quem eram os samaritanos, quanto valia um denário). O sentido do versículo continua vindo da Bíblia. O pedido manda a IA contar com as próprias palavras, não copiar e apresentar com respeito o que for debate.
+- **Quais artigos vão:** os do próprio versículo. Só quando ele não tem nenhum entra o artigo do livro; se houver só um, completa com uma pessoa do versículo ou com um nome do trecho ao redor, até 2.
+- **Tamanho e tom:** o pedido manda usar um ou dois fatos, no lugar de frases genéricas, para a explicação não crescer nem ficar com cara de enciclopédia.
+- **Como o artigo é escolhido:** por uma lista feita à mão (`src/wiki-topics.mjs`), que separa homônimos pela passagem (os três Herodes, José do Egito e José de Nazaré). Página que não existe, de desambiguação ou que não fala do mundo da Bíblia é descartada.
+- **Na tela:** no fim do estudo, **Artigos da Wikipédia consultados**, com os links e a licença CC BY-SA 4.0.
+- **Sem resposta:** sem internet, com a Wikipédia fora do ar ou depois de 4 segundos, o estudo sai sem ela, com o mesmo pedido de antes, palavra por palavra.
+- **Custo:** nenhum. O pedido sai do aparelho da pessoa, um por estudo, sem chave e sem passar pela Cloudflare. Os resumos ficam guardados no aparelho por 30 dias.
+- **Conferir a lista:** com internet, `node tools\conferir-wikipedia.mjs` mostra o artigo de cada nome e quais ficaram sem artigo.
+
+## Notas e pedaços do versículo a fundo
+
+- **Notas prontas:** quando o versículo tem uma palavra de peso (ungido, aliança, amor leal, Seol, alma, carne, vaidade...) ou é um dos trechos conhecidos da lista ("nada me faltará", os três dias de Nínive), o app manda à IA uma explicação já conferida. No máximo uma por versículo; cerca de 1.100 versículos têm, em cada versão. As listas ficam em `src/bpm-notes.mjs`.
+- **Leituras das igrejas protestantes:** em 134 versículos em que elas divergem (batismo, ceia, línguas, fim dos tempos, papel da mulher...) ou que são muito usados fora do sentido ("não julguem", "tudo o que pedirem"), a nota traz as leituras lado a lado e o que elas têm em comum, sem dizer qual é a certa. Ficam em `src/reading-notes.mjs`.
+- **Na versão lida ou só na BPM:** se a palavra está no texto da pessoa, a nota explica a palavra. Se a tradução a deixou de fora (a ONBV diz "o homem escolhido por Deus" onde a BPM guarda "ungido", em Isaías 45:1), a nota conta isso. Fora esse caso, a IA não compara traduções.
+- **Numeração diferente:** em poucos lugares (1 Reis 22:44–53) o mesmo número é outro texto. O app percebe pelas palavras e deixa a BPM de lado.
+- **Pedaços do "Frase por frase":** quem corta o versículo é o app (`src/verse-pieces.mjs`), pela pontuação e pelo tamanho, e a IA só explica cada pedaço. Assim nenhum começo é pulado e nenhuma frase é picada demais.
+- **Ligações sem repetição:** passagem já citada no "Frase por frase" não aparece de novo nas "Ligações na Bíblia".
+
 ## Marca-texto
 
 Cada versículo tem um botão de **caneta** (depois do coração). Ele abre uma paleta com cinco cores: **amarelo, verde, azul, rosa e lilás**. O texto marcado fica com fundo de caneta, no modo texto e nos balões do modo conversa, e o botão fica da cor escolhida.
@@ -287,7 +309,7 @@ Na **cópia na nuvem** ("Proteger meus dados", só se a pessoa ligar), os mesmos
 
 No **Pergunte enquanto lê**, a primeira pergunta pede uma autorização, que fica salva neste navegador (chave `biblia-viva:ask-consent`). A cada pergunta são enviados ao Google a referência e o texto do capítulo aberto, a pergunta digitada e as duas últimas perguntas e respostas da conversa; nada mais. Por isso o painel avisa para não escrever dados pessoais. Com a chave **Perguntas com IA** desligada, nenhuma pergunta é enviada.
 
-Ao autorizar um estudo, somente a referência e o texto bíblico selecionados são enviados ao Google (no estudo de um versículo, também até 5 versículos antes e depois dele, do mesmo capítulo, e o texto das passagens bíblicas ligadas a ele), pelo servidor local ou, no site publicado, pelo Firebase AI Logic; favoritos e anotações nunca são enviados. No caminho do Firebase, o SDK do Firebase e o reCAPTCHA Enterprise só são carregados depois que a pessoa autoriza e clica em **Gerar estudo**; o reCAPTCHA coleta sinais do navegador para o Google confirmar que o pedido vem do app. O Google pode usar o conteúdo para melhorar seus produtos no nível gratuito. Resultados de IA podem conter erros e devem ser conferidos. Cancelar interrompe a solicitação quando possível, mas não garante a eliminação de dados já recebidos pelo Google.
+Ao autorizar um estudo, somente a referência e o texto bíblico selecionados são enviados ao Google (no estudo de um versículo, também até 5 versículos antes e depois dele, do mesmo capítulo, o texto das passagens bíblicas ligadas a ele, uma nota sobre alguma palavra dele, quando há, e resumos da Wikipédia; a Wikipédia recebe só os títulos dos artigos pedidos e, como todo site, o endereço de internet do aparelho), pelo servidor local ou, no site publicado, pelo Firebase AI Logic; favoritos e anotações nunca são enviados. No caminho do Firebase, o SDK do Firebase e o reCAPTCHA Enterprise só são carregados depois que a pessoa autoriza e clica em **Gerar estudo**; o reCAPTCHA coleta sinais do navegador para o Google confirmar que o pedido vem do app. O Google pode usar o conteúdo para melhorar seus produtos no nível gratuito. Resultados de IA podem conter erros e devem ser conferidos. Cancelar interrompe a solicitação quando possível, mas não garante a eliminação de dados já recebidos pelo Google.
 
 O cartão diário usa uma fotografia local de Denali, de Tim Rains / National Park Service, disponibilizada em [domínio público](https://npgallery.nps.gov/AssetDetail/2C5A97C9-1DD8-B71C-0762857084D025D1). A imagem não precisa ser baixada durante o uso do aplicativo.
 
@@ -304,7 +326,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs test\wiki.test.mjs test\versiculo-bpm.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -330,6 +352,12 @@ node --check src\group.mjs
 node --check src\group-store.mjs
 node --check src\group-api.mjs
 node --check src\cross-refs.mjs
+node --check src\wiki.mjs
+node --check src\bpm-notes.mjs
+node --check src\verse-pieces.mjs
+node --check src\reading-notes.mjs
+node --check src\wiki-topics.mjs
+node --check tools\conferir-wikipedia.mjs
 node --check tools\gerar-referencias.mjs
 node --check notificacoes\src\groups.mjs
 node --check src\highlights.mjs

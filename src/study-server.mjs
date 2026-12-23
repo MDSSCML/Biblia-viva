@@ -61,6 +61,13 @@ const PUBLIC_FILES = new Map([
   ['/src/book-intros.mjs', ['./book-intros.mjs', 'text/javascript; charset=utf-8']],
   // Passagens ligadas: o módulo; os 66 arquivos de dados ficam em crossRefFile, logo abaixo.
   ['/src/cross-refs.mjs', ['./cross-refs.mjs', 'text/javascript; charset=utf-8']],
+  // Pedaços do "Frase por frase" e notas prontas do "versículo a fundo".
+  ['/src/reading-notes.mjs', ['./reading-notes.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/verse-pieces.mjs', ['./verse-pieces.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/bpm-notes.mjs', ['./bpm-notes.mjs', 'text/javascript; charset=utf-8']],
+  // Apoio da Wikipédia no "versículo a fundo": regras e lista de nomes.
+  ['/src/wiki.mjs', ['./wiki.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/wiki-topics.mjs', ['./wiki-topics.mjs', 'text/javascript; charset=utf-8']],
   // Marca-texto (cores nos versículos e lista "Marcados") e modo simples.
   ['/src/highlights.mjs', ['./highlights.mjs', 'text/javascript; charset=utf-8']],
   ['/src/simple-mode.mjs', ['./simple-mode.mjs', 'text/javascript; charset=utf-8']],

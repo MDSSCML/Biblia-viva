@@ -10219,6 +10219,67 @@ button.verse-number:focus-visible {
 }
 
 /* ==========================================================================
+   Artigos da Wikipédia consultados (fim do "versículo a fundo"; createStudySources em app.mjs).
+   ========================================================================== */
+
+.study-sources {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #faf8f1;
+  color: #5d6459;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.study-sources h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14.5px;
+}
+
+.study-sources ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 4px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Área de toque confortável em cada artigo. */
+.study-sources li a {
+  display: inline-block;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.study-sources a {
+  color: var(--green);
+  text-underline-offset: 0.2em;
+}
+
+.study-sources p {
+  margin: 0;
+}
+
+:root[data-theme="dark"] .study-sources {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .study-sources h4 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .study-sources a {
+  color: var(--night-green-text);
+}
+
+/* ==========================================================================
    Introdução de cada livro (botão #intro-open, cartão #intro-card e janela #intro-dialog;
    lógica em app.mjs e src/book-intros.mjs, textos em data/introducoes.json).
    O cabeçalho da janela vem de .glossary-sheet.

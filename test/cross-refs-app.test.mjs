@@ -35,7 +35,7 @@ test('página: barra de volta dentro do título do capítulo (acompanha a rolage
     assert.match(heading, new RegExp(`id="${id}"`), id);
   }
   // A privacidade do estudo avisa que o texto das passagens ligadas vai junto.
-  assert.match(html, /e o texto das passagens bíblicas ligadas a ele\)/);
+  assert.match(html, /, o texto das passagens bíblicas ligadas a ele, uma nota sobre alguma palavra dele, quando há, e resumos da Wikipédia/);
 });
 
 test('app: elo só no leitor e na conversa; buscas, temas e favoritos sem elo', () => {
@@ -49,8 +49,8 @@ test('app: elo só no leitor e na conversa; buscas, temas e favoritos sem elo', 
   // Dica "NOVO" uma vez por aparelho.
   assert.match(app, /const CROSS_REF_HINT_KEY = 'biblia-viva:ligacoes-dica-v1';/);
   // O estudo leva a lista e o cartão diz de onde vieram as passagens.
-  assert.match(app, /const links = target\.verse \? await findStudyLinks\(target\) : '';/);
-  assert.match(app, /runStudy\(\{ \.\.\.target, surrounding, links, consent: true \}/);
+  assert.match(app, /const \[links, wiki\] = target\.verse\s+\? await Promise\.all\(\[findStudyLinks\(target\), findStudyWiki\(target, surrounding, bpm, controller\.signal\)\]\)/);
+  assert.match(app, /runStudy\(\{ \.\.\.target, surrounding, links, wiki, note, consent: true \}/);
   assert.match(app, /Escolhidas entre as \$\{total\} passagens ligadas/);
   assert.match(app, /Com apoio das \$\{total\} passagens ligadas/);
 });

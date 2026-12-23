@@ -51,6 +51,14 @@ export async function runStudy(state, request) {
   if (typeof state.links === 'string' && state.links.trim()) {
     data.links = state.links;
   }
+  // Resumos da Wikipédia (src/wiki.mjs): fatos sobre os lugares, povos e costumes do versículo.
+  if (typeof state.wiki === 'string' && state.wiki.trim()) {
+    data.wiki = state.wiki;
+  }
+  // Nota do app sobre uma palavra ou trecho do versículo (src/bpm-notes.mjs).
+  if (typeof state.note === 'string' && state.note.trim()) {
+    data.note = state.note;
+  }
   return request(data);
 }
 
@@ -191,4 +199,133 @@ export function splitStudySections(study) {
     sections.unshift({ title: 'Apresentação', text: cleanIntroduction, subsections: [] });
   }
   return sections;
+}
+
+/** Só letras e números, para comparar um trecho com o versículo sem depender de aspas e pontuação. */
+const lettersOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Arruma as aspas de um trecho: um par por fora e, na fala dentro dele, aspas simples.
+ * @param {string} raw Trecho como a IA escreveu.
+ * @returns {string} Trecho pronto para a tela.
+ */
+function tidyExcerpt(raw) {
+  // Aspas de fora: todas as do começo (““ e ” trocada) e a última do fim. A vírgula solta do começo também sai.
+  const inner = raw.replace(/^[“”"\s,;.]+/, '').replace(/[”"]\s*$/, '');
+  let open = 0;
+  let text = '';
+  for (const char of inner) {
+    if (char === '“') {
+      open += 1;
+      text += '‘';
+    } else if (char === '”') {
+      // Aspa que fecha algo aberto fora deste trecho não aparece.
+      if (open > 0) {
+        open -= 1;
+        text += '’';
+      }
+    } else {
+      text += char;
+    }
+  }
+  // "beber?;" e "estrangeira’.": sobra da pontuação que vinha depois da fala.
+  text = text.trim().replace(/([?!.…])[;,.]+$/, '$1').replace(/’[;.]$/, '’');
+  return `“${text}${'’'.repeat(open)}”`;
+}
+
+/**
+ * Lê um parágrafo do "Frase por frase": “trecho” — explicação. Quando o versículo tem uma fala, a IA
+ * escreve aspas dentro de aspas de vários jeitos (““Como...?”” —, “ou: “Ele...”.” —, ou: “Ele...”. —);
+ * o trecho vai até a última delas.
+ * @param {string} paragraph Parágrafo.
+ * @param {string} [verseText] Versículo estudado: confirma o trecho que veio sem a aspa do começo.
+ * @returns {{excerpt: string, explanation: string}|null} Partes, ou null se não for um trecho.
+ */
+export function readStudyPiece(paragraph, verseText = '') {
+  const piece = (end) => ({
+    excerpt: tidyExcerpt(paragraph.slice(0, end)),
+    explanation: paragraph.slice(end).replace(/^\s*(?:[—–-]+\s*|:\s*)?/, ''),
+  });
+  const start = /^(?:“[^”]+”|"[^"]+"|”[^”“]+”)/.exec(paragraph);
+  if (start) {
+    let end = start[0].length;
+    // Outra aspa de fechar logo depois, com ou sem pontuação no meio: ainda é o trecho.
+    for (let more; (more = /^[.,;:!?…)]*[”"]/.exec(paragraph.slice(end))); end += more[0].length);
+    // Fala no meio do trecho (“Ele disse: “Vai” e saiu” — ...): segue até a aspa que vem antes do travessão.
+    const excerpt = paragraph.slice(0, end);
+    if (excerpt.split('“').length > excerpt.split('”').length) {
+      const rest = /^[^“”\n—–]+”(?=\s*[—–])/.exec(paragraph.slice(end));
+      if (rest) end += rest[0].length;
+    }
+    return piece(end);
+  }
+  // Sem a aspa do começo (ou: “Ele...”. — ...): só quando o trecho está mesmo no versículo.
+  const bare = /^[^“”"\n—–]{1,60}“[^”\n]+”[.,;:!?]*(?=\s*[—–])/.exec(paragraph);
+  return bare && lettersOf(verseText).includes(lettersOf(bare[0])) ? piece(bare[0].length) : null;
+}
+
+/** Referência no começo de uma ligação: "João 8:48", "1 João 4:9–10". */
+const LEADING_REFERENCE = /^\s*(?:[-•*]\s*)?((?:[1-3]\s*)?\p{L}[\p{L}\s]*?\s\d+:\d+(?:\s*[–—-]\s*\d+(?::\d+)?)?)(?=\s|[,.:;)]|$)/u;
+
+/**
+ * Tira das Ligações as passagens que o Frase por frase já citou. O pedido proíbe a repetição, mas a IA
+ * às vezes repete (João 8:48 em João 4:9, Salmos 84:11 em Salmos 23:1).
+ * @param {string} linksText Texto da parte Ligações na Bíblia.
+ * @param {string} phraseText Texto da parte Frase por frase.
+ * @returns {string} Ligações sem repetição; se todas se repetem, ficam como estavam.
+ */
+export function dropRepeatedLinks(linksText, phraseText) {
+  const plain = (text) => String(text ?? '').toLowerCase().replace(/[—–]/g, '-').replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ');
+  const phrase = plain(phraseText);
+  // Cada ligação vai da linha com a referência até a próxima referência.
+  const links = [];
+  for (const line of String(linksText ?? '').split('\n')) {
+    const reference = LEADING_REFERENCE.exec(line)?.[1] ?? '';
+    if (reference || !links.length) links.push({ reference: plain(reference).trim(), lines: [line] });
+    else links.at(-1).lines.push(line);
+  }
+  const cited = ({ reference }) => {
+    if (!reference) return false;
+    for (let at = phrase.indexOf(reference); at >= 0; at = phrase.indexOf(reference, at + 1)) {
+      // "João 8:4" não é "João 8:48", e "João 4:9" não é "1 João 4:9".
+      if (!/^(?:\d|-\d)/.test(phrase.slice(at + reference.length)) && !/(?:[1-3] ?|\p{L})$/u.test(phrase.slice(0, at))) return true;
+    }
+    return false;
+  };
+  const kept = links.filter((link) => !cited(link));
+  return kept.some((link) => link.reference) ? kept.map((link) => link.lines.join('\n')).join('\n') : String(linksText ?? '');
+}
+
+/**
+ * Recria a parte "Frase por frase" quando a IA esquece o título e os pedaços ficam colados no Contexto
+ * (aconteceu em Mateus 16:18). Os pedaços são reconhecidos porque começam com um trecho do versículo.
+ * @param {Array<{title: string, text: string, subsections: Array<object>}>} sections Partes lidas do estudo.
+ * @param {string} verseText Versículo estudado.
+ * @returns {Array<{title: string, text: string, subsections: Array<object>}>} Partes, com a que faltava.
+ */
+export function restoreVerseSections(sections, verseText) {
+  const verse = lettersOf(verseText);
+  if (!verse) return sections;
+  // Texto antes do primeiro título: num versículo a fundo, é o Contexto sem o título dele.
+  const named = sections.some((section) => section.title === 'Contexto')
+    ? sections
+    : sections.map((section) => (section.title === 'Apresentação' ? { ...section, title: 'Contexto' } : section));
+  if (named.some((section) => section.title === 'Frase por frase')) return named;
+
+  const isPiece = (line) => {
+    const piece = readStudyPiece(line.trim(), verseText);
+    if (!piece) return false;
+    const letters = lettersOf(piece.excerpt);
+    // Uma palavra solta entre aspas no Contexto não é um pedaço, a não ser que o versículo seja só ela.
+    return verse.includes(letters) && (letters.length >= 8 || letters === verse);
+  };
+  return named.flatMap((section) => {
+    if (section.title !== 'Contexto') return [section];
+    const lines = section.text.split('\n');
+    const first = lines.findIndex(isPiece);
+    if (first < 0) return [section];
+    const before = lines.slice(0, first).join('\n').trim();
+    const pieces = { title: 'Frase por frase', text: lines.slice(first).join('\n').trim(), subsections: section.subsections };
+    return before ? [{ ...section, text: before, subsections: [] }, pieces] : [pieces];
+  });
 }
