@@ -68,6 +68,8 @@ const APP_FILES = [
   './src/transfer-rules.mjs',
   './src/preferences.mjs',
   './src/bible-versions.mjs',
+  './src/glossary.mjs',
+  './src/glossary-data.mjs',
   './sw.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',

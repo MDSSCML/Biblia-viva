@@ -66,6 +66,8 @@ const PUBLIC_FILES = new Map([
   ['/src/transfer-rules.mjs', ['./transfer-rules.mjs', 'text/javascript; charset=utf-8']],
   ['/src/preferences.mjs', ['./preferences.mjs', 'text/javascript; charset=utf-8']],
   ['/src/bible-versions.mjs', ['./bible-versions.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/glossary.mjs', ['./glossary.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/glossary-data.mjs', ['./glossary-data.mjs', 'text/javascript; charset=utf-8']],
   ['/sw.js', ['../sw.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['../manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
   ['/assets/icons/icon-192.png', ['../assets/icons/icon-192.png', 'image/png']],

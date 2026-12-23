@@ -59,6 +59,8 @@ function setup(persistSuccess = true) {
      function highlightLabel(id) { return id; }
      // Versão do texto (src/bible-versions.mjs): na BPM, nada a mais no registro.
      function versionField(id) { return id && id !== 'BPM' ? { version: id } : {}; }
+     // Palavras difíceis (src/glossary.mjs): nos temas, o texto vem sem palavras sublinhadas.
+     const glossaryTerms = new WeakMap();
      ${extractFunction('toggleFavorite')}
      ${extractFunction('createVerseRow')}
      ${extractFunction('setActionContent')}

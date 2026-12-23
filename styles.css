@@ -2819,6 +2819,13 @@ h1 {
   display: none;
 }
 
+/* Ao abrir, a página rola o mínimo para o painel aparecer inteiro: as margens descontam a faixa
+   presa no alto (celular) e o campo de perguntas preso embaixo. */
+.text-size-panel {
+  scroll-margin-top: 140px;
+  scroll-margin-bottom: 100px;
+}
+
 .text-size-title {
   margin: 0 0 10px;
   color: #6f6754;
@@ -10341,4 +10348,534 @@ button.verse-number:focus-visible {
 :root[data-theme="dark"] .version-message.is-error {
   background: rgba(196, 92, 80, 0.16);
   color: #f0a39a;
+}
+
+/* ===================== Palavras difíceis e medidas ===================== */
+
+/* Palavra no texto: sublinhado pontilhado leve, para não poluir a leitura; o toque abre a explicação. */
+.glossary-term {
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgba(53, 93, 75, 0.5);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, text-decoration-color 120ms ease;
+}
+
+.glossary-term:hover {
+  background: var(--green-soft);
+  text-decoration-color: var(--green);
+}
+
+.glossary-term:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+/* Dentro do marca-texto, o sublinhado segue a cor do texto marcado. */
+.verse-mark .glossary-term {
+  text-decoration-color: currentColor;
+}
+
+/* Painel "Aa": chave e botão da lista completa. */
+.glossary-setting {
+  margin: 12px -2px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.glossary-switch {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.glossary-switch .ask-switch-text {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.glossary-switch .ask-switch-state {
+  min-width: 4.8em;
+}
+
+.glossary-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.glossary-open:hover {
+  background: var(--green-soft);
+}
+
+.glossary-open:focus-visible,
+.glossary-chip:focus-visible,
+.glossary-filter:focus-visible,
+.glossary-action:focus-visible,
+.glossary-all:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Janela (folha de baixo para cima no celular; a base vem de .mood-sheet). */
+.glossary-sheet .dialog-heading {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.glossary-heading-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.glossary-sheet .dialog-heading .eyebrow {
+  margin: 0 0 6px;
+  color: #6f6a5a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.glossary-sheet .dialog-heading h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.15;
+  outline: none;
+}
+
+.glossary-sheet .dialog-heading .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 22px;
+}
+
+.glossary-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -6px;
+}
+
+.glossary-back[hidden] {
+  display: none;
+}
+
+.glossary-back svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.glossary-summary {
+  margin: 16px 0 0;
+  color: var(--ink);
+  font-size: 16.5px;
+  line-height: 1.6;
+}
+
+/* "Hoje seria": a equivalência da medida. */
+.glossary-measure {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.glossary-measure[hidden],
+.glossary-verse[hidden],
+.glossary-related[hidden],
+.glossary-note[hidden],
+.glossary-approx[hidden],
+.glossary-action[hidden],
+.glossary-all[hidden] {
+  display: none;
+}
+
+.glossary-measure-label {
+  margin: 0 0 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  opacity: 0.8;
+  text-transform: uppercase;
+}
+
+.glossary-measure-lines p {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.glossary-measure-lines strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* "Em Gênesis 6:15": as contas do versículo tocado. */
+.glossary-verse {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.glossary-verse h3,
+.glossary-related h3 {
+  margin: 0 0 6px;
+  color: #6f6a5a;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.glossary-verse-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.glossary-verse-list li {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.glossary-note {
+  margin: 14px 0 0;
+  color: #5d6459;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.glossary-related {
+  margin-top: 18px;
+}
+
+.glossary-related-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.glossary-chip,
+.glossary-filter {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d5d2c6;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.glossary-chip:hover,
+.glossary-filter:hover {
+  border-color: var(--green);
+}
+
+.glossary-filter[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+}
+
+.glossary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.glossary-action {
+  flex: 1 1 180px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-color: #cfd8cd;
+  border-radius: 999px;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.glossary-action:hover {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.glossary-approx {
+  margin: 14px 0 0;
+  color: #7a7f76;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.glossary-all {
+  display: block;
+  margin: 10px auto 0;
+  color: var(--green);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+/* Lista: procura, grupos e as palavras. */
+.glossary-intro {
+  margin: 12px 0 0;
+  color: #5d6459;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.glossary-query-label {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.glossary-query {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid #d5d2c6;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.glossary-query:focus-visible {
+  border-color: var(--green);
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.glossary-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.glossary-count {
+  margin: 12px 0 0;
+  color: #6f7a70;
+  font-size: 13px;
+}
+
+.glossary-group-title {
+  margin: 18px 0 4px;
+  color: #6f6a5a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.glossary-items {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #efede6;
+  list-style: none;
+}
+
+.glossary-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 11px 6px;
+  border: 0;
+  border-bottom: 1px solid #efede6;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.glossary-item:hover {
+  background: #f6f9f5;
+}
+
+.glossary-item:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.glossary-item-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.glossary-item-hint {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #5d6459;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Celular: os grupos rolam de lado, numa linha só, e o título fica um pouco menor. */
+@media (max-width: 720px) {
+  .glossary-filters {
+    flex-wrap: nowrap;
+    margin-right: -18px;
+    padding-right: 18px;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .glossary-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .glossary-sheet .dialog-heading h2 {
+    font-size: 25px;
+  }
+}
+
+/* Modo simples: letras maiores na janela. */
+:root[data-simple="on"] .glossary-summary {
+  font-size: 18px;
+}
+
+:root[data-simple="on"] .glossary-item-name {
+  font-size: 17.5px;
+}
+
+:root[data-simple="on"] .glossary-item-hint {
+  font-size: 15px;
+}
+
+/* Modo noturno. */
+:root[data-theme="dark"] .glossary-term {
+  text-decoration-color: rgba(169, 201, 177, 0.55);
+}
+
+:root[data-theme="dark"] .glossary-term:hover {
+  background: var(--night-hover);
+  text-decoration-color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .glossary-setting {
+  border-top-color: var(--night-border);
+}
+
+:root[data-theme="dark"] .glossary-open,
+:root[data-theme="dark"] .glossary-all {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .glossary-open:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .glossary-sheet .dialog-heading .eyebrow,
+:root[data-theme="dark"] .glossary-verse h3,
+:root[data-theme="dark"] .glossary-related h3,
+:root[data-theme="dark"] .glossary-group-title {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .glossary-sheet .dialog-heading h2,
+:root[data-theme="dark"] .glossary-item-name {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .glossary-summary,
+:root[data-theme="dark"] .glossary-verse-list li {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .glossary-measure {
+  background: #1f2b24;
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .glossary-verse {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .glossary-note,
+:root[data-theme="dark"] .glossary-approx,
+:root[data-theme="dark"] .glossary-intro,
+:root[data-theme="dark"] .glossary-count,
+:root[data-theme="dark"] .glossary-item-hint {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .glossary-chip,
+:root[data-theme="dark"] .glossary-filter,
+:root[data-theme="dark"] .glossary-query {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .glossary-filter[aria-pressed="true"] {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .glossary-action {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .glossary-action:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .glossary-items,
+:root[data-theme="dark"] .glossary-item {
+  border-color: var(--night-divider);
+}
+
+:root[data-theme="dark"] .glossary-item:hover {
+  background: var(--night-hover);
 }

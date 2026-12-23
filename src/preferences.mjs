@@ -1,11 +1,13 @@
 // Preferências do aparelho que vão no backup e na troca de aparelho: tema, tamanho do texto,
-// modo simples, modo de leitura (texto/conversa), a voz do "Ouvir capítulo" e a versão da Bíblia.
+// modo simples, modo de leitura (texto/conversa), a voz do "Ouvir capítulo", a versão da Bíblia e a
+// chave das palavras difíceis.
 // Módulo puro: recebe o armazenamento (localStorage ou um falso nos testes).
 //
 // O que NÃO vai: a inscrição da notificação (cada aparelho precisa ligar a sua; só o horário vai,
 // para o app lembrar a pessoa), o consentimento da IA (cada aparelho pergunta de novo) e avisos
 // já vistos (instalar, dicas).
 import { VERSION_STORAGE_KEY, isKnownVersion } from './bible-versions.mjs';
+import { GLOSSARY_STORAGE_KEY, glossaryValue, resolveGlossaryEnabled } from './glossary.mjs';
 import { READING_MODE_STORAGE_KEY, READING_MODES } from './conversation.mjs';
 import { LISTEN_STORAGE_KEY, normalizeListenSettings } from './listen.mjs';
 import { NOTIFY_STORAGE_KEY, normalizeNotifyTime, parseNotifySettings } from './notify.mjs';
@@ -33,7 +35,7 @@ function read(storage, key) {
 /**
  * Junta as preferências guardadas neste aparelho (só as que a pessoa mudou).
  * @param {{getItem: Function}} storage Armazenamento.
- * @returns {{theme?: string, textSize?: number, simpleMode?: boolean, readingMode?: string, listen?: object, notifyTime?: string, version?: string}} Preferências.
+ * @returns {{theme?: string, textSize?: number, simpleMode?: boolean, readingMode?: string, listen?: object, notifyTime?: string, version?: string, glossary?: boolean}} Preferências.
  */
 export function collectPreferences(storage) {
   const raw = {
@@ -42,6 +44,7 @@ export function collectPreferences(storage) {
     simpleMode: read(storage, SIMPLE_MODE_STORAGE_KEY),
     readingMode: read(storage, READING_MODE_STORAGE_KEY),
     version: read(storage, VERSION_STORAGE_KEY),
+    glossary: read(storage, GLOSSARY_STORAGE_KEY),
   };
   const preferences = normalizePreferences({
     theme: raw.theme,
@@ -49,6 +52,7 @@ export function collectPreferences(storage) {
     simpleMode: raw.simpleMode === null ? undefined : resolveSimpleMode(raw.simpleMode),
     readingMode: raw.readingMode,
     version: raw.version,
+    glossary: raw.glossary === null ? undefined : resolveGlossaryEnabled(raw.glossary),
   });
   const listen = read(storage, LISTEN_STORAGE_KEY);
   if (listen) {
@@ -74,7 +78,7 @@ export function collectPreferences(storage) {
  * Confere preferências vindas de um backup ou de outro aparelho: valor inválido é descartado
  * (preferência é coisa pequena; não vale recusar o backup inteiro por ela).
  * @param {unknown} raw Preferências.
- * @returns {{theme?: string, textSize?: number, simpleMode?: boolean, readingMode?: string, listen?: object, notifyTime?: string, version?: string}} Preferências válidas.
+ * @returns {{theme?: string, textSize?: number, simpleMode?: boolean, readingMode?: string, listen?: object, notifyTime?: string, version?: string, glossary?: boolean}} Preferências válidas.
  */
 export function normalizePreferences(raw) {
   const preferences = {};
@@ -85,6 +89,8 @@ export function normalizePreferences(raw) {
   if (READING_MODES.includes(raw.readingMode)) preferences.readingMode = raw.readingMode;
   // Versão da Bíblia: só uma do catálogo (a BPM também vai, para o aparelho novo voltar a ela).
   if (isKnownVersion(raw.version)) preferences.version = raw.version;
+  // Palavras difíceis sublinhadas (ligadas ou desligadas).
+  if (typeof raw.glossary === 'boolean') preferences.glossary = raw.glossary;
   if (raw.listen && typeof raw.listen === 'object' && !Array.isArray(raw.listen)) preferences.listen = normalizeListenSettings(raw.listen);
   const time = normalizeNotifyTime(raw.notifyTime);
   if (time) preferences.notifyTime = time;
@@ -111,5 +117,6 @@ export function applyPreferences(storage, raw) {
   if (preferences.readingMode) write('readingMode', READING_MODE_STORAGE_KEY, preferences.readingMode);
   if (preferences.listen) write('listen', LISTEN_STORAGE_KEY, JSON.stringify(preferences.listen));
   if (preferences.version) write('version', VERSION_STORAGE_KEY, preferences.version);
+  if (preferences.glossary !== undefined) write('glossary', GLOSSARY_STORAGE_KEY, glossaryValue(preferences.glossary));
   return written;
 }

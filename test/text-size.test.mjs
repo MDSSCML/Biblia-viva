@@ -89,8 +89,8 @@ test('põe o botão "Aa" na barra do leitor com painel acessível', () => {
   const toggle = toolbar.match(/<button id="text-size-toggle"[^>]*>/)?.[0] ?? '';
   assert.match(toggle, /aria-expanded="false"/);
   assert.match(toggle, /aria-controls="text-size-panel"/);
-  // O mesmo painel tem a versão da Bíblia e a chave do modo simples (o nome do botão avisa).
-  assert.match(toggle, /aria-label="Tamanho do texto, versão da Bíblia e modo simples"/);
+  // O mesmo painel tem a versão da Bíblia, as palavras difíceis e o modo simples (o nome do botão avisa).
+  assert.match(toggle, /aria-label="Opções de leitura: tamanho do texto, versão da Bíblia, palavras difíceis e modo simples"/);
   // O botão vem antes das setas de capítulo.
   assert.ok(toolbar.indexOf('id="text-size-toggle"') < toolbar.indexOf('class="chapter-arrows"'));
   const panel = toolbar.match(/<div id="text-size-panel"[\s\S]*?<\/div>\s*<\/div>/)?.[0] ?? '';

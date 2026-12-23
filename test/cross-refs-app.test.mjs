@@ -42,7 +42,7 @@ test('app: elo só no leitor e na conversa; buscas, temas e favoritos sem elo', 
   const calls = [...app.matchAll(/createVerseRow\(([^;]*?)\)/g)].map((match) => match[1]);
   const withRefs = calls.filter((args) => args.includes('crossRefs: true'));
   assert.equal(withRefs.length, 2, 'leitor e barra da conversa');
-  assert.match(app, /elements\.verseList\.append\(createVerseRow\(verse, bookName, state\.currentBookId, state\.currentChapter, \{ crossRefs: true \}\)\)/);
+  assert.match(app, /elements\.verseList\.append\(createVerseRow\(verse, bookName, state\.currentBookId, state\.currentChapter, \{\s+crossRefs: true,/);
   assert.match(app, /if \(options\.crossRefs\) \{\s+actions\.append\(createCrossRefButton\(/);
   // As ligações do livro só são buscadas com a Bíblia do aparelho pronta (o texto vem dela).
   assert.match(app, /if \(!bookId \|\| state\.crossRefBooks\.has\(bookId\) \|\| !state\.localCorpusReady\) return;/);

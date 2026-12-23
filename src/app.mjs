@@ -16,6 +16,7 @@ import {
   shareVerseContent,
   shareVerseText,
   validateBackup,
+  wordForms,
 } from './bible-core.mjs';
 import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer } from './study-client.mjs';
@@ -162,6 +163,21 @@ import {
   sealTransfer,
 } from './device-transfer.mjs';
 import { TRANSFER_TTL_MS } from './transfer-rules.mjs';
+// Palavras difíceis e medidas: palavras sublinhadas no texto, a explicação e a lista completa.
+import {
+  GLOSSARY_CATEGORIES,
+  GLOSSARY_STORAGE_KEY,
+  findGlossaryEntry,
+  glossaryCategoryOf,
+  glossaryEquivalences,
+  glossarySearchWords,
+  glossaryValue,
+  glossaryVerseDetails,
+  parseGlossaryRef,
+  resolveGlossaryEnabled,
+  searchGlossary,
+  selectGlossaryLinks,
+} from './glossary.mjs';
 import { applyPreferences, collectPreferences } from './preferences.mjs';
 import {
   BIBLE_VERSIONS,
@@ -447,6 +463,34 @@ const elements = {
   versionMessage: document.querySelector('#version-message'),
   closeVersion: document.querySelector('#close-version'),
   sourceCaption: document.querySelector('#source-caption'),
+  // Palavras difíceis e medidas: chave e botão no painel "Aa"; janela com a explicação e a lista.
+  glossarySwitch: document.querySelector('#glossary-switch'),
+  glossaryState: document.querySelector('#glossary-state'),
+  glossaryOpen: document.querySelector('#glossary-open'),
+  glossaryDialog: document.querySelector('#glossary-dialog'),
+  glossaryBack: document.querySelector('#glossary-back'),
+  glossaryEyebrow: document.querySelector('#glossary-eyebrow'),
+  glossaryTitle: document.querySelector('#glossary-title'),
+  closeGlossary: document.querySelector('#close-glossary'),
+  glossaryEntry: document.querySelector('#glossary-entry'),
+  glossarySummary: document.querySelector('#glossary-summary'),
+  glossaryMeasure: document.querySelector('#glossary-measure'),
+  glossaryMeasureLines: document.querySelector('#glossary-measure-lines'),
+  glossaryVerse: document.querySelector('#glossary-verse'),
+  glossaryVerseTitle: document.querySelector('#glossary-verse-title'),
+  glossaryVerseList: document.querySelector('#glossary-verse-list'),
+  glossaryNote: document.querySelector('#glossary-note'),
+  glossaryRelated: document.querySelector('#glossary-related'),
+  glossaryRelatedList: document.querySelector('#glossary-related-list'),
+  glossaryRead: document.querySelector('#glossary-read'),
+  glossarySearch: document.querySelector('#glossary-search'),
+  glossaryApprox: document.querySelector('#glossary-approx'),
+  glossaryAll: document.querySelector('#glossary-all'),
+  glossaryListView: document.querySelector('#glossary-list-view'),
+  glossaryQuery: document.querySelector('#glossary-query'),
+  glossaryFilters: document.querySelector('#glossary-filters'),
+  glossaryCount: document.querySelector('#glossary-count'),
+  glossaryList: document.querySelector('#glossary-list'),
   transferOpen: document.querySelector('#transfer-open'),
   transferDialog: document.querySelector('#transfer-dialog'),
   transferTitle: document.querySelector('#transfer-title'),
@@ -738,6 +782,11 @@ const state = {
   versionNotice: null,
   // Elemento que abriu a janela de versões (para devolver o foco).
   versionOpener: null,
+  // Palavras difíceis sublinhadas no texto (chave no painel "Aa"; ligada se a pessoa não desligou).
+  glossaryEnabled: true,
+  // Janela das palavras: telas abertas (explicação ou lista; "Voltar" volta uma), quem abriu, e o
+  // grupo e o texto da procura na lista.
+  glossary: { stack: [], opener: null, category: null, query: '' },
   // BPM inteira com as falas de Jesus marcadas: modo conversa e temas.
   bpmBooks: [],
   // Texto da versão escolhida, para a busca por palavra (BPM: o mesmo de bpmBooks).
@@ -2027,9 +2076,14 @@ function renderChapter() {
     return;
   }
 
-  for (const verse of verses) {
-    elements.verseList.append(createVerseRow(verse, bookName, state.currentBookId, state.currentChapter, { crossRefs: true }));
-  }
+  // Palavras difíceis: cada uma sublinhada na primeira vez do capítulo (medidas, uma vez por versículo).
+  const glossary = glossaryLinksFor(verses.map((verse) => ({ text: verse.text, verse: verse.number })));
+  verses.forEach((verse, index) => {
+    elements.verseList.append(createVerseRow(verse, bookName, state.currentBookId, state.currentChapter, {
+      crossRefs: true,
+      glossary: glossary?.[index],
+    }));
+  });
   syncCrossRefs();
 }
 
@@ -2094,8 +2148,9 @@ function renderGlobalSearchResults() {
  * @param {string} bookName Nome do livro para a referência.
  * @param {string} bookId Livro do versículo.
  * @param {number} chapter Capítulo do versículo.
- * @param {{crossRefs?: boolean}} [options] crossRefs: no leitor, mostra o botão de elo (passagens
- *   ligadas) e destaca o trecho aberto por uma ligação. Buscas, temas e favoritos não usam.
+ * @param {{crossRefs?: boolean, glossary?: Array<object>}} [options] crossRefs: no leitor, mostra o botão
+ *   de elo (passagens ligadas) e destaca o trecho aberto por uma ligação. Buscas, temas e favoritos não
+ *   usam. glossary: palavras difíceis a sublinhar no texto (selectGlossaryLinks), só no leitor.
  * @returns {HTMLElement} Linha acessível com ações de favorito, marca-texto e anotação.
  */
 function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter = state.currentChapter, options = {}) {
@@ -2117,6 +2172,10 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
 
   const text = document.createElement('p');
   text.className = 'verse-text';
+  if (options.glossary?.length) {
+    // O texto guarda as palavras sublinhadas: o marca-texto redesenha o texto e elas continuam.
+    glossaryTerms.set(text, { matches: options.glossary, verse: { bookId, chapter, number: verse.number, text: verse.text } });
+  }
   renderVerseText(text, verse.text, state.highlights[key]?.color);
 
   const actions = document.createElement('div');
@@ -2239,7 +2298,8 @@ function paintFavoriteButton(button, saved, reference = null) {
 }
 
 /**
- * Escreve o texto do versículo; marcado, ele vai dentro de <mark> com a cor escolhida.
+ * Escreve o texto do versículo; marcado, ele vai dentro de <mark> com a cor escolhida. As palavras
+ * difíceis guardadas para o parágrafo (glossaryTerms) viram botões sublinhados.
  * Todo texto entra com textContent (nada vira HTML).
  * @param {HTMLElement} element Parágrafo do versículo.
  * @param {string} text Texto do versículo.
@@ -2247,15 +2307,18 @@ function paintFavoriteButton(button, saved, reference = null) {
  * @returns {void}
  */
 function renderVerseText(element, text, color) {
-  if (!color) {
-    element.textContent = text;
-    return;
+  const terms = glossaryTerms.get(element);
+  const target = color ? document.createElement('mark') : element;
+  if (color) {
+    target.className = 'verse-mark';
+    target.dataset.mark = color;
   }
-  const mark = document.createElement('mark');
-  mark.className = 'verse-mark';
-  mark.dataset.mark = color;
-  mark.textContent = text;
-  element.replaceChildren(mark);
+  if (terms?.matches.length && terms.verse.text === text) {
+    target.replaceChildren(...glossaryPieces(text, terms.matches, terms.verse));
+  } else {
+    target.textContent = text;
+  }
+  if (color) element.replaceChildren(target);
 }
 
 /**
@@ -2362,12 +2425,16 @@ function renderReadingModeControl(available) {
  */
 function renderConversation(conversation, bookName, chatFocus = -1) {
   const content = document.createDocumentFragment();
+  // Palavras difíceis nos pedaços, na ordem da leitura (rótulo antes do balão), como no modo texto.
+  const pieces = conversation.blocks.flatMap((block) => [...(block.label ?? []), ...block.pieces]);
+  const links = glossaryLinksFor(pieces.map((piece) => ({ text: piece.text, verse: piece.verse })));
+  const glossary = links ? new Map(pieces.map((piece, index) => [piece, links[index]])) : null;
   for (const block of conversation.blocks) {
     if (block.kind === 'narration') {
       // Narração curta vira etiqueta centralizada; a longa, um bloco de texto.
       const narration = document.createElement('p');
       narration.className = `chat-narration chat-narration-${block.size}`;
-      appendChatPieces(narration, block.pieces);
+      appendChatPieces(narration, block.pieces, glossary);
       content.append(narration);
       continue;
     }
@@ -2386,12 +2453,12 @@ function renderConversation(conversation, bookName, chatFocus = -1) {
       // Frase longa aparece em letra normal (chat-label-long).
       const label = document.createElement('p');
       label.className = `chat-label${block.labelSize === 'long' ? ' chat-label-long' : ''}`;
-      appendChatPieces(label, block.label);
+      appendChatPieces(label, block.label, glossary);
       turn.append(label);
     }
     const bubble = document.createElement('p');
     bubble.className = `chat-bubble chat-bubble-${block.speaker}`;
-    appendChatPieces(bubble, block.pieces);
+    appendChatPieces(bubble, block.pieces, glossary);
     turn.append(bubble);
     content.append(turn);
   }
@@ -2408,9 +2475,10 @@ function renderConversation(conversation, bookName, chatFocus = -1) {
  * versículo leva o número, que é um botão para abrir as ações daquele versículo.
  * @param {HTMLElement} container Bloco (narração, rótulo ou balão).
  * @param {Array<{verse: number, text: string, startsVerse: boolean}>} pieces Pedaços.
+ * @param {Map<object, Array<object>>|null} [glossary] Palavras difíceis a sublinhar em cada pedaço.
  * @returns {void}
  */
-function appendChatPieces(container, pieces) {
+function appendChatPieces(container, pieces, glossary = null) {
   pieces.forEach((piece, index) => {
     if (index > 0) {
       container.append(' ');
@@ -2440,7 +2508,16 @@ function appendChatPieces(container, pieces) {
     if (mark) {
       text.dataset.mark = mark;
     }
-    text.textContent = piece.text;
+    const terms = glossary?.get(piece);
+    if (terms?.length) {
+      // A conta das medidas usa o versículo inteiro, não só o pedaço do balão.
+      const verse = state.currentVerses.find((item) => item.number === piece.verse);
+      text.replaceChildren(...glossaryPieces(piece.text, terms, {
+        bookId: state.currentBookId, chapter: state.currentChapter, number: piece.verse, text: verse?.text ?? piece.text,
+      }));
+    } else {
+      text.textContent = piece.text;
+    }
     container.append(text);
   });
 }
@@ -5886,6 +5963,13 @@ function changeTextSize(direction) {
 function setTextSizePanel(open) {
   elements.textSizePanel.hidden = !open;
   elements.textSizeToggle.setAttribute('aria-expanded', String(open));
+  if (open) {
+    // No celular, o painel pode passar da tela (ou ficar atrás do campo de perguntas, preso embaixo):
+    // a página rola o mínimo para ele aparecer inteiro (as margens estão no CSS, scroll-margin).
+    const reveal = () => elements.textSizePanel.scrollIntoView?.({ block: 'nearest' });
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reveal);
+    else reveal();
+  }
 }
 
 /**
@@ -5928,6 +6012,459 @@ function initializeTextSize() {
     if (event.key === TEXT_SIZE_STORAGE_KEY || event.key === null) {
       applyTextSize(resolveTextSize(event.newValue));
     }
+  });
+}
+
+/* ===================== Palavras difíceis e medidas ===================== */
+
+/** Palavras sublinhadas de cada parágrafo de versículo (o marca-texto redesenha e elas continuam). */
+const glossaryTerms = new WeakMap();
+
+/**
+ * Palavras a sublinhar num capítulo (ou null com a chave desligada).
+ * @param {Array<{text: string, verse: number}>} units Versículos, ou pedaços da conversa, na ordem.
+ * @returns {Array<Array<object>>|null} Palavras de cada pedaço.
+ */
+function glossaryLinksFor(units) {
+  if (!state.glossaryEnabled || !units.length) return null;
+  return selectGlossaryLinks(units, { bookId: state.currentBookId, chapter: state.currentChapter });
+}
+
+/**
+ * Corta o texto em pedaços: texto comum e botões das palavras difíceis.
+ * @param {string} text Texto (versículo ou pedaço da conversa).
+ * @param {Array<object>} matches Palavras achadas nesse texto (findGlossaryTerms).
+ * @param {{bookId: string, chapter: number, number: number, text: string}} verse Versículo inteiro.
+ * @returns {Array<string|HTMLElement>} Pedaços para replaceChildren.
+ */
+function glossaryPieces(text, matches, verse) {
+  const pieces = [];
+  let cursor = 0;
+  for (const match of matches) {
+    if (match.start < cursor) continue;
+    if (match.start > cursor) pieces.push(text.slice(cursor, match.start));
+    pieces.push(createGlossaryTerm(match, verse));
+    cursor = match.end;
+  }
+  if (cursor < text.length) pieces.push(text.slice(cursor));
+  return pieces;
+}
+
+/**
+ * Dica curta da palavra (aparece ao parar o mouse em cima, no computador).
+ * @param {object} match Palavra achada.
+ * @param {string} bookId Livro do versículo.
+ * @returns {string} Dica.
+ */
+function glossaryHint(match, bookId) {
+  const entry = match.entry;
+  const short = match.detail
+    ?? glossaryEquivalences(entry, bookId)[0]?.texto
+    ?? entry.resumo.split(/(?<=[.!?])\s/)[0];
+  return `${entry.termo}: ${short}`;
+}
+
+/**
+ * Botão de uma palavra difícil dentro do texto: sublinhado leve; o toque abre a explicação.
+ * É um <span role="button"> (e não <button>) para o texto continuar fácil de selecionar e copiar.
+ * @param {object} match Palavra achada.
+ * @param {{bookId: string, chapter: number, number: number, text: string}} verse Versículo inteiro.
+ * @returns {HTMLElement} Botão.
+ */
+function createGlossaryTerm(match, verse) {
+  const term = document.createElement('span');
+  term.className = 'glossary-term';
+  term.textContent = match.text;
+  term.dataset.glossary = match.entry.id;
+  term.setAttribute('role', 'button');
+  term.setAttribute('tabindex', '0');
+  term.setAttribute('aria-haspopup', 'dialog');
+  term.title = glossaryHint(match, verse.bookId);
+  const open = (event) => {
+    // O toque na palavra não abre as ações do versículo (modo simples) nem a barra da conversa.
+    event.stopPropagation();
+    event.preventDefault();
+    openGlossaryEntry(match.entry.id, { verse, tapped: match.text, opener: term });
+  };
+  term.addEventListener('click', (event) => {
+    // Quem está selecionando um trecho para copiar não quer abrir a explicação.
+    if (String(window.getSelection?.() ?? '').trim()) {
+      event.stopPropagation();
+      return;
+    }
+    open(event);
+  });
+  term.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') open(event);
+  });
+  return term;
+}
+
+/**
+ * Mostra a escolha na chave do painel "Aa".
+ * @param {boolean} enabled Ligada?
+ * @returns {void}
+ */
+function applyGlossaryEnabled(enabled) {
+  state.glossaryEnabled = enabled;
+  elements.glossarySwitch.setAttribute('aria-checked', String(enabled));
+  elements.glossaryState.textContent = enabled ? 'Ligado' : 'Desligado';
+}
+
+/**
+ * Liga ou desliga as palavras sublinhadas, guarda a escolha e redesenha o capítulo no mesmo lugar.
+ * @param {boolean} enabled Ligada?
+ * @param {{save?: boolean}} [options] save: guarda neste navegador (false quando veio de outra aba).
+ * @returns {void}
+ */
+function setGlossaryEnabled(enabled, { save = true } = {}) {
+  if (enabled === state.glossaryEnabled) return;
+  if (save) {
+    try {
+      localStorage.setItem(GLOSSARY_STORAGE_KEY, glossaryValue(enabled));
+    } catch (error) {
+      // Sem armazenamento, a escolha vale só nesta visita.
+      console.warn('[palavras] Não foi possível salvar a escolha.', error);
+    }
+  }
+  keepReadingPosition(() => {
+    applyGlossaryEnabled(enabled);
+    if (state.currentVerses.length > 0 || state.globalSearch) renderChapter();
+  });
+  announce(enabled
+    ? 'Palavras difíceis ligadas. Toque numa palavra sublinhada para ver o que ela quer dizer.'
+    : 'Palavras difíceis desligadas.');
+}
+
+/**
+ * Abre a explicação de uma palavra (pelo toque no texto, pela lista ou por "Veja também").
+ * @param {string} id Verbete.
+ * @param {{verse?: object|null, tapped?: string, opener?: Element|null, push?: boolean}} [options]
+ *   verse: versículo onde a palavra foi tocada (para "Neste versículo"); tapped: a palavra como está
+ *   no texto; opener: quem abriu (o foco volta para ele); push: abre por cima da tela atual da janela.
+ * @returns {void}
+ */
+function openGlossaryEntry(id, { verse = null, tapped = '', opener = null, push = false } = {}) {
+  if (!findGlossaryEntry(id)) return;
+  const view = { type: 'entry', id, verse, tapped };
+  if (push && elements.glossaryDialog.open) {
+    state.glossary.stack.push(view);
+  } else {
+    state.glossary.stack = [view];
+    state.glossary.opener = opener ?? document.activeElement;
+  }
+  showGlossaryDialog();
+}
+
+/**
+ * Abre a lista de todas as palavras (pelo painel "Aa" ou pela explicação).
+ * @param {{push?: boolean}} [options] push: abre por cima da explicação (o "Voltar" volta para ela).
+ * @returns {void}
+ */
+function openGlossaryList({ push = false } = {}) {
+  const view = { type: 'list' };
+  if (push && elements.glossaryDialog.open) {
+    state.glossary.stack.push(view);
+  } else {
+    state.glossary.stack = [view];
+    state.glossary.opener = document.activeElement;
+    // Aberta pelo painel "Aa": o painel fecha, a janela fica por cima.
+    setTextSizePanel(false);
+  }
+  showGlossaryDialog();
+}
+
+/**
+ * Desenha a tela do topo da janela, abre a janela (se fechada) e põe o foco no título.
+ * @returns {void}
+ */
+function showGlossaryDialog() {
+  renderGlossaryView();
+  if (!elements.glossaryDialog.open) elements.glossaryDialog.showModal();
+  elements.glossaryDialog.scrollTop = 0;
+  elements.glossaryTitle.focus({ preventScroll: true });
+}
+
+/**
+ * Volta uma tela na janela (da explicação para a lista, de uma palavra para a anterior).
+ * @returns {void}
+ */
+function goBackInGlossary() {
+  if (state.glossary.stack.length < 2) return;
+  state.glossary.stack.pop();
+  showGlossaryDialog();
+}
+
+/**
+ * Mostra a tela do topo: explicação de uma palavra ou a lista.
+ * @returns {void}
+ */
+function renderGlossaryView() {
+  const view = state.glossary.stack.at(-1);
+  if (!view) return;
+  elements.glossaryBack.hidden = state.glossary.stack.length < 2;
+  const isList = view.type === 'list';
+  elements.glossaryEntry.hidden = isList;
+  elements.glossaryListView.hidden = !isList;
+  if (isList) {
+    elements.glossaryEyebrow.textContent = 'LEITURA';
+    elements.glossaryTitle.textContent = 'Palavras difíceis e medidas';
+    renderGlossaryList();
+  } else {
+    renderGlossaryEntry(findGlossaryEntry(view.id), view);
+  }
+}
+
+/**
+ * Explicação de uma palavra: o que quer dizer, quanto seria hoje, a conta do versículo tocado,
+ * palavras relacionadas e onde ler sobre ela.
+ * @param {object} entry Verbete.
+ * @param {{verse: object|null, tapped: string}} view Tela aberta.
+ * @returns {void}
+ */
+function renderGlossaryEntry(entry, view) {
+  const category = glossaryCategoryOf(entry);
+  elements.glossaryEyebrow.textContent = category.rotulo.toLocaleUpperCase('pt-BR');
+  elements.glossaryTitle.textContent = entry.termo;
+  elements.glossarySummary.textContent = entry.resumo;
+
+  // Quanto seria hoje (para o livro do versículo tocado, quando a palavra muda de sentido).
+  const equivalences = glossaryEquivalences(entry, view.verse?.bookId ?? null);
+  elements.glossaryMeasureLines.replaceChildren(...equivalences.map((line) => {
+    const paragraph = document.createElement('p');
+    if (line.rotulo) {
+      const label = document.createElement('strong');
+      label.textContent = `${line.rotulo}: `;
+      paragraph.append(label);
+    }
+    paragraph.append(line.texto);
+    return paragraph;
+  }));
+  elements.glossaryMeasure.hidden = equivalences.length === 0;
+  elements.glossaryApprox.hidden = !['comprimento', 'volume', 'dinheiro'].includes(entry.categoria);
+
+  // Neste versículo: as contas de todas as vezes que a palavra aparece nele.
+  const verse = view.verse;
+  const details = verse
+    ? glossaryVerseDetails(entry.id, verse.text, { bookId: verse.bookId, chapter: verse.chapter, verse: verse.number })
+    : [];
+  elements.glossaryVerse.hidden = details.length === 0;
+  if (details.length) {
+    elements.glossaryVerseTitle.textContent = `Em ${getBookName(verse.bookId)} ${verse.chapter}:${verse.number}`;
+    elements.glossaryVerseList.replaceChildren(...details.map((detail) => {
+      const item = document.createElement('li');
+      item.textContent = detail;
+      return item;
+    }));
+  }
+
+  elements.glossaryNote.hidden = !entry.nota;
+  elements.glossaryNote.textContent = entry.nota ?? '';
+
+  const related = (entry.veja ?? []).map(findGlossaryEntry).filter(Boolean);
+  elements.glossaryRelated.hidden = related.length === 0;
+  elements.glossaryRelatedList.replaceChildren(...related.map((item) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'glossary-chip';
+    button.dataset.glossaryId = item.id;
+    button.textContent = item.termo;
+    return button;
+  }));
+
+  // Onde ler: o versículo de referência, se não for o que a pessoa já está lendo.
+  const ref = parseGlossaryRef(entry.ler);
+  const sameVerse = ref && verse && ref.bookId === verse.bookId && ref.chapter === verse.chapter && ref.verse === verse.number;
+  const known = ref && state.books.some((book) => book.id === ref.bookId);
+  elements.glossaryRead.hidden = !ref || !known || Boolean(sameVerse);
+  elements.glossaryRead.textContent = ref ? `Ler ${getBookName(ref.bookId)} ${ref.chapter}:${ref.verse}` : '';
+
+  // "Ver todas" só quando a lista não está atrás (lá, o "Voltar" já leva a ela).
+  elements.glossaryAll.hidden = state.glossary.stack.some((item) => item.type === 'list');
+}
+
+/**
+ * Botões dos grupos da lista ("Todas", "Comprimento"...). Criados uma vez; depois só muda o marcado.
+ * @returns {void}
+ */
+function renderGlossaryFilters() {
+  if (!elements.glossaryFilters.children.length) {
+    for (const category of [{ id: '', nome: 'Todas' }, ...GLOSSARY_CATEGORIES]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'glossary-filter';
+      button.dataset.category = category.id;
+      button.textContent = category.nome;
+      elements.glossaryFilters.append(button);
+    }
+  }
+  for (const button of elements.glossaryFilters.querySelectorAll('.glossary-filter')) {
+    button.setAttribute('aria-pressed', String((button.dataset.category || null) === state.glossary.category));
+  }
+}
+
+/**
+ * Linha de uma palavra na lista: o nome e uma dica curta (a medida de hoje ou a primeira frase).
+ * @param {object} entry Verbete.
+ * @returns {HTMLLIElement} Item.
+ */
+function createGlossaryItem(entry) {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'glossary-item';
+  button.dataset.glossaryId = entry.id;
+  const name = document.createElement('span');
+  name.className = 'glossary-item-name';
+  name.textContent = entry.termo;
+  const hint = document.createElement('span');
+  hint.className = 'glossary-item-hint';
+  hint.textContent = glossaryEquivalences(entry)[0]?.texto ?? entry.resumo.split(/(?<=[.!?])\s/)[0];
+  button.append(name, hint);
+  item.append(button);
+  return item;
+}
+
+/**
+ * Lista das palavras: do grupo escolhido e que combinam com a procura. Sem procura e sem grupo,
+ * aparece separada por grupos, com um título para cada.
+ * @returns {void}
+ */
+function renderGlossaryList() {
+  renderGlossaryFilters();
+  if (elements.glossaryQuery.value !== state.glossary.query) elements.glossaryQuery.value = state.glossary.query;
+  const query = state.glossary.query.trim();
+  const entries = searchGlossary(query, state.glossary.category);
+  const count = entries.length;
+  elements.glossaryCount.textContent = count === 0
+    ? `Nenhuma palavra encontrada${query ? ` para “${query}”` : ''}.`
+    : `${count} ${count === 1 ? 'palavra' : 'palavras'}${query ? ` para “${query}”` : ''}`;
+
+  const groups = query || state.glossary.category
+    ? [{ title: null, entries }]
+    : GLOSSARY_CATEGORIES
+      .map((category) => ({ title: category.nome, entries: entries.filter((entry) => entry.categoria === category.id) }))
+      .filter((group) => group.entries.length);
+  elements.glossaryList.replaceChildren(...groups.map((group) => {
+    const section = document.createElement('section');
+    section.className = 'glossary-group';
+    const list = document.createElement('ul');
+    list.className = 'glossary-items';
+    if (group.title) {
+      const heading = document.createElement('h3');
+      heading.className = 'glossary-group-title';
+      heading.textContent = group.title;
+      section.append(heading);
+      list.setAttribute('aria-label', group.title);
+    }
+    list.append(...group.entries.map(createGlossaryItem));
+    section.append(list);
+    return section;
+  }));
+}
+
+/**
+ * Abre o versículo de referência da palavra.
+ * @returns {Promise<void>}
+ */
+async function readGlossaryPassage() {
+  const view = state.glossary.stack.at(-1);
+  const ref = parseGlossaryRef(findGlossaryEntry(view?.id)?.ler);
+  if (!ref) return;
+  state.glossary.opener = null;
+  elements.glossaryDialog.close();
+  await openVerse(ref.bookId, ref.chapter, ref.verse);
+}
+
+/**
+ * Procura a palavra na Bíblia (na versão escolhida), pela busca do leitor. Tenta as formas da palavra,
+ * começando pela tocada, até achar uma que exista nesta versão ("côvado", "covado"...).
+ * @returns {void}
+ */
+function searchGlossaryWord() {
+  const view = state.glossary.stack.at(-1);
+  const entry = findGlossaryEntry(view?.id);
+  if (!entry) return;
+  const words = glossarySearchWords(entry, view.tapped, wordForms);
+  const word = state.searchBooks.length
+    ? words.find((candidate) => searchBible(state.searchBooks, candidate, { limit: 1 }).total > 0) ?? words[0]
+    : words[0];
+  state.glossary.opener = null;
+  elements.glossaryDialog.close();
+  activateView('reader');
+  elements.searchInput.value = word;
+  if (typeof elements.searchForm.requestSubmit === 'function') {
+    elements.searchForm.requestSubmit();
+  } else {
+    elements.searchForm.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+}
+
+/**
+ * Liga a chave e o botão do painel "Aa", a janela das palavras e a troca feita em outra aba.
+ * @returns {void}
+ */
+function initializeGlossary() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(GLOSSARY_STORAGE_KEY);
+  } catch {
+    saved = null;
+  }
+  applyGlossaryEnabled(resolveGlossaryEnabled(saved));
+  elements.glossarySwitch.addEventListener('click', () => setGlossaryEnabled(!state.glossaryEnabled));
+  elements.glossaryOpen.addEventListener('click', () => openGlossaryList());
+  elements.closeGlossary.addEventListener('click', () => elements.glossaryDialog.close());
+  elements.glossaryBack.addEventListener('click', goBackInGlossary);
+  elements.glossaryAll.addEventListener('click', () => openGlossaryList({ push: true }));
+  elements.glossaryRead.addEventListener('click', readGlossaryPassage);
+  elements.glossarySearch.addEventListener('click', searchGlossaryWord);
+  elements.glossaryQuery.addEventListener('input', () => {
+    state.glossary.query = elements.glossaryQuery.value;
+    renderGlossaryList();
+  });
+  // Enter na procura: fecha o teclado do celular e leva à primeira palavra da lista.
+  elements.glossaryQuery.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    elements.glossaryList.querySelector('.glossary-item')?.focus();
+  });
+  elements.glossaryFilters.addEventListener('click', (event) => {
+    const button = event.target.closest('.glossary-filter');
+    if (!button) return;
+    state.glossary.category = button.dataset.category || null;
+    renderGlossaryList();
+  });
+  // Palavra da lista ou de "Veja também": abre por cima (o "Voltar" volta).
+  const openFromList = (event) => {
+    const button = event.target.closest('[data-glossary-id]');
+    if (button) openGlossaryEntry(button.dataset.glossaryId, { push: true });
+  };
+  elements.glossaryList.addEventListener('click', openFromList);
+  elements.glossaryRelatedList.addEventListener('click', openFromList);
+  elements.glossaryDialog.addEventListener('close', () => {
+    const opener = state.glossary.opener;
+    state.glossary.stack = [];
+    state.glossary.opener = null;
+    // O foco volta para quem abriu (a palavra do texto); aberta pelo painel "Aa", volta ao "Aa".
+    if (opener === elements.glossaryOpen) {
+      elements.textSizeToggle.focus({ preventScroll: true });
+    } else if (opener?.isConnected && typeof opener.focus === 'function') {
+      opener.focus({ preventScroll: true });
+    }
+  });
+  // Toque fora da janela (no fundo escurecido) fecha.
+  elements.glossaryDialog.addEventListener('click', (event) => {
+    if (event.target !== elements.glossaryDialog) return;
+    const box = elements.glossaryDialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+      elements.glossaryDialog.close();
+    }
+  });
+  // Outra aba ligou ou desligou: acompanha (sem gravar de novo).
+  window.addEventListener('storage', (event) => {
+    if (event.key !== GLOSSARY_STORAGE_KEY && event.key !== null) return;
+    setGlossaryEnabled(resolveGlossaryEnabled(event.newValue), { save: false });
   });
 }
 
@@ -10787,6 +11324,7 @@ initializeStickyReader();
 initializeTheme();
 initializeTextSize();
 initializeVersions();
+initializeGlossary();
 initializeSimpleMode();
 initializeReadingMode();
 initializeAsk();
