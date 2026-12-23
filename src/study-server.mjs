@@ -56,6 +56,9 @@ const PUBLIC_FILES = new Map([
   ['/src/group-store.mjs', ['./group-store.mjs', 'text/javascript; charset=utf-8']],
   ['/src/group-api.mjs', ['./group-api.mjs', 'text/javascript; charset=utf-8']],
   ['/data/planos.json', ['../data/planos.json', 'application/json; charset=utf-8']],
+  // Introdução dos livros ("Sobre o livro"): textos e regras.
+  ['/data/introducoes.json', ['../data/introducoes.json', 'application/json; charset=utf-8']],
+  ['/src/book-intros.mjs', ['./book-intros.mjs', 'text/javascript; charset=utf-8']],
   // Passagens ligadas: o módulo; os 66 arquivos de dados ficam em crossRefFile, logo abaixo.
   ['/src/cross-refs.mjs', ['./cross-refs.mjs', 'text/javascript; charset=utf-8']],
   // Marca-texto (cores nos versículos e lista "Marcados") e modo simples.

@@ -136,7 +136,8 @@ test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   // 5: passagens, temas, barra do leitor (2) e o cartão "Instalar app" (PWA).
   // 6: inclui a abertura da leitura do plano (topo do leitor).
   // 8: inclui abrir um capítulo pelo mapa da leitura e acompanhar o versículo lido em voz alta.
-  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 8);
+  // 9: inclui abrir um capítulo pela introdução do livro.
+  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 9);
   assert.doesNotMatch(app, /scrollIntoView\(\{ behavior: 'smooth'/);
 });
 

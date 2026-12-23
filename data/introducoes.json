@@ -1,0 +1,1452 @@
+{
+  "formato": 1,
+  "livros": [
+    {
+      "id": "GEN",
+      "grupo": "lei",
+      "frase": "Como tudo começou: o mundo, a humanidade, o pecado e a família que Deus escolheu para abençoar todos os povos.",
+      "autor": "O livro não traz o nome do autor. A tradição judaica e cristã o liga a Moisés, junto com os outros quatro livros da Lei. Muitos estudiosos entendem que a forma final reúne textos e lembranças de épocas diferentes.",
+      "epoca": "Conta fatos muito antigos, até a chegada da família de Jacó ao Egito. Pela tradição, foi escrito no tempo de Moisés, entre os séculos 15 e 13 a.C.",
+      "destino": "Para o povo de Israel, que precisava saber de onde veio e quem era o Deus que o chamou.",
+      "contexto": "Os povos vizinhos contavam histórias de muitos deuses que brigavam entre si, e do sol e da lua como divindades. Gênesis diz algo bem diferente: há um só Deus, ele criou tudo com sua palavra, o que fez era bom, e o ser humano foi feito à imagem dele.",
+      "resumo": [
+        "Os primeiros capítulos mostram a criação e como o pecado estragou a relação das pessoas com Deus, entre si e com a terra. A partir do capítulo 12, a história se concentra numa família. Deus promete a Abraão uma terra, muitos descendentes e uma bênção que alcançaria todas as famílias da terra.",
+        "Essa família tem mentiras, brigas e ciúmes, e mesmo assim a promessa continua, passando por Isaque, Jacó e José. O livro termina no Egito, com José perdoando os irmãos que o venderam."
+      ],
+      "divisao": [
+        ["1-11", "O começo: criação, queda, dilúvio e a torre de Babel"],
+        ["12:1-25:18", "Abraão e Sara: a promessa e a espera por Isaque"],
+        ["25:19-36:43", "Isaque, Jacó e Esaú: a família da promessa em conflito"],
+        ["37-50", "José: de escravo a governador do Egito"]
+      ],
+      "versiculos": ["GEN.1.1", "GEN.12.3", "GEN.50.20"],
+      "dica": "Acompanhe a palavra “bênção” e a promessa feita em Gênesis 12:1-3. Ela é o fio que liga as histórias. As listas de nomes também têm função: mostram a promessa passando de geração em geração.",
+      "ligacao": "O Novo Testamento volta sempre a este livro. Paulo usa a fé de Abraão para explicar como Deus aceita as pessoas (Romanos 4:1-5) e compara Adão com Cristo (Romanos 5:12-19)."
+    },
+    {
+      "id": "EXO",
+      "grupo": "lei",
+      "frase": "Deus liberta Israel da escravidão no Egito, faz uma aliança com o povo e vem morar no meio dele.",
+      "autor": "O livro diz que Moisés escreveu partes dele (Êxodo 24:4), e a tradição atribui a ele a obra toda. Muitos estudiosos veem também o trabalho de escritores posteriores.",
+      "epoca": "A saída do Egito costuma ser situada no século 15 ou no século 13 a.C.; os estudiosos não chegaram a um acordo sobre a data.",
+      "destino": "Para Israel, que nasceu como povo nesses acontecimentos e os relembra todo ano na Páscoa.",
+      "contexto": "A família de Jacó tinha crescido muito no Egito, e um novo rei, com medo dela, a transformou em mão de obra escrava. Séculos depois de José, parecia que a promessa feita a Abraão tinha sido esquecida.",
+      "resumo": [
+        "Deus chama Moisés, enfrenta o faraó com dez pragas e tira o povo do Egito. No monte Sinai, faz uma aliança: ele já os libertou, e agora ensina como vive um povo livre. É ali que vêm os Dez Mandamentos.",
+        "Mal a aliança é feita, o povo adora um bezerro de ouro. Deus corrige, perdoa e renova o compromisso. O livro termina com o tabernáculo pronto, a tenda onde a presença de Deus acompanhava o povo pelo deserto."
+      ],
+      "divisao": [
+        ["1-4", "A escravidão no Egito e o chamado de Moisés"],
+        ["5-12", "O confronto com o faraó, as pragas e a Páscoa"],
+        ["13-18", "A saída, a passagem pelo mar e o caminho até o Sinai"],
+        ["19-24", "A aliança e os Dez Mandamentos"],
+        ["25-31", "As instruções para o tabernáculo"],
+        ["32-34", "O bezerro de ouro e a aliança renovada"],
+        ["35-40", "O tabernáculo fica pronto"]
+      ],
+      "versiculos": ["EXO.3.14", "EXO.14.14", "EXO.20.2"],
+      "dica": "Repare na ordem: primeiro Deus liberta, depois dá os mandamentos (Êxodo 20:2-3). Os capítulos sobre o tabernáculo são cheios de detalhes; se cansar, leia procurando a ideia central, que é Deus morando com o povo.",
+      "ligacao": "Os Evangelhos contam a última ceia de Jesus na época da Páscoa (Lucas 22:15-20), e Paulo chama Cristo de nosso cordeiro da Páscoa (1 Coríntios 5:7)."
+    },
+    {
+      "id": "LEV",
+      "grupo": "lei",
+      "frase": "Como um povo com falhas pode viver perto de um Deus santo: ofertas, sacerdotes, perdão e vida no dia a dia.",
+      "autor": "O livro apresenta o que Deus falou a Moisés, e a tradição o reconhece como autor. Muitos estudiosos pensam que a forma final foi organizada depois, por sacerdotes.",
+      "epoca": "A cena é o monte Sinai, logo depois de o tabernáculo ficar pronto, no fim de Êxodo.",
+      "destino": "Para todo o povo, com orientações especiais para os sacerdotes, da tribo de Levi. Daí vem o nome do livro.",
+      "contexto": "O tabernáculo estava no centro do acampamento. Isso era um privilégio e também uma pergunta séria: como pessoas que erram podem chegar perto de Deus? Levítico responde com ofertas, sacerdotes e um calendário de festas.",
+      "resumo": [
+        "A primeira metade ensina como se aproximar de Deus: os tipos de oferta, o trabalho dos sacerdotes e o que tornava alguém puro ou impuro para o culto. No centro está o Dia da Expiação (Levítico 16:29-34), quando o pecado do povo todo era tratado.",
+        "A segunda metade leva a santidade para a vida comum: família, trabalho, justiça com o pobre, respeito ao estrangeiro, descanso da terra. É daqui que vem “ame o seu próximo como a si mesmo” (Levítico 19:18)."
+      ],
+      "divisao": [
+        ["1-7", "As ofertas e como apresentá-las"],
+        ["8-10", "Os sacerdotes começam o serviço"],
+        ["11-15", "O que era puro e impuro"],
+        ["16", "O Dia da Expiação"],
+        ["17-26", "Santidade na vida de todo dia, nas festas e na terra"],
+        ["27", "Votos e dízimos"]
+      ],
+      "versiculos": ["LEV.11.45", "LEV.17.11", "LEV.19.18"],
+      "dica": "“Impuro” aqui não quer dizer pecador: em geral, é uma situação passageira que impedia a pessoa de participar do culto. Ao ler, pergunte o que cada regra ensinava sobre Deus e sobre o cuidado com os outros.",
+      "ligacao": "A carta aos Hebreus explica que as ofertas apontavam para Cristo, que se ofereceu uma vez por todas (Hebreus 10:1-10). Jesus coloca o amor ao próximo entre os dois maiores mandamentos (Mateus 22:37-40)."
+    },
+    {
+      "id": "NUM",
+      "grupo": "lei",
+      "frase": "Quarenta anos no deserto: o povo reclama e desconfia, e Deus continua cuidando e conduzindo.",
+      "autor": "A tradição atribui o livro a Moisés, e o texto diz que ele registrou as etapas da viagem (Números 33:2). Muitos estudiosos veem também mãos posteriores na forma final.",
+      "epoca": "Cobre cerca de quarenta anos, do Sinai até a beira do rio Jordão, em frente a Jericó.",
+      "destino": "Para Israel, especialmente para a geração que nasceu no deserto e ia entrar na terra.",
+      "contexto": "O nome vem das duas contagens do povo, nos capítulos 1 e 26. Entre uma e outra, a geração que saiu do Egito morre no caminho e os filhos assumem o lugar dela.",
+      "resumo": [
+        "O povo sai do Sinai organizado e pronto para entrar na terra prometida. Mas, quando os espiões voltam contando das dificuldades, o medo vence, e o povo se recusa a entrar. Uma viagem curta vira quarenta anos.",
+        "No deserto há queixas, rebeliões e cansaço, até do próprio Moisés. Há também cuidado: comida, água, direção e a bênção ensinada aos sacerdotes (Números 6:24-26). No fim, a nova geração se prepara para o que os pais não quiseram fazer."
+      ],
+      "divisao": [
+        ["1:1-10:10", "No Sinai: a contagem e os preparativos"],
+        ["10:11-14:45", "A partida, os espiões e a recusa de entrar na terra"],
+        ["15-19", "Os anos no deserto e as revoltas"],
+        ["20-25", "Rumo a Moabe: a água da rocha, a serpente de bronze e Balaão"],
+        ["26-36", "A nova geração se prepara para entrar"]
+      ],
+      "versiculos": ["NUM.6.24", "NUM.14.18", "NUM.23.19"],
+      "dica": "O livro mistura histórias, leis e listas. Se as listas pesarem, siga as histórias: os capítulos 11 a 14, 16, 17 e 20 a 24 dão a linha principal.",
+      "ligacao": "Jesus compara a serpente levantada no deserto com a sua própria morte (João 3:14-15; a história está em Números 21:4-9). Paulo usa os erros do deserto como aviso para os cristãos (1 Coríntios 10:1-13)."
+    },
+    {
+      "id": "DEU",
+      "grupo": "lei",
+      "frase": "A despedida de Moisés: lembrar o que Deus fez, amá-lo de todo o coração e escolher a vida.",
+      "autor": "Quase todo o livro são discursos de Moisés, e o texto diz que ele escreveu esta lei (Deuteronômio 31:9). O último capítulo conta a morte dele, escrita por outra pessoa. Muitos estudiosos situam a forma final séculos depois.",
+      "epoca": "As cenas se passam nas planícies de Moabe, no fim dos quarenta anos, pouco antes de o povo atravessar o Jordão.",
+      "destino": "Para a nova geração, que era criança ou nem tinha nascido quando a aliança foi feita no Sinai.",
+      "contexto": "Moisés sabe que não vai entrar na terra. Fala com um povo que vai trocar o deserto por casas, campos e fartura, e teme que, com a vida mais fácil, ele se esqueça de Deus.",
+      "resumo": [
+        "O nome significa “segunda lei”: Moisés repete e explica os mandamentos para quem ia começar uma vida nova. Mais que regras, o livro fala de coração. O centro é o chamado de Deuteronômio 6:4-5, amar o único Deus com tudo o que se é.",
+        "As leis tratam de culto, justiça, dívidas, guerra e proteção de órfãos, viúvas e estrangeiros. No fim, Moisés põe diante do povo dois caminhos, a vida e a morte, e pede que escolha a vida."
+      ],
+      "divisao": [
+        ["1:1-4:43", "Relembrando o caminho pelo deserto"],
+        ["4:44-11:32", "Os mandamentos e o amor a Deus"],
+        ["12-26", "Leis para a vida na terra"],
+        ["27-30", "Bênçãos, maldições e a escolha"],
+        ["31-34", "Josué, o cântico, a bênção e a morte de Moisés"]
+      ],
+      "versiculos": ["DEU.6.4", "DEU.8.3", "DEU.30.19"],
+      "dica": "Preste atenção nas vezes em que aparece “lembre-se” e “não se esqueça”. É um livro para ler devagar, como quem ouve um pai se despedindo.",
+      "ligacao": "É um dos livros mais citados no Novo Testamento. Jesus responde às tentações no deserto com três frases dele (Mateus 4:1-11) e chama Deuteronômio 6:4-5 de o maior mandamento (Marcos 12:28-30)."
+    },
+    {
+      "id": "JOS",
+      "grupo": "historia",
+      "frase": "O povo entra na terra prometida, e Deus cumpre o que tinha dito a Abraão.",
+      "autor": "O livro não diz quem o escreveu. A tradição judaica o atribui a Josué, com acréscimos sobre a morte dele. Muitos estudiosos pensam que foi completado mais tarde.",
+      "epoca": "Conta a entrada em Canaã, logo depois da morte de Moisés. A data é situada no século 15 ou no século 13 a.C., conforme a data da saída do Egito.",
+      "destino": "Para Israel, como lembrança de que a terra foi um presente de Deus.",
+      "contexto": "Josué, ajudante de Moisés por muitos anos, assume a liderança de um povo sem experiência de cidades e muralhas. Canaã era dividida em pequenas cidades, cada uma com o seu rei.",
+      "resumo": [
+        "O povo atravessa o Jordão, vê cair Jericó e, depois de vitórias e de derrotas causadas pela própria desobediência, se estabelece na terra. A segunda metade reparte o território entre as tribos.",
+        "O livro termina com Josué já velho, reunindo o povo e perguntando a quem ele vai servir. A resposta dele ficou famosa: “eu e a minha casa serviremos” ao Senhor (Josué 24:15)."
+      ],
+      "divisao": [
+        ["1-5", "Josué assume e o povo atravessa o Jordão"],
+        ["6-12", "As batalhas pela terra"],
+        ["13-22", "A divisão da terra entre as tribos"],
+        ["23-24", "A despedida de Josué e a aliança renovada"]
+      ],
+      "versiculos": ["JOS.1.9", "JOS.21.45", "JOS.24.15"],
+      "dica": "As guerras deste livro incomodam muitos leitores, e é honesto sentir isso. Ajuda lembrar que o texto as apresenta como juízo de um momento único da história, não como modelo para outros tempos. Note também Raabe, a estrangeira acolhida no meio do povo (Josué 2:8-14).",
+      "ligacao": "Raabe aparece na lista de antepassados de Jesus (Mateus 1:5) e entre os exemplos de fé (Hebreus 11:31). Hebreus fala ainda de um descanso maior que o dado por Josué (Hebreus 4:8-10)."
+    },
+    {
+      "id": "JDG",
+      "grupo": "historia",
+      "frase": "Sem memória de Deus, o povo cai no mesmo erro várias vezes, e Deus levanta libertadores improváveis.",
+      "autor": "O autor não é identificado. A tradição judaica aponta para Samuel. O texto parece escrito quando Israel já tinha rei, pois repete “naqueles dias não havia rei em Israel”.",
+      "epoca": "Cobre o tempo entre a morte de Josué e os primeiros reis, mais ou menos de 1200 a 1050 a.C., ou desde um pouco antes, conforme a data da entrada na terra.",
+      "destino": "Para Israel, como explicação de por que aquele tempo foi tão difícil.",
+      "contexto": "Israel era um conjunto de tribos sem governo central, cercado de povos mais fortes e atraído pelos deuses deles. “Juiz”, aqui, é mais um líder e libertador do que alguém num tribunal.",
+      "resumo": [
+        "As histórias seguem um ciclo: o povo se afasta de Deus, é dominado por inimigos, pede socorro, e Deus levanta um libertador. Depois tudo recomeça. Entre os juízes estão Débora, Gideão, Jefté e Sansão, gente corajosa e cheia de defeitos.",
+        "A cada volta a situação piora. Os capítulos finais são sombrios, com idolatria, violência e guerra entre as próprias tribos. O livro mostra aonde chega um povo em que cada um faz só o que acha certo."
+      ],
+      "divisao": [
+        ["1:1-3:6", "Uma conquista incompleta e o ciclo que vai se repetir"],
+        ["3:7-16:31", "Os juízes, de Otniel a Sansão"],
+        ["17-21", "Idolatria e violência: o povo sem rumo"]
+      ],
+      "versiculos": ["JDG.2.18", "JDG.6.12", "JDG.21.25"],
+      "dica": "O livro conta o que aconteceu, sem aprovar tudo o que conta. Algumas cenas são muito violentas, em especial nos capítulos 19 a 21. Leia como um retrato do problema, não como exemplo a seguir.",
+      "ligacao": "Hebreus cita Gideão, Baraque, Sansão e Jefté entre os que agiram pela fé (Hebreus 11:32-34). O vazio de liderança prepara a chegada dos reis e a esperança de um rei justo."
+    },
+    {
+      "id": "RUT",
+      "grupo": "historia",
+      "frase": "Uma viúva estrangeira, uma sogra amargurada e um homem bondoso: a fidelidade de Deus nas coisas comuns.",
+      "autor": "O autor é desconhecido. A tradição judaica fala em Samuel. Como a história termina citando Davi, foi escrita quando ele já era conhecido.",
+      "epoca": "Acontece no tempo dos juízes, por volta do século 11 a.C. Sobre quando foi escrita, há opiniões diferentes.",
+      "destino": "Para Israel, lembrando que o maior rei do povo tinha uma bisavó estrangeira.",
+      "contexto": "Em meio à violência do tempo dos juízes, esta história se passa numa vila, Belém, entre a fome, o luto e a colheita. Viúvas sem filhos ficavam sem sustento, e a lei previa que um parente próximo pudesse resgatar a família.",
+      "resumo": [
+        "Noemi perde o marido e os dois filhos em Moabe e volta para Belém sem esperança. Rute, sua nora moabita, se recusa a deixá-la. Trabalhando no campo para as duas comerem, ela encontra Boaz, parente da família, que decide protegê-la.",
+        "Não há milagres nem grandes discursos. Deus age por meio de pessoas que fazem mais do que a obrigação, e a vida vazia de Noemi volta a se encher."
+      ],
+      "divisao": [
+        ["1", "Perdas em Moabe e a volta para Belém"],
+        ["2", "Rute no campo de Boaz"],
+        ["3", "O pedido na eira"],
+        ["4", "Boaz resgata a família, e nasce Obede"]
+      ],
+      "versiculos": ["RUT.1.16", "RUT.2.12", "RUT.4.14"],
+      "dica": "São só quatro capítulos: leia de uma vez. Compare o que Noemi diz ao chegar (Rute 1:20-21) com a cena final (Rute 4:14-17).",
+      "ligacao": "Rute é uma das poucas mulheres citadas na lista de antepassados de Jesus (Mateus 1:5). Obede, filho dela, foi avô de Davi."
+    },
+    {
+      "id": "1SA",
+      "grupo": "historia",
+      "frase": "Israel pede um rei: a história de Samuel, de Saul e do jovem Davi.",
+      "autor": "O autor não é identificado. O nome vem de Samuel, personagem central do começo, que morre antes do fim do livro. Na Bíblia hebraica, 1 e 2 Samuel são um livro só.",
+      "epoca": "Vai do nascimento de Samuel à morte de Saul, mais ou menos de 1100 a 1010 a.C.",
+      "destino": "Para Israel, explicando como o povo passou a ter reis.",
+      "contexto": "As tribos estavam desunidas, os filhos do sacerdote Eli desonravam o culto e os filisteus, com armas de ferro, ameaçavam o território. O povo quer um rei “como todas as nações”.",
+      "resumo": [
+        "Samuel nasce da oração de Ana e se torna o profeta que ouve a Deus. A contragosto, unge Saul, que começa bem e se perde na insegurança e na desobediência.",
+        "Deus escolhe então Davi, o caçula que cuidava das ovelhas. Ele vence Golias, faz amizade com Jônatas, filho do rei, e passa anos fugindo do ciúme de Saul. Tem duas chances de matá-lo e não o faz. O livro termina com a morte de Saul em batalha."
+      ],
+      "divisao": [
+        ["1-7", "Samuel, de menino a líder do povo"],
+        ["8-15", "Saul, o primeiro rei"],
+        ["16-31", "Davi é escolhido e perseguido, até a morte de Saul"]
+      ],
+      "versiculos": ["1SA.2.2", "1SA.15.22", "1SA.16.7"],
+      "dica": "Compare Saul e Davi: os dois erram, mas reagem de modos diferentes quando são confrontados. A frase-chave está em 1 Samuel 16:7: Deus vê o coração.",
+      "ligacao": "O cântico de Ana (1 Samuel 2:1-10) ecoa no cântico de Maria, mãe de Jesus (Lucas 1:46-55). Vários salmos trazem no título momentos da fuga de Davi, como o Salmo 57."
+    },
+    {
+      "id": "2SA",
+      "grupo": "historia",
+      "frase": "Davi no trono: o rei amado por Deus, a promessa de um reino para sempre e o preço do pecado.",
+      "autor": "O autor é desconhecido. É a segunda parte de uma obra só, dividida em 1 e 2 Samuel. O texto cita fontes mais antigas, como o Livro de Jasar (2 Samuel 1:18).",
+      "epoca": "Cobre os quarenta anos de Davi como rei, mais ou menos de 1010 a 970 a.C.",
+      "destino": "Para Israel, que via em Davi o rei-modelo e precisava conhecer também as quedas dele.",
+      "contexto": "Com a morte de Saul, o país se divide: Davi reina no sul e um filho de Saul, no norte. Só depois de sete anos as tribos se unem, e Jerusalém se torna a capital.",
+      "resumo": [
+        "Davi une o povo, leva a arca da aliança para Jerusalém e recebe uma promessa enorme: um descendente dele teria o trono para sempre (2 Samuel 7:12-16).",
+        "No auge do poder, ele toma Bate-Seba, mulher de Urias, e manda matar o marido. O profeta Natã o confronta, Davi se arrepende e é perdoado, mas as consequências caem sobre a família: violência entre os filhos e a revolta de Absalão."
+      ],
+      "divisao": [
+        ["1-10", "Davi vira rei e une o povo"],
+        ["11-12", "O pecado com Bate-Seba e o confronto de Natã"],
+        ["13-20", "A família em crise e a revolta de Absalão"],
+        ["21-24", "Outros relatos, o cântico e as últimas palavras de Davi"]
+      ],
+      "versiculos": ["2SA.7.16", "2SA.12.13", "2SA.22.31"],
+      "dica": "O livro não esconde os pecados do seu herói. Leia o capítulo 12 junto com o Salmo 51, que o título liga a esse arrependimento.",
+      "ligacao": "A promessa do capítulo 7 é a raiz da esperança no Messias. O anjo a retoma ao anunciar o nascimento de Jesus (Lucas 1:32-33), e o Novo Testamento começa chamando Jesus de filho de Davi (Mateus 1:1)."
+    },
+    {
+      "id": "1KI",
+      "grupo": "historia",
+      "frase": "A sabedoria e o brilho de Salomão, a divisão do reino e a coragem do profeta Elias.",
+      "autor": "O autor é desconhecido; a tradição judaica fala em Jeremias. A obra usa registros oficiais dos reis, citados várias vezes. Na Bíblia hebraica, 1 e 2 Reis são um livro só.",
+      "epoca": "Vai dos últimos dias de Davi até por volta de 850 a.C. A obra completa foi concluída durante o exílio na Babilônia, depois de 562 a.C.",
+      "destino": "Para os judeus no exílio, que se perguntavam por que tinham perdido a terra, a capital e o templo.",
+      "contexto": "O livro começa com o país unido, rico e em paz, e termina com dois reinos rivais: Israel, no norte, e Judá, no sul. Cada rei é avaliado por uma medida: foi fiel a Deus ou levou o povo aos ídolos?",
+      "resumo": [
+        "Salomão pede sabedoria e constrói o templo em Jerusalém. Mas acumula riqueza, mulheres e, com elas, outros deuses. Depois da morte dele, o filho responde com dureza ao povo cansado de impostos, e dez tribos se separam.",
+        "O reino do norte cai na idolatria desde o começo. No tempo de Acabe e Jezabel, Elias enfrenta sozinho os profetas de Baal no monte Carmelo e, exausto, ouve a Deus numa voz mansa (1 Reis 19:11-13)."
+      ],
+      "divisao": [
+        ["1-11", "O reinado de Salomão, do auge à queda"],
+        ["12-16", "O reino se divide em Israel e Judá"],
+        ["17-22", "Elias, Acabe e a luta contra Baal"]
+      ],
+      "versiculos": ["1KI.3.9", "1KI.8.27", "1KI.18.21"],
+      "dica": "São muitos nomes de reis. Anote ao lado de cada um se é do norte (Israel) ou do sul (Judá) e como o texto o avalia. Assim a história fica clara.",
+      "ligacao": "Jesus fala de Salomão e da rainha de Sabá (Mateus 12:42) e da viúva socorrida por Elias (Lucas 4:25-26). Elias aparece com Moisés na transfiguração (Mateus 17:1-3)."
+    },
+    {
+      "id": "2KI",
+      "grupo": "historia",
+      "frase": "De Eliseu ao exílio: os dois reinos ignoram os avisos dos profetas e perdem a terra.",
+      "autor": "Autor desconhecido, o mesmo de 1 Reis. O último fato contado é de cerca de 561 a.C., já no exílio.",
+      "epoca": "Cobre quase trezentos anos, de cerca de 850 a 561 a.C. Duas datas marcam o livro: 722 a.C., a queda de Samaria, e 586 a.C., a destruição de Jerusalém.",
+      "destino": "Para os judeus levados à Babilônia, que precisavam entender o que tinha acontecido e se ainda havia esperança.",
+      "contexto": "Era o tempo dos grandes impérios. A Assíria acabou com o reino do norte, e a Babilônia, com o do sul. Nesses mesmos anos falaram profetas como Amós, Oseias, Isaías e Jeremias.",
+      "resumo": [
+        "Eliseu continua o trabalho de Elias, com sinais que socorrem viúvas, doentes e até um general inimigo. Os reis, quase todos, repetem os erros dos anteriores, e o norte é levado pela Assíria.",
+        "Em Judá, Ezequias e Josias tentam reformas de verdade, mas a mudança não dura. Jerusalém é cercada, o templo é queimado e o povo vai para o exílio. Nas últimas linhas, um rei da família de Davi sai da prisão: uma pequena luz."
+      ],
+      "divisao": [
+        ["1:1-8:15", "Elias se despede, e Eliseu continua a missão"],
+        ["8:16-17:41", "Os dois reinos até a queda de Samaria"],
+        ["18-25", "Judá sozinha, até a queda de Jerusalém"]
+      ],
+      "versiculos": ["2KI.6.16", "2KI.17.13", "2KI.22.19"],
+      "dica": "Vale ler junto com os profetas. O capítulo 17 é a chave: explica, do ponto de vista da fé, por que o reino do norte caiu.",
+      "ligacao": "Jesus cita a cura de Naamã, o sírio, como sinal de que Deus alcança outros povos (Lucas 4:27; a história está em 2 Reis 5:1-14)."
+    },
+    {
+      "id": "1CH",
+      "grupo": "historia",
+      "frase": "A história contada de novo para um povo que recomeça: as famílias de Israel, Davi e o preparo do templo.",
+      "autor": "O texto não diz quem escreveu; costuma-se chamar o autor de “o cronista”. A tradição judaica aponta para Esdras. Na Bíblia hebraica, 1 e 2 Crônicas são um livro só.",
+      "epoca": "Escrito depois do exílio, provavelmente entre 450 e 350 a.C. Conta a história até o fim do reinado de Davi, cerca de 970 a.C.",
+      "destino": "Para os judeus que tinham voltado da Babilônia e reconstruíam a vida em Jerusalém.",
+      "contexto": "O povo era pequeno, pobre e sem rei, sob o domínio persa. A pergunta era: ainda somos o povo de Deus? Crônicas responde ligando aquela geração a Adão, a Abraão e a Davi.",
+      "resumo": [
+        "Os nove primeiros capítulos são listas de famílias. Parecem áridos, mas diziam a cada leitor: você faz parte desta história.",
+        "Depois vem Davi, visto por um ângulo próprio. O cronista quase não fala dos escândalos, já conhecidos dos livros de Samuel. Seu interesse é o culto: a arca, os músicos, os levitas e tudo o que Davi preparou para o templo que o filho construiria."
+      ],
+      "divisao": [
+        ["1-9", "As famílias de Israel, de Adão até a volta do exílio"],
+        ["10-20", "O reinado de Davi e a arca em Jerusalém"],
+        ["21-29", "Os preparativos para o templo e a passagem para Salomão"]
+      ],
+      "versiculos": ["1CH.16.11", "1CH.17.14", "1CH.29.11"],
+      "dica": "Se for a primeira vez, comece no capítulo 10 e depois volte às listas. No meio delas há pérolas, como a oração de Jabez (1 Crônicas 4:9-10).",
+      "ligacao": "As listas de famílias têm sua continuação em Mateus 1:1-17. A oração de Davi em 1 Crônicas 29:10-13 lembra as palavras finais do Pai-nosso em muitas Bíblias (Mateus 6:13)."
+    },
+    {
+      "id": "2CH",
+      "grupo": "historia",
+      "frase": "De Salomão ao exílio pelos olhos do templo: quando o povo busca a Deus, há restauração.",
+      "autor": "O mesmo autor de 1 Crônicas, chamado de “o cronista”. A tradição judaica fala em Esdras.",
+      "epoca": "Escrito depois do exílio, provavelmente entre 450 e 350 a.C. Cobre de cerca de 970 a 538 a.C., do reinado de Salomão ao decreto de Ciro.",
+      "destino": "Para a comunidade que voltou do exílio e precisava aprender com o passado.",
+      "contexto": "É a mesma época contada em Reis, mas com outro foco: o cronista acompanha só o reino de Judá, a família de Davi e a vida do templo.",
+      "resumo": [
+        "Salomão constrói e dedica o templo, e Deus promete ouvir o povo que se humilha e ora (2 Crônicas 7:14). Essa promessa vira a régua para medir cada rei.",
+        "Asa, Josafá, Ezequias e Josias buscam a Deus e trazem renovação. Até Manassés, um dos piores reis, se arrepende e é ouvido. No fim, a insistência no erro leva ao exílio, mas o livro termina com a porta aberta: Ciro, rei da Pérsia, manda reconstruir o templo."
+      ],
+      "divisao": [
+        ["1-9", "Salomão e a construção do templo"],
+        ["10-28", "Os reis de Judá, da divisão até Acaz"],
+        ["29-32", "Ezequias e a volta ao culto"],
+        ["33-36", "De Manassés ao exílio e o decreto de Ciro"]
+      ],
+      "versiculos": ["2CH.7.14", "2CH.16.9", "2CH.20.12"],
+      "dica": "Repare nas expressões “buscar o Senhor” e “humilhar-se”. Compare o Manassés de 2 Reis 21:1-18 com o de 2 Crônicas 33:10-13.",
+      "ligacao": "Na ordem da Bíblia hebraica, este é o último livro. Jesus fala do sangue “de Abel até Zacarias” (Mateus 23:35), e muitos veem aí uma referência ao Zacarias de 2 Crônicas 24:20-22: do primeiro ao último livro."
+    },
+    {
+      "id": "EZR",
+      "grupo": "historia",
+      "frase": "A volta do exílio: o templo é reconstruído e o povo reaprende a ouvir a palavra de Deus.",
+      "autor": "A tradição atribui o livro a Esdras, sacerdote e escriba, que fala em primeira pessoa em parte dele. Na Bíblia hebraica, Esdras e Neemias são um livro só.",
+      "epoca": "Cobre de 538 a.C., quando Ciro autoriza a volta, até 458 a.C., quando Esdras chega a Jerusalém. Foi escrito provavelmente entre 450 e 400 a.C.",
+      "destino": "Para os judeus que voltaram a viver em Judá, sob o governo persa.",
+      "contexto": "Quase setenta anos depois das primeiras deportações, a Babilônia caiu, e os persas deixaram os povos voltarem às suas terras. Quem voltou achou ruínas, vizinhos hostis e pouco dinheiro.",
+      "resumo": [
+        "O primeiro grupo volta com Zorobabel, refaz o altar e lança o alicerce do templo. A oposição para a obra por anos, até que os profetas Ageu e Zacarias animam o povo, e o templo fica pronto.",
+        "Quase sessenta anos depois chega Esdras, que tinha decidido estudar, praticar e ensinar a lei de Deus (Esdras 7:10). Ele encontra o povo misturado à idolatria dos vizinhos e chama todos de volta à aliança."
+      ],
+      "divisao": [
+        ["1-2", "O decreto de Ciro e a primeira volta"],
+        ["3-6", "O altar, a oposição e o templo pronto"],
+        ["7-10", "Esdras chega e chama o povo ao compromisso"]
+      ],
+      "versiculos": ["EZR.3.11", "EZR.7.10", "EZR.8.22"],
+      "dica": "Entre os capítulos 6 e 7 há um salto de quase sessenta anos; a história de Ester se passa nesse intervalo. O fim do livro, com casamentos desfeitos, é difícil: a preocupação era a idolatria, não a origem das pessoas, como mostra a história de Rute.",
+      "ligacao": "Zorobabel está na lista de antepassados de Jesus (Mateus 1:12). O templo reconstruído, depois ampliado por Herodes, é o mesmo em que Jesus ensinou."
+    },
+    {
+      "id": "NEH",
+      "grupo": "historia",
+      "frase": "Um homem que ora e trabalha: os muros de Jerusalém reerguidos em 52 dias e um povo renovado.",
+      "autor": "Boa parte são as memórias do próprio Neemias, contadas em primeira pessoa. Na Bíblia hebraica, forma um livro só com Esdras.",
+      "epoca": "Começa em 445 a.C., quando Neemias viaja para Jerusalém, e vai até depois de 433 a.C.",
+      "destino": "Para a comunidade judaica depois do exílio.",
+      "contexto": "O templo já estava de pé, mas Jerusalém continuava sem muros, o que significava insegurança e vergonha. Neemias tinha um cargo de confiança: servia o vinho ao rei da Pérsia, Artaxerxes.",
+      "resumo": [
+        "Ao saber do estado da cidade, Neemias chora, ora por meses e depois pede licença ao rei. Enfrenta zombaria, ameaças e até exploração entre os próprios judeus, e organiza as famílias para que cada uma refaça um trecho do muro.",
+        "Com o muro pronto, Esdras lê a lei em voz alta e o povo chora, confessa e festeja. O livro não termina em clima de vitória: Neemias volta depois e encontra promessas quebradas. A reforma do coração leva mais tempo que a do muro."
+      ],
+      "divisao": [
+        ["1-2", "A oração e a viagem para Jerusalém"],
+        ["3-7", "O muro refeito, apesar da oposição"],
+        ["8-10", "A leitura da lei e o compromisso do povo"],
+        ["11-13", "A cidade organizada e as reformas de Neemias"]
+      ],
+      "versiculos": ["NEH.2.20", "NEH.8.10", "NEH.9.17"],
+      "dica": "Observe as orações curtas no meio do trabalho, como em Neemias 2:4 e Neemias 6:9. Neemias fala com Deus e, em seguida, age.",
+      "ligacao": "Os muros, as portas e a cidade reconstruída são o cenário em que, séculos depois, acontecem muitas cenas dos Evangelhos. A oração do capítulo 9 é um bom resumo de todo o Antigo Testamento."
+    },
+    {
+      "id": "EST",
+      "grupo": "historia",
+      "frase": "Uma jovem judia vira rainha da Pérsia e arrisca a vida para salvar seu povo.",
+      "autor": "O autor é desconhecido. Conhecia bem a corte persa e escreveu do ponto de vista de um judeu que vivia fora de Judá.",
+      "epoca": "A história se passa entre 483 e 473 a.C., no reinado de Assuero, conhecido também como Xerxes. Foi escrita algum tempo depois.",
+      "destino": "Para os judeus espalhados pelo império persa; explica a origem da festa de Purim.",
+      "contexto": "Muitos judeus não voltaram do exílio e viviam como minoria em terra estrangeira. Dependiam do humor de reis poderosos e podiam ser alvo de ódio a qualquer momento.",
+      "resumo": [
+        "Ester, órfã criada pelo primo Mardoqueu, é levada ao palácio e se torna rainha. Hamã, homem forte do reino, se ofende com Mardoqueu e consegue uma ordem para matar todos os judeus.",
+        "Mardoqueu pede que Ester fale com o rei, o que podia custar a vida dela. Depois de três dias de jejum, ela vai. Numa sequência de reviravoltas, Hamã cai na própria armadilha, e o povo é salvo."
+      ],
+      "divisao": [
+        ["1-2", "Ester se torna rainha"],
+        ["3-5", "O plano de Hamã e a coragem de Ester"],
+        ["6-8", "A reviravolta"],
+        ["9-10", "O livramento e a festa de Purim"]
+      ],
+      "versiculos": ["EST.4.14", "EST.4.16", "EST.8.16"],
+      "dica": "O livro nunca menciona Deus pelo nome. Isso faz parte da arte dele: leia procurando as “coincidências”, como a noite sem sono do rei (Ester 6:1-3).",
+      "ligacao": "O Novo Testamento não cita este livro. Ele se liga ao resto da Bíblia pela promessa: se aquele povo desaparecesse, a história que leva a Jesus também seria interrompida."
+    },
+    {
+      "id": "JOB",
+      "grupo": "poesia",
+      "frase": "Por que gente boa sofre? Um homem justo perde tudo e leva suas perguntas direto a Deus.",
+      "autor": "O autor é desconhecido. Pela qualidade dos poemas e pelo assunto, era alguém ligado aos sábios de Israel.",
+      "epoca": "A história tem o ambiente do tempo de Abraão: riqueza contada em rebanhos e o pai oferecendo os sacrifícios. A data em que foi escrita é incerta, e as opiniões variam muito.",
+      "destino": "Para todos os que sofrem ou acompanham quem sofre.",
+      "contexto": "Era comum pensar que a vida paga na mesma moeda: o bom prospera e o mau sofre. Jó é um homem íntegro que sofre sem merecer, e isso põe a ideia em xeque.",
+      "resumo": [
+        "Em poucas linhas, Jó perde os bens, os filhos e a saúde. Não sabe o que o leitor sabe: que não está sendo castigado. Três amigos vêm consolá-lo e acabam por acusá-lo, certos de que ele esconde algum pecado.",
+        "Jó reclama, protesta e pede uma audiência com Deus. Deus responde do meio da tempestade, não com uma explicação, mas mostrando quem ele é. No fim, repreende os amigos e diz que Jó falou o que era certo."
+      ],
+      "divisao": [
+        ["1-2", "A prova: Jó perde tudo"],
+        ["3-31", "Jó e os três amigos discutem o sofrimento"],
+        ["32-37", "Eliú entra na conversa"],
+        ["38:1-42:6", "Deus responde do meio da tempestade"],
+        ["42:7-17", "Jó é restaurado"]
+      ],
+      "versiculos": ["JOB.1.21", "JOB.19.25", "JOB.42.5"],
+      "dica": "Nem tudo o que os amigos dizem está certo, e o próprio Deus os corrige (Jó 42:7). Por isso, antes de citar um versículo de Jó, veja quem está falando.",
+      "ligacao": "Tiago lembra a perseverança de Jó (Tiago 5:11). A pergunta de Jó sobre o sofrimento do inocente ganha outra luz na cruz, onde um justo sofre pelos outros (1 Pedro 3:18)."
+    },
+    {
+      "id": "PSA",
+      "grupo": "poesia",
+      "frase": "O livro de orações e cânticos da Bíblia: alegria, medo, raiva, culpa e gratidão ditos a Deus.",
+      "autor": "Muitos autores. Quase metade traz o nome de Davi no título. Há salmos ligados a Asafe, aos filhos de Corá, a Salomão e a Moisés, e muitos sem nome.",
+      "epoca": "Foram escritos ao longo de séculos, a maioria entre 1000 e 400 a.C., e reunidos depois do exílio.",
+      "destino": "Para o povo cantar e orar, no templo, nas festas, nas viagens e em casa.",
+      "contexto": "Os salmos eram cantados, muitos com instrumentos. A poesia hebraica não usa rima de sons: repete, completa ou contrasta a ideia na linha seguinte.",
+      "resumo": [
+        "Há salmos de louvor, de gratidão, de confiança, de arrependimento, sobre o rei e sobre a sabedoria. O tipo mais comum é o lamento: a pessoa conta a dor, pede ajuda e, quase sempre, termina confiando.",
+        "O conjunto está dividido em cinco livros, como os cinco livros da Lei. Começa com o caminho de quem medita na palavra de Deus (Salmos 1:1-3) e termina com um louvor em que tudo o que respira é convidado a participar (Salmos 150:6)."
+      ],
+      "divisao": [
+        ["1-41", "Livro 1: quase todos com o nome de Davi"],
+        ["42-72", "Livro 2: saudade de Deus, socorro e o rei"],
+        ["73-89", "Livro 3: perguntas difíceis em tempo de crise"],
+        ["90-106", "Livro 4: o Senhor reina"],
+        ["107-150", "Livro 5: gratidão, a lei, as peregrinações e o louvor final"]
+      ],
+      "versiculos": ["PSA.19.14", "PSA.23.1", "PSA.103.2"],
+      "dica": "Não precisa ler em ordem. Escolha pelo momento: o 23 para confiança, o 51 para pedir perdão, o 88 para os dias escuros, o 103 para agradecer. Os salmos que pedem castigo aos inimigos entregam a vingança a Deus em vez de fazê-la com as próprias mãos.",
+      "ligacao": "É o livro do Antigo Testamento mais citado no Novo. Na cruz, Jesus ora com palavras dos Salmos (Mateus 27:46, de Salmos 22:1; Lucas 23:46, de Salmos 31:5)."
+    },
+    {
+      "id": "PRO",
+      "grupo": "poesia",
+      "frase": "Sabedoria para o dia a dia: palavras, dinheiro, trabalho, amizade, família e o respeito a Deus.",
+      "autor": "Salomão é o nome principal, mas o livro reúne outras vozes: “os sábios”, Agur e o rei Lemuel. Parte dos provérbios de Salomão foi copiada por homens do rei Ezequias (Provérbios 25:1).",
+      "epoca": "Os textos vão do tempo de Salomão, no século 10 a.C., até pelo menos o de Ezequias, por volta de 700 a.C. A reunião final foi depois.",
+      "destino": "Primeiro, para jovens que estavam aprendendo a viver; de fato, para qualquer idade.",
+      "contexto": "No mundo antigo, famílias e cortes ensinavam a vida por frases curtas, fáceis de guardar. Israel fez o mesmo, com uma diferença: a sabedoria começa pelo temor do Senhor, isto é, por levar Deus a sério.",
+      "resumo": [
+        "Os nove primeiros capítulos são conselhos de pai para filho. A sabedoria aparece como uma mulher que chama nas ruas, em contraste com a insensatez, que também convida.",
+        "Depois vêm centenas de frases curtas, que comparam o sábio e o insensato, o trabalhador e o preguiçoso, o que fala bem e o que fere. O livro termina com o retrato de uma mulher forte e sábia."
+      ],
+      "divisao": [
+        ["1-9", "Convite à sabedoria: de pai para filho"],
+        ["10:1-22:16", "Provérbios de Salomão"],
+        ["22:17-24:34", "Palavras dos sábios"],
+        ["25-29", "Mais provérbios de Salomão, copiados no tempo de Ezequias"],
+        ["30", "As palavras de Agur"],
+        ["31", "O rei Lemuel e a mulher forte"]
+      ],
+      "versiculos": ["PRO.1.7", "PRO.3.5", "PRO.15.1"],
+      "dica": "Provérbios mostram como a vida costuma funcionar; não são promessas automáticas. Como são 31 capítulos, muita gente lê um por dia, conforme o dia do mês.",
+      "ligacao": "Paulo chama Cristo de sabedoria de Deus (1 Coríntios 1:24). Tiago e Pedro citam Provérbios 3:34 para falar de humildade (Tiago 4:6; 1 Pedro 5:5)."
+    },
+    {
+      "id": "ECC",
+      "grupo": "poesia",
+      "frase": "Alguém que teve tudo pergunta o que vale a pena, já que a vida passa como um sopro.",
+      "autor": "O autor se apresenta como “o Pregador”, filho de Davi e rei em Jerusalém. A tradição vê aí Salomão. Muitos estudiosos acham que um sábio posterior escreveu usando a figura dele.",
+      "epoca": "Se for de Salomão, é do século 10 a.C. Quem defende um autor posterior situa o livro entre os séculos 5 e 3 a.C.",
+      "destino": "Para quem busca sentido no trabalho, no prazer, no dinheiro ou no conhecimento.",
+      "contexto": "O livro conversa com quem já percebeu que a vida nem sempre é justa: o esforço de um fica para outro, e o sábio morre como o insensato.",
+      "resumo": [
+        "A palavra traduzida em muitas Bíblias por “vaidade” quer dizer sopro, vapor: algo que passa rápido e não dá para segurar. O Pregador experimenta prazer, riqueza, sabedoria e obras, e encontra o mesmo limite em tudo.",
+        "Mesmo assim, não aconselha o desespero. Várias vezes recomenda receber a comida, o trabalho e as pessoas amadas como presentes de Deus. A conclusão é temer a Deus e guardar os seus mandamentos (Eclesiastes 12:13)."
+      ],
+      "divisao": [
+        ["1-2", "A busca: prazer, riqueza e sabedoria"],
+        ["3-6", "Um tempo para tudo e os limites do ser humano"],
+        ["7-10", "Conselhos para viver num mundo sem garantias"],
+        ["11-12", "Viver com alegria e lembrar-se do Criador"]
+      ],
+      "versiculos": ["ECC.3.1", "ECC.4.9", "ECC.12.13"],
+      "dica": "“Debaixo do sol” é a expressão-chave: a vida vista só daqui de baixo. Não pare no meio, porque algumas frases só fazem sentido com a conclusão.",
+      "ligacao": "Paulo também diz que a criação foi sujeita à inutilidade, mas com esperança (Romanos 8:20-21). E afirma que, por causa da ressurreição, o trabalho no Senhor não é inútil (1 Coríntios 15:58)."
+    },
+    {
+      "id": "SNG",
+      "grupo": "poesia",
+      "frase": "Poemas de amor entre um homem e uma mulher: desejo, saudade, beleza e compromisso.",
+      "autor": "O título liga o livro a Salomão. Pode indicar que ele é o autor, ou que os poemas foram dedicados a ele ou escritos no estilo dele.",
+      "epoca": "Se for de Salomão, é do século 10 a.C. Outros estudiosos situam a reunião dos poemas mais tarde.",
+      "destino": "Para Israel e para todos os que querem entender o amor como presente de Deus.",
+      "contexto": "O livro também é chamado de Cântico dos Cânticos, um jeito hebraico de dizer “o mais belo dos cânticos”. As imagens vêm do campo: vinhas, pombas, cabras, romãs, jardins.",
+      "resumo": [
+        "Um casal fala um do outro e um com o outro, com admiração e sem vergonha. Eles se procuram, se perdem, se encontram. Um coro, as mulheres de Jerusalém, entra de vez em quando.",
+        "O ponto alto está quase no fim: o amor é forte como a morte, e nem muitas águas podem apagá-lo (Cantares 8:6-7). O livro trata o amor e o corpo como coisas boas, que pedem respeito e o tempo certo."
+      ],
+      "divisao": [
+        ["1:1-3:5", "O encontro e o desejo de estar juntos"],
+        ["3:6-5:1", "O cortejo e o casamento"],
+        ["5:2-6:3", "A ausência e a busca"],
+        ["6:4-8:4", "A alegria do reencontro"],
+        ["8:5-14", "O amor forte como a morte"]
+      ],
+      "versiculos": ["SNG.2.10", "SNG.2.16", "SNG.8.7"],
+      "dica": "Veja quem está falando, ele, ela ou o coro, porque a fala muda sem aviso. A divisão acima é uma entre várias possíveis: são poemas, não uma história em ordem.",
+      "ligacao": "Judeus leram o livro como retrato do amor de Deus por Israel, e cristãos, do amor de Cristo pela igreja. Paulo faz essa mesma comparação ao falar do casamento (Efésios 5:25-32)."
+    },
+    {
+      "id": "ISA",
+      "grupo": "profetasMaiores",
+      "frase": "Juízo e consolo: Deus chama um povo infiel de volta e promete o Servo que levaria a culpa de muitos.",
+      "autor": "Isaías, filho de Amoz, profeta em Jerusalém. Muitos estudiosos pensam que os capítulos 40 a 66 foram escritos ou reunidos por seguidores dele, mais tarde; outros defendem um só autor.",
+      "epoca": "Isaías profetizou de cerca de 740 a 700 a.C., no tempo dos reis Uzias, Jotão, Acaz e Ezequias. Os capítulos 40 em diante falam ao povo no exílio e na volta, no século 6 a.C.",
+      "destino": "Para Judá e Jerusalém, e também para as nações.",
+      "contexto": "A Assíria crescia e engolia os países menores. Em 722 a.C. o reino do norte caiu, e os reis de Judá buscavam segurança em alianças políticas. Dentro do país, havia culto cheio e justiça vazia.",
+      "resumo": [
+        "A primeira parte denuncia a injustiça e a confiança nos poderosos, e anuncia o juízo. No meio dela já brilham promessas: um menino que será Príncipe da Paz (Isaías 9:6) e um rei justo da família de Davi (Isaías 11:1-5).",
+        "A partir do capítulo 40, o tom muda para consolo. Deus vai trazer o povo de volta, e um Servo sofrerá no lugar dos outros (Isaías 52:13–53:12). O livro termina com a esperança de novos céus e nova terra."
+      ],
+      "divisao": [
+        ["1-12", "Judá diante de Deus: denúncia e esperança"],
+        ["13-27", "Mensagens às nações"],
+        ["28-35", "Avisos a quem confia em alianças humanas"],
+        ["36-39", "Ezequias e a ameaça da Assíria"],
+        ["40-55", "Consolo no exílio e o Servo do Senhor"],
+        ["56-66", "A nova Jerusalém, novos céus e nova terra"]
+      ],
+      "versiculos": ["ISA.40.31", "ISA.41.10", "ISA.53.5"],
+      "dica": "É longo e pula de assunto. Se for a primeira vez, leia os capítulos 1, 6, 9, 11, 40, 53, 55 e 61 e depois volte ao começo.",
+      "ligacao": "Um dos livros mais citados no Novo Testamento. Jesus lê Isaías 61:1-2 na sinagoga e diz que a passagem se cumpriu (Lucas 4:16-21), e Filipe explica Isaías 53 ao falar dele (Atos 8:30-35)."
+    },
+    {
+      "id": "JER",
+      "grupo": "profetasMaiores",
+      "frase": "O profeta que chorou: quarenta anos avisando Jerusalém e a promessa de uma nova aliança no coração.",
+      "autor": "Jeremias, de família sacerdotal, de Anatote, perto de Jerusalém. Ele ditava e Baruque, seu secretário, escrevia (Jeremias 36:4).",
+      "epoca": "Profetizou de cerca de 627 até depois de 586 a.C., do tempo do rei Josias até a queda de Jerusalém.",
+      "destino": "Para Judá, nos últimos anos antes do exílio, e para os que já tinham sido levados à Babilônia.",
+      "contexto": "A Assíria perdia força e a Babilônia crescia. Profetas oficiais garantiam que nada aconteceria, porque o templo estava ali. Jeremias dizia o contrário e era chamado de traidor.",
+      "resumo": [
+        "Chamado ainda jovem, ele avisa que confiar no templo sem mudar de vida não adianta. É preso, espancado, jogado numa cisterna. Fala abertamente a Deus sobre o próprio sofrimento, em orações doloridas.",
+        "No meio das más notícias estão as grandes promessas dos capítulos 30 a 33: Deus vai restaurar o povo e fazer uma nova aliança, escrita no coração. Jerusalém cai, como ele tinha dito."
+      ],
+      "divisao": [
+        ["1-25", "Chamado e avisos a Judá"],
+        ["26-45", "Conflitos, a promessa de restauração e a queda de Jerusalém"],
+        ["46-51", "Mensagens às nações"],
+        ["52", "A queda de Jerusalém, contada de novo"]
+      ],
+      "versiculos": ["JER.17.7", "JER.29.11", "JER.31.33"],
+      "dica": "Os capítulos não seguem a ordem dos fatos, então não estranhe quando os reis vão e voltam. O versículo mais famoso, Jeremias 29:11, foi escrito a exilados que esperariam setenta anos: leia o capítulo inteiro.",
+      "ligacao": "Na última ceia, Jesus fala da nova aliança (Lucas 22:20), e Hebreus cita por inteiro a promessa de Jeremias 31:31-34 (Hebreus 8:8-12)."
+    },
+    {
+      "id": "LAM",
+      "grupo": "profetasMaiores",
+      "frase": "Cinco poemas de luto pela queda de Jerusalém, com uma luz no centro: a misericórdia se renova a cada manhã.",
+      "autor": "O livro não traz o nome do autor. A tradição antiga o atribui a Jeremias, que viveu esses acontecimentos.",
+      "epoca": "Logo depois da destruição de Jerusalém, em 586 a.C.",
+      "destino": "Para os sobreviventes, que precisavam de palavras para a sua dor.",
+      "contexto": "Depois de um longo cerco com fome, os babilônios queimaram o templo, derrubaram os muros e levaram o povo. Tudo o que dava identidade a Judá parecia perdido.",
+      "resumo": [
+        "Os poemas descrevem a cidade como uma viúva sozinha, a fome das crianças e o silêncio das festas. Reconhecem o pecado do povo e, ao mesmo tempo, dizem a Deus que a dor é grande demais.",
+        "No centro do livro, sem negar nada disso, aparece a confiança: as misericórdias do Senhor não têm fim e se renovam cada manhã (Lamentações 3:22-23). O último poema é uma oração que termina em aberto."
+      ],
+      "divisao": [
+        ["1", "A cidade abandonada"],
+        ["2", "O dia da ira"],
+        ["3", "O sofrimento e a esperança"],
+        ["4", "Antes e depois do cerco"],
+        ["5", "Oração por restauração"]
+      ],
+      "versiculos": ["LAM.3.22", "LAM.3.25", "LAM.5.21"],
+      "dica": "Quatro dos cinco poemas seguem as letras do alfabeto hebraico, como quem quer dizer a dor de A a Z. Leia em dias de luto: a Bíblia tem lugar para o choro.",
+      "ligacao": "Séculos depois, Jesus também chorou por Jerusalém (Lucas 19:41-44)."
+    },
+    {
+      "id": "EZK",
+      "grupo": "profetasMaiores",
+      "frase": "Visões no exílio: a glória de Deus sai do templo, e ele promete coração novo e vida aos ossos secos.",
+      "autor": "Ezequiel, sacerdote levado para a Babilônia, que conta as visões em primeira pessoa.",
+      "epoca": "De 593 a cerca de 571 a.C. É um dos profetas com mais datas registradas.",
+      "destino": "Para os judeus que já estavam no exílio, junto ao rio Quebar, na Babilônia.",
+      "contexto": "Ezequiel foi levado em 597 a.C., na segunda leva de exilados, onze anos antes de Jerusalém cair. Os exilados achavam que voltariam logo, e a cidade parecia intocável.",
+      "resumo": [
+        "O livro abre com uma visão impressionante da glória de Deus, que aparece ali, em terra estrangeira. Depois vêm avisos em palavras e em gestos estranhos, e a visão da glória deixando o templo por causa da idolatria.",
+        "Quando chega a notícia da queda de Jerusalém, a mensagem muda para esperança: Deus será o pastor do povo, dará um coração novo (Ezequiel 36:26) e fará viver um vale de ossos secos. O fim descreve um novo templo, com a glória de volta."
+      ],
+      "divisao": [
+        ["1-24", "O chamado e os avisos antes da queda de Jerusalém"],
+        ["25-32", "Mensagens às nações"],
+        ["33-39", "Esperança: o bom pastor, o coração novo e os ossos secos"],
+        ["40-48", "A visão do novo templo"]
+      ],
+      "versiculos": ["EZK.18.32", "EZK.36.26", "EZK.37.5"],
+      "dica": "As visões têm muitos símbolos; não tente decifrar cada detalhe. Procure a frase repetida dezenas de vezes: “saberão que eu sou o Senhor”. Os capítulos 16 e 23 usam imagens fortes.",
+      "ligacao": "Jesus se apresenta como o bom pastor (João 10:11), eco de Ezequiel 34:11-16. O Apocalipse retoma o rio e a cidade das visões finais (Apocalipse 22:1-2)."
+    },
+    {
+      "id": "DAN",
+      "grupo": "profetasMaiores",
+      "frase": "Fiel na corte da Babilônia: Deus governa acima dos impérios e o seu reino não terá fim.",
+      "autor": "O livro traz histórias sobre Daniel e visões contadas por ele. A tradição o reconhece como autor. Muitos estudiosos situam a forma final por volta de 165 a.C.; outros defendem a data do século 6 a.C.",
+      "epoca": "Os fatos vão de 605 a cerca de 536 a.C., do exílio ao começo do domínio persa.",
+      "destino": "Para judeus que viviam sob impérios estrangeiros e eram pressionados a abandonar a fé.",
+      "contexto": "Jovens de boa família foram levados à Babilônia, receberam nomes novos e foram educados para servir ao rei. A questão era até onde se adaptar sem trair a Deus.",
+      "resumo": [
+        "A primeira metade tem as histórias mais conhecidas: a comida do rei, a fornalha, a escrita na parede, a cova dos leões. Em todas, a fidelidade custa caro, e Deus mostra que manda nos reis.",
+        "A segunda metade são visões cheias de símbolos: animais que representam impérios, tempos contados e “um como filho de homem” que recebe um reino eterno (Daniel 7:13-14). Parte do livro foi escrita em aramaico."
+      ],
+      "divisao": [
+        ["1-6", "Histórias de Daniel e seus amigos na corte"],
+        ["7-12", "As visões de Daniel"]
+      ],
+      "versiculos": ["DAN.2.44", "DAN.3.17", "DAN.6.10"],
+      "dica": "As histórias são ótimas para ler em família. Nas visões, os cristãos têm interpretações diferentes sobre números e datas; o centro, em que todos concordam, é que nenhum império dura e o reino de Deus permanece.",
+      "ligacao": "“Filho do homem” é o nome que Jesus mais usa para si, e diante do Sinédrio ele aponta para Daniel 7:13 (Marcos 14:61-62). O Apocalipse usa muitas das mesmas imagens."
+    },
+    {
+      "id": "HOS",
+      "grupo": "profetasMenores",
+      "frase": "Um casamento ferido mostra o amor de Deus, que continua chamando um povo infiel.",
+      "autor": "Oseias, filho de Beeri, do reino do norte.",
+      "epoca": "De cerca de 755 a 715 a.C., nos últimos anos de Israel, até perto da queda de Samaria, em 722 a.C.",
+      "destino": "Para Israel, o reino do norte, que o livro muitas vezes chama de Efraim.",
+      "contexto": "O país vinha de um tempo de riqueza e entrou em crise, com reis assassinados em poucos anos. O povo misturava o culto a Deus com o de Baal, a quem atribuía a chuva e a colheita.",
+      "resumo": [
+        "Deus manda Oseias se casar com Gômer, que o trai. A dor do profeta vira mensagem: é assim que Deus se sente diante da infidelidade do povo. Oseias a busca de volta, e Deus também não desiste.",
+        "O resto do livro alterna acusação e ternura. Deus fala como marido traído e como pai que ensinou o filho a andar (Oseias 11:1-4). Termina com um convite para voltar e a promessa de cura."
+      ],
+      "divisao": [
+        ["1-3", "O casamento de Oseias, sinal do amor de Deus"],
+        ["4-13", "As acusações contra Israel e a dor de Deus"],
+        ["14", "Convite para voltar e promessa de cura"]
+      ],
+      "versiculos": ["HOS.6.3", "HOS.6.6", "HOS.14.4"],
+      "dica": "O texto muda de tom de um verso para outro. Leia como quem ouve alguém ferido que ainda ama.",
+      "ligacao": "Jesus cita duas vezes “quero misericórdia, e não sacrifícios”, de Oseias 6:6 (Mateus 9:13; Mateus 12:7). Mateus liga Oseias 11:1 à volta de Jesus do Egito (Mateus 2:15)."
+    },
+    {
+      "id": "JOL",
+      "grupo": "profetasMenores",
+      "frase": "Uma praga de gafanhotos vira chamado ao arrependimento e promessa do Espírito para todos.",
+      "autor": "Joel, filho de Petuel. Não se sabe mais nada sobre ele.",
+      "epoca": "Sem data no texto. As propostas vão do século 9 ao século 4 a.C.; muitos preferem o tempo depois do exílio.",
+      "destino": "Para Judá e Jerusalém.",
+      "contexto": "Uma invasão de gafanhotos, seguida de seca, destruiu plantações, pastos e até as ofertas do templo. Numa sociedade que vivia da terra, era a ruína.",
+      "resumo": [
+        "Joel vê na praga um aviso do “dia do Senhor”, o dia em que Deus intervém, e chama todos, dos velhos às crianças, a voltar de verdade: rasgar o coração, e não as roupas (Joel 2:13).",
+        "Deus responde com compaixão. Promete devolver os anos que o gafanhoto comeu, derramar o seu Espírito sobre filhos e filhas, jovens e velhos, e julgar as nações com justiça."
+      ],
+      "divisao": [
+        ["1:1-2:17", "Os gafanhotos e o chamado ao arrependimento"],
+        ["2:18-32", "A resposta de Deus e a promessa do Espírito"],
+        ["3", "O juízo das nações e a bênção do povo"]
+      ],
+      "versiculos": ["JOL.2.13", "JOL.2.25", "JOL.2.28"],
+      "dica": "“Dia do Senhor” aparece cinco vezes: ora é ameaça, ora é esperança. Em algumas Bíblias, os três capítulos estão divididos em quatro.",
+      "ligacao": "No dia de Pentecostes, Pedro explica o que está acontecendo com as palavras de Joel 2:28-32 (Atos 2:16-21). Paulo também cita Joel 2:32 (Romanos 10:13)."
+    },
+    {
+      "id": "AMO",
+      "grupo": "profetasMenores",
+      "frase": "Um criador de ovelhas denuncia um país rico e religioso que esmagava os pobres.",
+      "autor": "Amós, criador de ovelhas e cultivador de figos silvestres em Tecoa, no sul. Não era profeta de profissão (Amós 7:14-15).",
+      "epoca": "Por volta de 760 a.C., no reinado de Jeroboão II em Israel e de Uzias em Judá.",
+      "destino": "Para Israel, o reino do norte, em especial os ricos de Samaria e o santuário de Betel.",
+      "contexto": "Era um tempo de paz, comércio e casas luxuosas. Os templos estavam cheios, mas os pobres eram vendidos por dívidas pequenas e os juízes aceitavam suborno.",
+      "resumo": [
+        "Amós começa falando dos crimes dos países vizinhos, e o público deve ter gostado. Então ele aponta para Judá e, por fim, para Israel: a proximidade com Deus aumenta a responsabilidade.",
+        "Deus rejeita as festas e os cânticos de quem pisa no pobre: quer que a justiça corra como um rio (Amós 5:24). Expulso de Betel, Amós segue anunciando o exílio. As últimas linhas prometem restauração."
+      ],
+      "divisao": [
+        ["1-2", "O juízo contra as nações, Judá e Israel"],
+        ["3-6", "As denúncias contra Israel"],
+        ["7:1-9:10", "Cinco visões e o conflito em Betel"],
+        ["9:11-15", "A promessa de restauração"]
+      ],
+      "versiculos": ["AMO.5.4", "AMO.5.24", "AMO.8.11"],
+      "dica": "Enquanto lê, troque os exemplos antigos por atuais: quem hoje fica sem justiça enquanto o culto continua?",
+      "ligacao": "No encontro dos apóstolos em Jerusalém, Tiago cita Amós 9:11-12 para apoiar a acolhida dos povos não judeus (Atos 15:13-18)."
+    },
+    {
+      "id": "OBA",
+      "grupo": "profetasMenores",
+      "frase": "O livro mais curto do Antigo Testamento: aviso a Edom, que se alegrou com a desgraça do irmão.",
+      "autor": "Obadias, cujo nome quer dizer “servo do Senhor”. Nada mais se sabe sobre ele.",
+      "epoca": "Provavelmente pouco depois da queda de Jerusalém, em 586 a.C. Alguns defendem uma data bem mais antiga.",
+      "destino": "Fala contra Edom, mas para consolar Judá.",
+      "contexto": "Os edomitas descendiam de Esaú, irmão de Jacó: eram parentes de Israel. Moravam em montanhas de rocha, ao sul do mar Morto, e se achavam seguros. Quando Jerusalém foi atacada, ajudaram os inimigos e saquearam a cidade.",
+      "resumo": [
+        "Obadias acusa Edom de orgulho e de crueldade: ficou olhando, se alegrou, entrou para roubar e entregou os fugitivos. Por isso, o que fez aos outros voltará sobre ele.",
+        "O livro termina abrindo a visão para todas as nações: haverá justiça, haverá livramento no monte Sião, e “o reino será do Senhor”."
+      ],
+      "divisao": [
+        ["1:1-14", "O orgulho e a traição de Edom"],
+        ["1:15-21", "O dia do Senhor e a volta do povo"]
+      ],
+      "versiculos": ["OBA.1.3", "OBA.1.15", "OBA.1.21"],
+      "dica": "Leia em cinco minutos e depois veja a briga dos dois irmãos em Gênesis 27:41-45. O livro ensina que assistir calado à injustiça também é tomar parte nela.",
+      "ligacao": "Herodes, o rei que tentou matar o menino Jesus, vinha de uma família de origem edomita. A frase final sobre o reino ecoa em Apocalipse 11:15."
+    },
+    {
+      "id": "JON",
+      "grupo": "profetasMenores",
+      "frase": "Um profeta foge de Deus porque não quer ver os inimigos perdoados.",
+      "autor": "O texto não diz quem escreveu. Fala de Jonas, filho de Amitai, profeta citado em 2 Reis 14:25.",
+      "epoca": "Jonas viveu por volta de 780 a 750 a.C. A data em que o livro foi escrito é discutida.",
+      "destino": "Para Israel, que tinha dificuldade em aceitar que a bondade de Deus alcançasse outros povos.",
+      "contexto": "Nínive era uma grande cidade da Assíria, o império conhecido pela crueldade e que mais tarde destruiria o reino do norte. Pregar ali era como levar uma mensagem à casa do pior inimigo.",
+      "resumo": [
+        "Deus manda Jonas a Nínive, e ele pega um navio para o lado oposto. Vem a tempestade, o mar, o grande peixe, a oração e uma segunda chance. Ele prega, e a cidade inteira se arrepende.",
+        "O mais surpreendente é o último capítulo: Jonas fica furioso porque Deus perdoou. O livro termina com uma pergunta de Deus, sem a resposta de Jonas. Ela fica para o leitor."
+      ],
+      "divisao": [
+        ["1", "A fuga e a tempestade"],
+        ["2", "A oração dentro do peixe"],
+        ["3", "Nínive se arrepende"],
+        ["4", "A raiva de Jonas e a pergunta de Deus"]
+      ],
+      "versiculos": ["JON.2.2", "JON.3.10", "JON.4.2"],
+      "dica": "Não pare no peixe: o assunto do livro está no capítulo 4. Repare que marinheiros e ninivitas respondem a Deus mais depressa que o profeta.",
+      "ligacao": "Jesus compara os três dias de Jonas com a sua morte e ressurreição (Mateus 12:39-41)."
+    },
+    {
+      "id": "MIC",
+      "grupo": "profetasMenores",
+      "frase": "Praticar a justiça, amar a misericórdia e andar humildemente com Deus.",
+      "autor": "Miqueias, de Moresete, uma vila do interior de Judá. Foi da mesma época de Isaías.",
+      "epoca": "De cerca de 735 a 700 a.C., nos reinados de Jotão, Acaz e Ezequias.",
+      "destino": "Para Samaria e Jerusalém, as capitais dos dois reinos, e em especial para os líderes.",
+      "contexto": "Grandes proprietários tomavam as terras das famílias pobres. Juízes, sacerdotes e profetas trabalhavam por dinheiro. A Assíria avançava, e a região de Miqueias estava no caminho dela.",
+      "resumo": [
+        "O profeta do interior enfrenta os poderosos da capital: anuncia a queda de Samaria e avisa que Jerusalém também não está garantida. As ameaças se alternam com promessas de paz, em que as espadas viram ferramentas de lavoura.",
+        "É dele o anúncio de que um governante sairia da pequena Belém (Miqueias 5:2) e o resumo mais conhecido do que Deus pede (Miqueias 6:8). O livro termina celebrando um Deus que joga os pecados no fundo do mar."
+      ],
+      "divisao": [
+        ["1-3", "O juízo contra as capitais e os líderes"],
+        ["4-5", "A paz futura e o governante de Belém"],
+        ["6-7", "O que Deus pede e a esperança no perdão"]
+      ],
+      "versiculos": ["MIC.5.2", "MIC.6.8", "MIC.7.18"],
+      "dica": "O livro alterna juízo e esperança três vezes. Ao se perder, veja em qual das duas partes você está.",
+      "ligacao": "Os sacerdotes citam Miqueias 5:2 quando os sábios perguntam onde nasceria o rei dos judeus (Mateus 2:4-6)."
+    },
+    {
+      "id": "NAM",
+      "grupo": "profetasMenores",
+      "frase": "O fim de Nínive: Deus é paciente, mas não deixa a crueldade sem resposta.",
+      "autor": "Naum, de Elcós, lugar que hoje não se sabe ao certo onde ficava.",
+      "epoca": "Entre 663 e 612 a.C.: depois da queda de Tebas, no Egito, que ele cita, e antes da queda de Nínive.",
+      "destino": "Fala contra Nínive, capital da Assíria, para consolar Judá.",
+      "contexto": "Mais de cem anos depois de Jonas, a Assíria era temida pela violência: povos deportados, cidades arrasadas, tributos pesados. Ninguém imaginava que pudesse cair.",
+      "resumo": [
+        "O livro começa com um poema sobre quem Deus é: lento para se irar, grande em poder e refúgio de quem confia nele, mas que não trata o culpado como inocente.",
+        "Depois descreve, com imagens rápidas e fortes, o ataque e a ruína de Nínive. Ninguém lamenta a queda dela, porque todos tinham sofrido com a sua maldade. Em 612 a.C., a cidade caiu e não se reergueu."
+      ],
+      "divisao": [
+        ["1", "Quem é o Deus que julga"],
+        ["2", "O cerco e a queda de Nínive"],
+        ["3", "Por que Nínive caiu"]
+      ],
+      "versiculos": ["NAM.1.3", "NAM.1.7", "NAM.1.15"],
+      "dica": "Leia depois de Jonas. Os dois falam da mesma cidade: num, o perdão a quem se arrepende; no outro, o fim de quem voltou à crueldade. Para os oprimidos, esta era uma boa notícia.",
+      "ligacao": "Naum 1:15 fala dos pés de quem traz boas notícias, imagem que também está em Isaías 52:7 e que Paulo usa para a pregação do evangelho (Romanos 10:15)."
+    },
+    {
+      "id": "HAB",
+      "grupo": "profetasMenores",
+      "frase": "“Até quando, Senhor?” Um profeta discute com Deus e aprende a confiar mesmo sem colheita.",
+      "autor": "Habacuque, profeta de Judá. O capítulo 3 é um cântico, o que sugere ligação com a música do templo.",
+      "epoca": "Por volta de 609 a 598 a.C., quando a Babilônia crescia e se aproximava.",
+      "destino": "É uma conversa com Deus, registrada para que o povo aprendesse a esperar.",
+      "contexto": "Em Judá havia violência e a lei não funcionava. A resposta de Deus piora a dúvida: ele usaria os babilônios, gente ainda mais cruel, para corrigir o país.",
+      "resumo": [
+        "Diferente dos outros profetas, Habacuque não fala ao povo em nome de Deus: fala a Deus em nome do povo. Pergunta por que Deus não age e, depois, como pode usar um povo pior. Então espera a resposta, como um vigia na torre.",
+        "Deus responde que o opressor também terá o seu dia e que o justo viverá pela fé (Habacuque 2:4). O livro termina com um cântico: ainda que falte tudo, o profeta se alegrará em Deus."
+      ],
+      "divisao": [
+        ["1:1-2:1", "As perguntas do profeta e a primeira resposta"],
+        ["2:2-20", "A resposta de Deus e os “ais” contra o opressor"],
+        ["3", "O cântico de confiança"]
+      ],
+      "versiculos": ["HAB.2.4", "HAB.2.14", "HAB.3.18"],
+      "dica": "Serve para quem tem perguntas honestas. Repare que as circunstâncias não mudam entre o capítulo 1 e o 3; quem muda é Habacuque.",
+      "ligacao": "“O justo viverá pela fé” é citado três vezes no Novo Testamento (Romanos 1:17; Gálatas 3:11; Hebreus 10:38) e foi uma frase central na Reforma protestante."
+    },
+    {
+      "id": "ZEP",
+      "grupo": "profetasMenores",
+      "frase": "O dia do Senhor se aproxima, e o Deus que julga também canta de alegria pelo seu povo.",
+      "autor": "Sofonias, que apresenta a sua família por quatro gerações, até um Ezequias que pode ser o rei.",
+      "epoca": "No reinado de Josias, entre 640 e 609 a.C., provavelmente antes da reforma de 621 a.C.",
+      "destino": "Para Judá e Jerusalém.",
+      "contexto": "Depois de dois reis que encheram o país de ídolos, muitos já não esperavam nada de Deus. Achavam que ele não faria nem bem nem mal (Sofonias 1:12).",
+      "resumo": [
+        "O começo é duro: um dia de trevas para quem se acomodou, para os ídolos e para os que enriqueceram com fraude. O juízo alcança os povos vizinhos e também Jerusalém. O chamado é para buscar a Deus com humildade enquanto há tempo.",
+        "O final vira do avesso. Deus reunirá um povo humilde, tirará a vergonha dos que mancam e dos dispersos, e ele mesmo se alegrará com cânticos (Sofonias 3:17)."
+      ],
+      "divisao": [
+        ["1:1-2:3", "O dia do Senhor contra Judá e o convite para buscá-lo"],
+        ["2:4-3:8", "O juízo sobre as nações e sobre Jerusalém"],
+        ["3:9-20", "Um povo humilde e a alegria de Deus"]
+      ],
+      "versiculos": ["ZEP.2.3", "ZEP.3.9", "ZEP.3.17"],
+      "dica": "Não abandone o livro no capítulo 1. A distância entre o começo e o fim faz parte da mensagem.",
+      "ligacao": "A promessa de um povo humilde que confia em Deus combina com a bem-aventurança dos mansos (Mateus 5:5). “Não tenha medo, Sião”, de Sofonias 3:16, ecoa na entrada de Jesus em Jerusalém (João 12:15)."
+    },
+    {
+      "id": "HAG",
+      "grupo": "profetasMenores",
+      "frase": "Quatro mensagens curtas a um povo desanimado: ponham Deus em primeiro lugar e terminem a obra.",
+      "autor": "Ageu, profeta citado também em Esdras 5:1.",
+      "epoca": "520 a.C. As mensagens têm dia e mês, e couberam em cerca de quatro meses.",
+      "destino": "Para Zorobabel, o governador, Josué, o sumo sacerdote, e o povo que tinha voltado do exílio.",
+      "contexto": "Fazia uns dezesseis anos que o alicerce do templo estava lançado, e a obra, parada. Vieram oposição, seca e colheitas ruins. Cada um cuidou da própria casa.",
+      "resumo": [
+        "Ageu pergunta se é justo morar em casas bem acabadas enquanto a casa de Deus está em ruínas, e pede: pensem no que estão fazendo. O povo ouve e, em pouco mais de três semanas, volta ao trabalho.",
+        "Quando os mais velhos se entristecem porque o novo templo parece pobre, Deus promete a sua presença e uma glória maior que a do primeiro. A última mensagem é de honra para Zorobabel, da família de Davi."
+      ],
+      "divisao": [
+        ["1", "O chamado para voltar à obra"],
+        ["2:1-9", "A glória do novo templo"],
+        ["2:10-19", "Da impureza à bênção"],
+        ["2:20-23", "A promessa a Zorobabel"]
+      ],
+      "versiculos": ["HAG.1.5", "HAG.2.4", "HAG.2.9"],
+      "dica": "Leia com Esdras 5 e 6, que contam a mesma época. O templo ficou pronto cerca de quatro anos depois.",
+      "ligacao": "Hebreus cita Ageu 2:6 ao falar do reino que não pode ser abalado (Hebreus 12:26-28). Foi a esse templo, já ampliado, que Jesus foi levado ainda bebê (Lucas 2:22-32)."
+    },
+    {
+      "id": "ZEC",
+      "grupo": "profetasMenores",
+      "frase": "Visões para um povo pequeno: não por força, mas pelo Espírito, e um rei humilde que vem num jumento.",
+      "autor": "Zacarias, de família sacerdotal, citado junto com Ageu em Esdras 5:1. Muitos estudiosos atribuem os capítulos 9 a 14 a outra época ou a outro autor.",
+      "epoca": "Começa em 520 a.C., e as datas vão até 518 a.C. Os capítulos finais não têm data.",
+      "destino": "Para os judeus que tinham voltado do exílio e reconstruíam o templo.",
+      "contexto": "Era a mesma situação de Ageu: poucos recursos, domínio persa e a sensação de que as promessas de Deus eram grandes demais para um povo tão pequeno.",
+      "resumo": [
+        "Numa série de visões noturnas, Zacarias vê cavaleiros, um candelabro, um rolo que voa. A mensagem é de ânimo: Deus voltou para Jerusalém, perdoa o povo e fará a obra “não por força nem por poder”, mas pelo seu Espírito (Zacarias 4:6).",
+        "A segunda parte olha para mais longe. Fala de um rei humilde montado num jumento, de um pastor rejeitado e do dia em que o Senhor será rei sobre toda a terra."
+      ],
+      "divisao": [
+        ["1-6", "As visões da noite"],
+        ["7-8", "A pergunta sobre o jejum e a cidade restaurada"],
+        ["9-11", "O rei humilde e o pastor rejeitado"],
+        ["12-14", "O dia do Senhor e o reino dele"]
+      ],
+      "versiculos": ["ZEC.4.6", "ZEC.8.16", "ZEC.9.9"],
+      "dica": "É um dos livros mais simbólicos do Antigo Testamento. Nas visões, preste atenção na explicação do anjo, que costuma vir em seguida.",
+      "ligacao": "Os Evangelhos veem aqui a entrada de Jesus em Jerusalém (Mateus 21:4-5, de Zacarias 9:9), as trinta moedas de prata (Mateus 27:9-10) e o lado furado (João 19:37, de Zacarias 12:10)."
+    },
+    {
+      "id": "MAL",
+      "grupo": "profetasMenores",
+      "frase": "Uma conversa franca de Deus com um povo cansado da fé, e a promessa de um mensageiro.",
+      "autor": "Malaquias, nome que significa “meu mensageiro”. Pode ser o nome do profeta ou um título.",
+      "epoca": "Por volta de 450 a 430 a.C., na época de Esdras e Neemias.",
+      "destino": "Para os sacerdotes e o povo de Judá, quase cem anos depois da volta do exílio.",
+      "contexto": "O templo estava pronto, mas a grande restauração esperada não tinha chegado. O culto virou rotina, os sacerdotes aceitavam ofertas defeituosas, casamentos eram desfeitos e os trabalhadores eram explorados.",
+      "resumo": [
+        "O livro é montado como uma discussão. Deus afirma algo, o povo rebate (“Em que nos amaste?”, “Em que te roubamos?”), e Deus responde. Por baixo das críticas está a primeira frase: “Eu amei vocês”.",
+        "O fim promete um mensageiro que preparará o caminho, o sol da justiça para os que temem o nome de Deus e a vinda do profeta Elias antes do grande dia."
+      ],
+      "divisao": [
+        ["1:1-5", "O amor de Deus por Israel"],
+        ["1:6-2:9", "O culto sem respeito e os sacerdotes"],
+        ["2:10-3:15", "Fidelidade no casamento, justiça e ofertas"],
+        ["3:16-4:6", "O dia do Senhor e a promessa de Elias"]
+      ],
+      "versiculos": ["MAL.1.11", "MAL.3.6", "MAL.4.2"],
+      "dica": "Marque as perguntas do povo: elas soam muito atuais. Em algumas Bíblias, o livro tem três capítulos em vez de quatro.",
+      "ligacao": "É o último livro do Antigo Testamento nas Bíblias cristãs. Depois dele passam uns quatrocentos anos até João Batista, em quem Jesus reconhece o mensageiro prometido (Mateus 11:10-14)."
+    },
+    {
+      "id": "MAT",
+      "grupo": "evangelhos",
+      "frase": "Jesus é o Messias prometido: o rei que ensina, cura, morre e ressuscita para salvar o seu povo.",
+      "autor": "O texto não traz o nome do autor. A tradição desde o século 2 o atribui a Mateus, o cobrador de impostos que virou apóstolo (Mateus 9:9).",
+      "epoca": "Provavelmente entre 60 e 90 d.C.",
+      "destino": "Principalmente para cristãos de origem judaica, que conheciam bem o Antigo Testamento.",
+      "contexto": "Os judeus esperavam há séculos o Messias. Quem cria em Jesus precisava explicar por que ele era o prometido, mesmo tendo sido rejeitado e crucificado, e como os não judeus entravam nessa história.",
+      "resumo": [
+        "Mateus liga a vida de Jesus às Escrituras: repete muitas vezes que algo aconteceu “para que se cumprisse” o que os profetas disseram. Começa com a lista de antepassados, até Davi e Abraão.",
+        "Os ensinos estão reunidos em cinco grandes discursos. O mais conhecido é o Sermão do Monte, nos capítulos 5 a 7. O livro termina com Jesus ressuscitado enviando os discípulos a todas as nações e prometendo estar com eles."
+      ],
+      "divisao": [
+        ["1-4", "O nascimento e o começo do ministério"],
+        ["5-7", "O Sermão do Monte"],
+        ["8-10", "Curas e o envio dos doze"],
+        ["11-13", "Oposição e as parábolas do reino"],
+        ["14-18", "Quem é Jesus e a vida em comunidade"],
+        ["19-25", "A caminho de Jerusalém e os últimos ensinos"],
+        ["26-28", "A morte e a ressurreição"]
+      ],
+      "versiculos": ["MAT.5.16", "MAT.11.28", "MAT.28.19"],
+      "dica": "Preste atenção na expressão “reino dos céus”, que só Mateus usa. Um bom começo é ler o Sermão do Monte de uma vez.",
+      "ligacao": "É a ponte entre os dois Testamentos: cita o Antigo dezenas de vezes. O nome Emanuel, “Deus conosco”, do começo (Mateus 1:23), encontra eco na última frase (Mateus 28:20)."
+    },
+    {
+      "id": "MRK",
+      "grupo": "evangelhos",
+      "frase": "O Evangelho mais curto e rápido: Jesus, o Filho de Deus que veio para servir e dar a vida.",
+      "autor": "A tradição antiga o atribui a João Marcos, companheiro de Pedro e de Paulo, que teria registrado a pregação de Pedro.",
+      "epoca": "Provavelmente entre 55 e 70 d.C. Muitos o consideram o primeiro Evangelho escrito.",
+      "destino": "Para cristãos que não eram judeus, talvez em Roma: o autor explica costumes judaicos e traduz palavras aramaicas.",
+      "contexto": "Os cristãos de Roma sofreram perseguição dura sob o imperador Nero, por volta de 64 d.C. Para quem sofria, era importante ver um Jesus que também passou por isso.",
+      "resumo": [
+        "Marcos quase não para: “logo”, “em seguida”, “imediatamente”. Mostra mais o que Jesus fez do que longos discursos. Na primeira metade, todos perguntam quem é este homem, até Pedro responder: “Tu és o Cristo” (Marcos 8:29).",
+        "A partir daí o caminho vai para a cruz. Jesus anuncia três vezes a sua morte, e os discípulos não entendem. Quem o reconhece no fim é um oficial romano, diante da cruz (Marcos 15:39)."
+      ],
+      "divisao": [
+        ["1:1-8:30", "Quem é este? Poder, curas e ensino na Galileia"],
+        ["8:31-10:52", "O caminho da cruz e o que é seguir Jesus"],
+        ["11-13", "Em Jerusalém: o templo e os conflitos"],
+        ["14-16", "A morte e a ressurreição"]
+      ],
+      "versiculos": ["MRK.1.15", "MRK.8.34", "MRK.10.45"],
+      "dica": "Dá para ler inteiro em pouco mais de uma hora, e assim ele funciona melhor. É uma ótima porta de entrada para quem nunca leu a Bíblia.",
+      "ligacao": "O centro do livro, Marcos 10:45, une o Filho do homem de Daniel 7:13-14 com o servo que dá a vida, de Isaías 53:10-12."
+    },
+    {
+      "id": "LUK",
+      "grupo": "evangelhos",
+      "frase": "Uma investigação cuidadosa sobre Jesus, que veio buscar e salvar os perdidos e os esquecidos.",
+      "autor": "A tradição o atribui a Lucas, médico e companheiro de Paulo (Colossenses 4:14). Ele diz que pesquisou tudo com testemunhas (Lucas 1:1-4).",
+      "epoca": "Provavelmente entre 60 e 85 d.C. É o primeiro volume; o segundo é Atos.",
+      "destino": "Para Teófilo, que devia ser alguém importante, e para leitores de cultura grega.",
+      "contexto": "Os que conviveram com Jesus estavam envelhecendo, e a fé já corria o mundo romano. Era preciso um relato em ordem, que mostrasse que a fé cristã tinha base em fatos.",
+      "resumo": [
+        "Lucas dá atenção a quem ficava de fora: pobres, mulheres, samaritanos, cobradores de impostos, doentes. Só ele conta as histórias do bom samaritano, do filho perdido e de Zaqueu.",
+        "Oração, alegria e Espírito Santo aparecem do começo ao fim. Há cânticos logo nos primeiros capítulos, e a longa viagem a Jerusalém ocupa o centro do livro."
+      ],
+      "divisao": [
+        ["1-2", "O nascimento de João Batista e de Jesus"],
+        ["3:1-9:50", "O ministério na Galileia"],
+        ["9:51-19:27", "A viagem para Jerusalém: parábolas e encontros"],
+        ["19:28-21:38", "Os últimos dias de ensino no templo"],
+        ["22-24", "A ceia, a cruz e a ressurreição"]
+      ],
+      "versiculos": ["LUK.4.18", "LUK.6.31", "LUK.19.10"],
+      "dica": "Repare em quem se senta à mesa com Jesus: há muitas refeições neste livro. Terminou? Siga direto para Atos, que continua a história.",
+      "ligacao": "Na sinagoga de Nazaré, Jesus lê Isaías e apresenta a sua missão (Lucas 4:16-21). No fim, explica aos discípulos o que as Escrituras diziam dele (Lucas 24:27)."
+    },
+    {
+      "id": "JHN",
+      "grupo": "evangelhos",
+      "frase": "Escrito para que você creia: Jesus é a Palavra, o Verbo, que se fez gente e dá vida eterna.",
+      "autor": "O livro diz vir do testemunho do “discípulo a quem Jesus amava” (João 21:20-24). A tradição o identifica com o apóstolo João, filho de Zebedeu.",
+      "epoca": "Provavelmente entre 85 e 95 d.C., talvez em Éfeso.",
+      "destino": "Para que os leitores creiam em Jesus e tenham vida (João 20:30-31), inclusive quem não conhecia os costumes judaicos.",
+      "contexto": "No fim do século 1, os cristãos já tinham sido separados de muitas sinagogas, e surgiam dúvidas sobre quem Jesus era de fato. João responde sem rodeios desde a primeira linha.",
+      "resumo": [
+        "João escolhe menos episódios e se demora neles. Os milagres são chamados de sinais, porque apontam para quem Jesus é. As conversas são profundas: Nicodemos, a samaritana, o cego de nascença, Marta e Maria.",
+        "Sete vezes Jesus se apresenta com “eu sou”: o pão da vida; a luz do mundo; a porta; o bom pastor; a ressurreição e a vida; o caminho, a verdade e a vida; a videira. Cinco capítulos são só da última noite com os discípulos."
+      ],
+      "divisao": [
+        ["1:1-18", "A Palavra (o Verbo) que se fez gente"],
+        ["1:19-12:50", "Os sinais e as conversas de Jesus"],
+        ["13-17", "A última noite com os discípulos"],
+        ["18-21", "A cruz, a ressurreição e o recomeço de Pedro"]
+      ],
+      "versiculos": ["JHN.1.14", "JHN.3.16", "JHN.14.6"],
+      "dica": "As palavras são simples e o sentido é fundo; leia pouco e devagar. Procure os pares: luz e trevas, vida e morte, crer e rejeitar.",
+      "ligacao": "O começo lembra de propósito a primeira linha da Bíblia (João 1:1-3 e Gênesis 1:1-3). João Batista chama Jesus de Cordeiro de Deus (João 1:29), imagem que vem da Páscoa."
+    },
+    {
+      "id": "ACT",
+      "grupo": "historiaIgreja",
+      "frase": "O Espírito Santo desce, e a boa notícia sai de Jerusalém e chega a Roma.",
+      "autor": "O mesmo autor do Evangelho de Lucas, tradicionalmente Lucas. Em alguns trechos ele escreve “nós”, o que indica que viajou com Paulo.",
+      "epoca": "Provavelmente entre 62 e 85 d.C. Os fatos vão de cerca de 30 a 62 d.C.",
+      "destino": "Para Teófilo, como continuação do Evangelho (Atos 1:1-3), e para cristãos de todo o mundo romano.",
+      "contexto": "Um grupo pequeno, com medo e sem poder, tinha visto o seu mestre ser executado. Trinta anos depois, havia igrejas nas grandes cidades do império. Atos conta como isso aconteceu.",
+      "resumo": [
+        "O plano está em Atos 1:8: Jerusalém, Judeia, Samaria e os confins da terra. No Pentecostes, o Espírito Santo desce, e nasce uma comunidade que divide o que tem. A primeira perseguição espalha os discípulos, e a mensagem vai junto.",
+        "Pedro é o personagem principal do começo; Paulo, da segunda metade. De perseguidor, ele passa a missionário e faz três grandes viagens. O momento decisivo é a acolhida dos não judeus, no capítulo 15. O livro termina com Paulo preso em Roma, ainda pregando."
+      ],
+      "divisao": [
+        ["1-7", "A igreja nasce em Jerusalém"],
+        ["8-12", "Judeia, Samaria e os primeiros não judeus"],
+        ["13:1-21:16", "As viagens de Paulo"],
+        ["21:17-28:31", "Paulo preso: de Jerusalém a Roma"]
+      ],
+      "versiculos": ["ACT.1.8", "ACT.2.42", "ACT.4.12"],
+      "dica": "Leia com um mapa das viagens de Paulo ao lado. E, quando chegar a cidades como Filipos, Corinto e Éfeso, lembre que há cartas para as igrejas dali.",
+      "ligacao": "Liga os Evangelhos às cartas. Nas pregações, os apóstolos mostram que a ressurreição de Jesus cumpre as Escrituras (Atos 2:22-36; Atos 13:32-39)."
+    },
+    {
+      "id": "ROM",
+      "grupo": "cartasPaulo",
+      "frase": "A explicação mais completa do evangelho: Deus aceita pela fé, e isso muda a vida inteira.",
+      "autor": "Paulo, que ditou a carta a Tércio (Romanos 16:22).",
+      "epoca": "Por volta de 57 d.C., provavelmente de Corinto, no fim da terceira viagem.",
+      "destino": "Para os cristãos de Roma, igreja que Paulo ainda não conhecia pessoalmente.",
+      "contexto": "Paulo queria passar por Roma a caminho da Espanha (Romanos 15:23-24) e se apresentou por carta. Havia tensão entre cristãos judeus e não judeus: os judeus tinham sido expulsos da cidade anos antes e, ao voltar, acharam uma igreja diferente.",
+      "resumo": [
+        "Paulo mostra que todos, religiosos ou não, precisam de Deus, e que ele aceita as pessoas pela fé em Jesus, como presente e não como pagamento. Quem é aceito passa a viver uma vida nova, guiada pelo Espírito.",
+        "Ele enfrenta a pergunta dolorosa sobre Israel, nos capítulos 9 a 11, e depois desce à prática: dons, amor, autoridades, convivência entre quem pensa diferente."
+      ],
+      "divisao": [
+        ["1:1-3:20", "Todos precisam do evangelho"],
+        ["3:21-5:21", "Aceitos por Deus pela fé"],
+        ["6-8", "A vida nova no Espírito"],
+        ["9-11", "Israel e a fidelidade de Deus"],
+        ["12-16", "Como viver isso em comunidade"]
+      ],
+      "versiculos": ["ROM.1.16", "ROM.8.28", "ROM.12.2"],
+      "dica": "É densa; vá por partes e releia. O capítulo 8 é o ponto alto. Quando aparecer “portanto”, pergunte a que ele está ligado, porque a carta é um raciocínio só.",
+      "ligacao": "Apoia-se em Abraão (Romanos 4:1-3) e em Habacuque 2:4. Marcou gente como Agostinho, Lutero e Wesley."
+    },
+    {
+      "id": "1CO",
+      "grupo": "cartasPaulo",
+      "frase": "Conselhos a uma igreja cheia de dons e de problemas: sem amor, nada vale.",
+      "autor": "Paulo, junto com Sóstenes.",
+      "epoca": "Por volta de 55 d.C., de Éfeso.",
+      "destino": "Para a igreja de Corinto, que Paulo tinha fundado alguns anos antes (Atos 18:1-11).",
+      "contexto": "Corinto era um porto rico, com muitas religiões e fama de vida desregrada. Paulo recebeu notícias de brigas e escândalos, e também uma carta da igreja com perguntas.",
+      "resumo": [
+        "A carta trata um assunto por vez: grupos rivais em torno de líderes, imoralidade, processos entre irmãos, casamento e vida de solteiro, comida oferecida a ídolos, a ceia, os dons espirituais.",
+        "Em tudo, Paulo volta a dois pontos: a cruz, que desmonta o orgulho, e o amor, que põe o bem do outro acima dos direitos próprios. O capítulo 13 é o texto mais famoso sobre o amor; o 15, a grande defesa da ressurreição."
+      ],
+      "divisao": [
+        ["1-4", "As divisões e a sabedoria da cruz"],
+        ["5-6", "Imoralidade e brigas na justiça"],
+        ["7", "Casamento e vida de solteiro"],
+        ["8-10", "Liberdade e cuidado com a consciência do outro"],
+        ["11-14", "O culto, a ceia, os dons e o amor"],
+        ["15", "A ressurreição"],
+        ["16", "A coleta e as saudações"]
+      ],
+      "versiculos": ["1CO.1.18", "1CO.10.13", "1CO.13.13"],
+      "dica": "“Quanto ao que vocês escreveram” indica que Paulo está respondendo a perguntas que não temos. Tente imaginar a pergunta por trás de cada resposta.",
+      "ligacao": "O capítulo 15 traz um dos resumos mais antigos da fé cristã, que Paulo diz ter recebido (1 Coríntios 15:3-5). A história da última ceia aparece em 1 Coríntios 11:23-26."
+    },
+    {
+      "id": "2CO",
+      "grupo": "cartasPaulo",
+      "frase": "A carta mais pessoal de Paulo: a força de Deus aparece na fraqueza.",
+      "autor": "Paulo, junto com Timóteo.",
+      "epoca": "Por volta de 56 d.C., da Macedônia, cerca de um ano depois da primeira carta.",
+      "destino": "Para a igreja de Corinto e os cristãos de toda a Acaia, no sul da Grécia.",
+      "contexto": "A relação tinha azedado. Houve uma visita difícil e uma carta escrita com lágrimas (2 Coríntios 2:4). Chegaram pregadores que se gabavam e diziam que Paulo não era apóstolo de verdade. Então Tito trouxe a boa notícia: a maioria tinha se arrependido.",
+      "resumo": [
+        "Aliviado, Paulo abre o coração. Fala do consolo de Deus na aflição, do tesouro em vasos de barro e do ministério da reconciliação. Depois anima a igreja a completar a coleta para os pobres de Jerusalém.",
+        "O tom sobe nos últimos capítulos: ele se defende dos “superapóstolos” se gabando do contrário deles, das prisões, naufrágios e fraquezas. A resposta que recebeu de Deus resume a carta: “a minha graça é suficiente para você” (2 Coríntios 12:9)."
+      ],
+      "divisao": [
+        ["1-7", "Consolo, sinceridade e reconciliação"],
+        ["8-9", "A generosidade com os pobres"],
+        ["10-13", "Paulo defende o seu ministério"]
+      ],
+      "versiculos": ["2CO.4.7", "2CO.5.17", "2CO.12.9"],
+      "dica": "Leia como a carta de alguém magoado que ainda ama. A mudança de tom no capítulo 10 leva alguns estudiosos a pensar em duas cartas reunidas.",
+      "ligacao": "A nova criação de 2 Coríntios 5:17 ecoa a promessa de Isaías 43:18-19. A coleta também aparece em Romanos 15:25-27."
+    },
+    {
+      "id": "GAL",
+      "grupo": "cartasPaulo",
+      "frase": "Livres em Cristo: ninguém precisa conquistar o que Deus já deu.",
+      "autor": "Paulo, que escreve o final com a própria mão (Gálatas 6:11).",
+      "epoca": "Entre 48 e 55 d.C. Pode ser a mais antiga das cartas dele.",
+      "destino": "Para igrejas da Galácia, região da atual Turquia.",
+      "contexto": "Depois que Paulo saiu, outros mestres disseram aos novos cristãos que só a fé não bastava: os homens precisavam se circuncidar e todos deviam seguir a lei judaica. Muitos estavam aceitando.",
+      "resumo": [
+        "Paulo vai direto ao ponto, sem o elogio que costuma fazer no começo das cartas. Conta a sua história, lembra até um confronto com Pedro e insiste: a pessoa é aceita por Deus pela fé em Jesus Cristo, não por cumprir regras.",
+        "Liberdade, porém, não é fazer o que der vontade. É servir uns aos outros em amor, guiados pelo Espírito, que produz o seu fruto (Gálatas 5:22-23)."
+      ],
+      "divisao": [
+        ["1-2", "A defesa do evangelho e a história de Paulo"],
+        ["3-4", "A fé, a lei e a promessa a Abraão"],
+        ["5-6", "A liberdade que serve em amor"]
+      ],
+      "versiculos": ["GAL.2.20", "GAL.5.1", "GAL.5.22"],
+      "dica": "Leia de uma vez, em uns quinze minutos, para sentir a urgência. Depois pergunte: que exigências eu acrescento ao evangelho?",
+      "ligacao": "Paulo volta a Abraão (Gálatas 3:6-9) e a Habacuque 2:4. O encontro de Atos 15 trata do mesmo problema."
+    },
+    {
+      "id": "EPH",
+      "grupo": "cartasPaulo",
+      "frase": "O plano de Deus: unir tudo em Cristo e fazer de povos separados uma só família.",
+      "autor": "A carta se apresenta como de Paulo, preso ao escrever. Parte dos estudiosos pensa num discípulo dele, pelo estilo diferente.",
+      "epoca": "Por volta de 60 a 62 d.C., provavelmente da prisão em Roma. Para quem pensa num discípulo, entre 70 e 90 d.C.",
+      "destino": "Para os cristãos de Éfeso e, ao que parece, de outras igrejas da região: alguns manuscritos antigos não trazem o nome da cidade.",
+      "contexto": "Éfeso era uma das maiores cidades do império, famosa pelo templo de Ártemis e pela magia. Judeus e não judeus, que viviam separados, agora se sentavam na mesma igreja.",
+      "resumo": [
+        "A primeira metade é quase toda louvor e oração. Conta o que Deus fez: escolheu, perdoou, deu vida, derrubou o muro entre os povos. A salvação é pela graça, por meio da fé, e não por obras (Efésios 2:8-9).",
+        "A segunda metade tira as consequências: viver em unidade, falar a verdade, perdoar, amar em casa e no trabalho. Termina com a armadura de Deus."
+      ],
+      "divisao": [
+        ["1-3", "O que Deus fez em Cristo"],
+        ["4-6", "Como viver de acordo com isso"]
+      ],
+      "versiculos": ["EPH.2.8", "EPH.4.32", "EPH.6.10"],
+      "dica": "O “portanto” de Efésios 4:1 é a dobradiça da carta: primeiro o presente, depois o pedido. Leia as orações dos capítulos 1 e 3 como orações suas.",
+      "ligacao": "Tem muito em comum com Colossenses, escrita na mesma época. As peças da armadura (Efésios 6:13-17) lembram Isaías 59:17."
+    },
+    {
+      "id": "PHP",
+      "grupo": "cartasPaulo",
+      "frase": "Alegria dentro da prisão: Cristo vale mais que tudo.",
+      "autor": "Paulo, junto com Timóteo.",
+      "epoca": "Por volta de 60 a 62 d.C., da prisão, provavelmente em Roma. Alguns preferem Éfeso ou Cesareia, alguns anos antes.",
+      "destino": "Para a igreja de Filipos, na Macedônia, a primeira que Paulo fundou na Europa (Atos 16:11-40).",
+      "contexto": "Os filipenses mandaram ajuda a Paulo por meio de Epafrodito, que quase morreu de doença. Paulo o manda de volta com esta carta de agradecimento.",
+      "resumo": [
+        "Preso e sem saber se vai viver, Paulo fala de alegria do começo ao fim. O segredo não é a situação: é Cristo. Ele pede que a igreja tenha a mesma atitude de Jesus, que se esvaziou e serviu até a morte de cruz (Filipenses 2:5-11).",
+        "Também avisa contra quem confia em méritos religiosos, conta que considera perda o que antes era ganho e ensina a trocar a ansiedade pela oração."
+      ],
+      "divisao": [
+        ["1", "Gratidão e coragem na prisão"],
+        ["2", "A atitude de Cristo e bons exemplos"],
+        ["3", "O que tem valor de verdade"],
+        ["4", "Alegria, oração e contentamento"]
+      ],
+      "versiculos": ["PHP.1.21", "PHP.2.5", "PHP.4.6"],
+      "dica": "O famoso “tudo posso naquele que me fortalece” (Filipenses 4:13) fala de saber viver tanto na fartura quanto na falta. Leia desde o versículo 10.",
+      "ligacao": "O trecho de Filipenses 2:10-11 usa palavras que Isaías 45:23 diz de Deus e as aplica a Jesus."
+    },
+    {
+      "id": "COL",
+      "grupo": "cartasPaulo",
+      "frase": "Cristo está acima de tudo e basta: nada precisa ser somado a ele.",
+      "autor": "A carta se apresenta como de Paulo, com Timóteo. Parte dos estudiosos pensa num discípulo próximo dele.",
+      "epoca": "Por volta de 60 a 62 d.C., da prisão, na mesma época de Efésios e Filemom.",
+      "destino": "Para a igreja de Colossos, na atual Turquia, fundada por Epafras. Paulo não a conhecia pessoalmente.",
+      "contexto": "Apareceram ensinos que misturavam regras de comida e de dias, visões e culto a anjos, como se Cristo fosse só o começo e faltasse algo mais.",
+      "resumo": [
+        "Paulo responde mostrando o tamanho de Jesus: imagem do Deus invisível, aquele por quem tudo foi criado e que sustenta tudo (Colossenses 1:15-20). Quem está nele já tem tudo de que precisa.",
+        "A partir do capítulo 3, vem a vida nova: deixar a raiva e a mentira, vestir compaixão e perdão, e levar isso para a casa, o trabalho e a conversa com os de fora."
+      ],
+      "divisao": [
+        ["1-2", "Quem é Cristo e por que ele basta"],
+        ["3-4", "A vida nova em Cristo"]
+      ],
+      "versiculos": ["COL.1.17", "COL.2.6", "COL.3.13"],
+      "dica": "Leia junto com Efésios e com Filemom: Onésimo, o escravo de quem Filemom trata, viajou com esta carta (Colossenses 4:7-9).",
+      "ligacao": "O poema sobre Cristo conversa com Provérbios 8:22-31, sobre a sabedoria na criação, e com João 1:1-3."
+    },
+    {
+      "id": "1TH",
+      "grupo": "cartasPaulo",
+      "frase": "Ânimo para cristãos novos sob pressão: Jesus vai voltar, então vivam firmes e com esperança.",
+      "autor": "Paulo, com Silvano (Silas) e Timóteo.",
+      "epoca": "Por volta de 50 a 51 d.C., de Corinto. É uma das cartas mais antigas do Novo Testamento.",
+      "destino": "Para a igreja de Tessalônica, capital da Macedônia, no norte da Grécia.",
+      "contexto": "Paulo tinha ficado pouco tempo ali e precisou fugir à noite por causa de um tumulto (Atos 17:1-10). Preocupado, mandou Timóteo, que voltou com notícias boas: eles continuavam firmes.",
+      "resumo": [
+        "A primeira metade é gratidão e saudade. Paulo lembra como chegou, trabalhou com as próprias mãos e cuidou deles como mãe e como pai.",
+        "Depois orienta sobre pureza, trabalho e amor, e responde a uma dor: o que acontece com os irmãos que morreram antes da volta de Jesus? Eles ressuscitarão, e todos estarão com o Senhor para sempre."
+      ],
+      "divisao": [
+        ["1-3", "Gratidão, lembranças e as notícias de Timóteo"],
+        ["4:1-12", "Uma vida que agrada a Deus"],
+        ["4:13-5:11", "Os que morreram e a volta de Jesus"],
+        ["5:12-28", "Conselhos finais"]
+      ],
+      "versiculos": ["1TH.4.14", "1TH.5.11", "1TH.5.18"],
+      "dica": "Cada capítulo termina falando da volta de Jesus. Paulo usa o assunto para consolar, não para assustar nem marcar datas.",
+      "ligacao": "A imagem do ladrão à noite (1 Tessalonicenses 5:2) vem de Jesus (Mateus 24:43-44)."
+    },
+    {
+      "id": "2TH",
+      "grupo": "cartasPaulo",
+      "frase": "Calma e trabalho: o dia do Senhor ainda não veio, e esperar não é cruzar os braços.",
+      "autor": "A carta se apresenta como de Paulo, com Silvano e Timóteo. Parte dos estudiosos discute a autoria.",
+      "epoca": "Provavelmente poucos meses depois da primeira carta, por volta de 51 d.C.",
+      "destino": "Para a mesma igreja de Tessalônica.",
+      "contexto": "A perseguição continuava, e alguém espalhou que o dia do Senhor já tinha chegado. Alguns ficaram apavorados, e outros largaram o trabalho e viviam às custas dos irmãos.",
+      "resumo": [
+        "Paulo elogia a fé que cresce no sofrimento e garante que Deus fará justiça. Depois pede que não se assustem: antes do fim ainda virá uma grande rebelião e o “homem da iniquidade”, que Jesus vencerá.",
+        "Por fim, um conselho bem prático: trabalhar em paz, ganhar o próprio pão e não se cansar de fazer o bem."
+      ],
+      "divisao": [
+        ["1", "Consolo na perseguição"],
+        ["2", "O que vem antes do dia do Senhor"],
+        ["3", "Oração, trabalho e disciplina"]
+      ],
+      "versiculos": ["2TH.2.16", "2TH.3.3", "2TH.3.13"],
+      "dica": "O capítulo 2 é difícil. Paulo lembra coisas que tinha dito pessoalmente e que não sabemos, e por isso as interpretações variam. O objetivo dele é tranquilizar.",
+      "ligacao": "O “homem da iniquidade” lembra o rei arrogante de Daniel 11:36 e os falsos cristos de que Jesus avisou (Marcos 13:21-23)."
+    },
+    {
+      "id": "1TI",
+      "grupo": "cartasPaulo",
+      "frase": "Conselhos a um pastor jovem: cuidar da verdade, das pessoas e de si mesmo.",
+      "autor": "A carta se apresenta como de Paulo. Muitos estudiosos pensam num discípulo que escreveu em nome dele; outros defendem o próprio Paulo.",
+      "epoca": "Por volta de 62 a 66 d.C., se for de Paulo. Para quem pensa num discípulo, entre 80 e 100 d.C.",
+      "destino": "Para Timóteo, companheiro de Paulo, que cuidava da igreja de Éfeso.",
+      "contexto": "Mestres falsos perdiam tempo com lendas e genealogias, proibiam o casamento e certos alimentos, e viam na religião uma fonte de lucro. Timóteo era jovem e parecia inseguro.",
+      "resumo": [
+        "A carta orienta sobre a oração pública, as qualidades de quem lidera, o cuidado com viúvas, idosos e jovens, e o dinheiro. O critério para líderes é mais o caráter do que o talento.",
+        "No meio das instruções, Paulo conta por que tem esperança: Cristo veio salvar os pecadores, e ele se considera o pior deles (1 Timóteo 1:15)."
+      ],
+      "divisao": [
+        ["1", "A tarefa de Timóteo e a graça na vida de Paulo"],
+        ["2-3", "O culto e os líderes da igreja"],
+        ["4", "Bom exemplo, apesar da idade"],
+        ["5-6", "O cuidado com cada grupo e com o dinheiro"]
+      ],
+      "versiculos": ["1TI.1.15", "1TI.4.12", "1TI.6.10"],
+      "dica": "Algumas orientações, como as de 1 Timóteo 2:11-15 sobre as mulheres, são lidas de modos diferentes pelas igrejas. Leve em conta o problema que a carta enfrentava em Éfeso.",
+      "ligacao": "Com 2 Timóteo e Tito, forma o grupo das cartas pastorais. Timóteo aparece em Atos 16:1-3."
+    },
+    {
+      "id": "2TI",
+      "grupo": "cartasPaulo",
+      "frase": "A última carta: um homem perto da morte passa o bastão e pede coragem.",
+      "autor": "A carta se apresenta como de Paulo, preso e à espera da execução. Assim como em 1 Timóteo, a autoria é discutida.",
+      "epoca": "Por volta de 64 a 67 d.C., de Roma, se for de Paulo. É a última na ordem das cartas dele.",
+      "destino": "Para Timóteo, a quem Paulo chama de filho amado.",
+      "contexto": "Desta vez a prisão era dura, e Paulo não esperava sair vivo. Muitos o abandonaram, faz frio, e ele pede que Timóteo venha antes do inverno e traga a capa e os livros (2 Timóteo 4:9-21).",
+      "resumo": [
+        "Paulo pede que Timóteo não tenha vergonha do evangelho e o transmita a pessoas de confiança, que ensinem outras. Compara a vida cristã ao soldado, ao atleta e ao lavrador.",
+        "Avisa que virão tempos difíceis e lembra em que se apoiar: nas Escrituras, inspiradas por Deus. No fim, olha para trás em paz: combateu o bom combate, terminou a corrida, guardou a fé."
+      ],
+      "divisao": [
+        ["1", "Coragem e lembranças"],
+        ["2", "Firmeza no serviço"],
+        ["3:1-4:8", "Tempos difíceis, as Escrituras e a despedida"],
+        ["4:9-22", "Pedidos pessoais e saudações"]
+      ],
+      "versiculos": ["2TI.1.7", "2TI.3.16", "2TI.4.7"],
+      "dica": "Leia como uma carta de despedida e repare nos nomes: quem ficou, quem foi embora, quem traz consolo.",
+      "ligacao": "A frase sobre as Escrituras (2 Timóteo 3:16-17) se refere em primeiro lugar ao Antigo Testamento, que Timóteo aprendeu desde criança com a mãe e a avó (2 Timóteo 1:5)."
+    },
+    {
+      "id": "TIT",
+      "grupo": "cartasPaulo",
+      "frase": "A graça de Deus ensina a viver bem: organizar a igreja e praticar o que se crê.",
+      "autor": "A carta se apresenta como de Paulo. A autoria é discutida, como em 1 e 2 Timóteo.",
+      "epoca": "Por volta de 62 a 66 d.C., se for de Paulo.",
+      "destino": "Para Tito, cristão não judeu e colaborador de confiança de Paulo, que estava em Creta.",
+      "contexto": "Paulo deixou Tito na ilha de Creta para organizar igrejas novas. Os cretenses tinham fama de mentirosos, e havia mestres que confundiam famílias inteiras por dinheiro.",
+      "resumo": [
+        "Tito deve escolher líderes de bom caráter e ensinar cada grupo, homens e mulheres, velhos e jovens, a viver de um modo que torne a fé atraente.",
+        "O motivo não é a aparência. A graça apareceu trazendo salvação e nos ensina a dizer não ao mal (Tito 2:11-14). Deus nos salvou não por obras nossas, mas por misericórdia, e por isso fazemos o bem."
+      ],
+      "divisao": [
+        ["1", "Líderes de confiança para Creta"],
+        ["2", "Ensino para cada idade e a graça que educa"],
+        ["3", "Salvos por misericórdia para fazer o bem"]
+      ],
+      "versiculos": ["TIT.2.11", "TIT.3.5", "TIT.3.8"],
+      "dica": "Conte quantas vezes aparecem as “boas obras”. Elas são o resultado da salvação, não o preço.",
+      "ligacao": "Tito também aparece em Gálatas 2:1-3 e foi quem levou notícias de Corinto a Paulo (2 Coríntios 7:6-7)."
+    },
+    {
+      "id": "PHM",
+      "grupo": "cartasPaulo",
+      "frase": "Um bilhete que mudou uma relação: receba de volta o escravo que fugiu, agora como irmão.",
+      "autor": "Paulo, junto com Timóteo.",
+      "epoca": "Por volta de 60 a 62 d.C., da prisão, na mesma época de Colossenses.",
+      "destino": "Para Filemom, cristão de Colossos que tinha posses e recebia a igreja em casa.",
+      "contexto": "A escravidão era parte da economia romana, e um escravo que fugia podia ser castigado com dureza. Onésimo, escravo de Filemom, tinha se afastado dele, conheceu Paulo na prisão e se tornou cristão.",
+      "resumo": [
+        "Paulo manda Onésimo de volta com esta carta. Podia dar uma ordem, mas prefere pedir por amor: receba-o não mais como escravo, e sim como irmão amado, como se fosse eu. Se ele deve algo, ponha na minha conta.",
+        "Em 25 versículos, sem discurso, a carta mostra o que o evangelho faz com as relações: quem estava embaixo passa a sentar à mesa como igual."
+      ],
+      "divisao": [
+        ["1:1-7", "Gratidão pela fé de Filemom"],
+        ["1:8-21", "O pedido por Onésimo"],
+        ["1:22-25", "Planos e saudações"]
+      ],
+      "versiculos": ["PHM.1.6", "PHM.1.16", "PHM.1.18"],
+      "dica": "Leia em dois minutos e repare no cuidado das palavras. “Onésimo” significa “útil”, e Paulo brinca com isso em Filemom 1:11.",
+      "ligacao": "Onésimo e Tíquico levaram também a carta aos Colossenses (Colossenses 4:7-9). “Nem escravo nem livre” está em Gálatas 3:28."
+    },
+    {
+      "id": "HEB",
+      "grupo": "cartasGerais",
+      "frase": "Jesus é maior: melhor que anjos, Moisés e sacerdotes. Por isso, não desistam.",
+      "autor": "Desconhecido. A tradição já falou em Paulo, Barnabé e Apolo, mas a carta não traz nome, e já no século 3 Orígenes dizia que só Deus sabe quem a escreveu.",
+      "epoca": "Provavelmente entre 60 e 95 d.C. Muitos preferem antes de 70 d.C., porque o autor fala do culto do templo como se ainda existisse.",
+      "destino": "Para cristãos que conheciam bem o Antigo Testamento, provavelmente de origem judaica.",
+      "contexto": "Eles já tinham sofrido por causa da fé e estavam cansados. Alguns deixavam de se reunir e pensavam em voltar atrás.",
+      "resumo": [
+        "Parece mais um sermão que uma carta. O autor compara: os anjos, Moisés, os sacerdotes, a aliança e os sacrifícios eram bons, mas apontavam para algo maior. Jesus é o sumo sacerdote que entende as nossas fraquezas e se ofereceu uma vez por todas.",
+        "Entre as explicações vêm avisos sérios e muito ânimo. O capítulo 11 traz a lista dos que viveram pela fé, e o 12 convida a correr com os olhos em Jesus."
+      ],
+      "divisao": [
+        ["1:1-4:13", "Jesus, maior que os anjos e que Moisés"],
+        ["4:14-10:18", "O sumo sacerdote e o sacrifício perfeito"],
+        ["10:19-12:29", "Perseverar pela fé"],
+        ["13", "Conselhos finais"]
+      ],
+      "versiculos": ["HEB.4.16", "HEB.11.1", "HEB.12.2"],
+      "dica": "Ler antes um pouco de Levítico, em especial o capítulo 16, ajuda muito. Se se perder nos sacerdotes, procure a palavra “melhor”: ela marca o caminho.",
+      "ligacao": "É o livro que mais explica como o Antigo Testamento se cumpre em Cristo, a partir de textos como Salmos 110:4 e Jeremias 31:31-34."
+    },
+    {
+      "id": "JAS",
+      "grupo": "cartasGerais",
+      "frase": "Fé que se vê: ouvir e praticar, controlar a língua e cuidar dos pobres.",
+      "autor": "Tiago. A tradição o identifica com o irmão de Jesus que liderou a igreja de Jerusalém (Gálatas 1:19). Parte dos estudiosos discute.",
+      "epoca": "Entre 45 e 62 d.C., se for desse Tiago. Pode ser um dos textos mais antigos do Novo Testamento.",
+      "destino": "Para as “doze tribos” espalhadas: cristãos judeus que viviam fora da sua terra.",
+      "contexto": "Havia pobreza, patrões que não pagavam os trabalhadores e igrejas que davam o melhor lugar aos ricos. Muitos diziam ter fé, mas ela não mudava o modo de viver.",
+      "resumo": [
+        "Tiago escreve como os sábios do Antigo Testamento: frases curtas, exemplos do dia a dia, conselhos diretos. Fala de provações, favoritismo, língua, orgulho, planos, riqueza e oração.",
+        "A frase central é que a fé sem obras está morta (Tiago 2:26). Ele não ensina a comprar a salvação; mostra que a fé verdadeira aparece nas atitudes."
+      ],
+      "divisao": [
+        ["1", "Provações, sabedoria e prática da palavra"],
+        ["2", "Contra o favoritismo; a fé e as obras"],
+        ["3:1-4:12", "A língua, a sabedoria e os conflitos"],
+        ["4:13-5:20", "Planos, riqueza, paciência e oração"]
+      ],
+      "versiculos": ["JAS.1.5", "JAS.1.22", "JAS.2.17"],
+      "dica": "Paulo e Tiago não se contradizem: Paulo combate quem quer merecer a salvação; Tiago, quem diz crer e não muda. Escolha um conselho por dia e pratique.",
+      "ligacao": "Tem muitos ecos do Sermão do Monte. Compare Tiago 5:12 com Mateus 5:34-37. Usa também Provérbios e os exemplos de Abraão, Raabe, Jó e Elias."
+    },
+    {
+      "id": "1PE",
+      "grupo": "cartasGerais",
+      "frase": "Esperança viva para quem é tratado como estranho por causa da fé.",
+      "autor": "A carta se apresenta como do apóstolo Pedro, escrita com a ajuda de Silvano (1 Pedro 5:12). Parte dos estudiosos discute a autoria.",
+      "epoca": "Por volta de 62 a 65 d.C., de Roma, que a carta parece chamar de “Babilônia” (1 Pedro 5:13).",
+      "destino": "Para cristãos espalhados por cinco regiões da atual Turquia.",
+      "contexto": "Eles tinham deixado os costumes da vizinhança e por isso eram insultados e malvistos. Ainda não era uma perseguição oficial em toda parte, mas doía e isolava.",
+      "resumo": [
+        "Pedro lembra quem eles são: nascidos de novo para uma esperança viva, povo escolhido, casa feita de pedras vivas. Quem tem essa identidade pode viver como estrangeiro sem se perder.",
+        "Depois orienta: conduta correta entre os de fora, respeito, mansidão ao explicar a fé e paciência ao sofrer por fazer o bem, como Cristo. Termina pedindo que lancem sobre Deus toda a ansiedade."
+      ],
+      "divisao": [
+        ["1:1-2:10", "A nova identidade e a esperança viva"],
+        ["2:11-4:11", "Boa conduta num mundo que não entende"],
+        ["4:12-5:14", "Sofrer com esperança e cuidar uns dos outros"]
+      ],
+      "versiculos": ["1PE.1.3", "1PE.2.9", "1PE.5.7"],
+      "dica": "Procure as vezes em que sofrimento e glória aparecem juntos. O modelo é sempre Jesus.",
+      "ligacao": "Pedro descreve a morte de Jesus com palavras de Isaías 53:4-6 (1 Pedro 2:22-25) e aplica à igreja o que Êxodo 19:5-6 dizia de Israel."
+    },
+    {
+      "id": "2PE",
+      "grupo": "cartasGerais",
+      "frase": "Cresçam na fé e cuidado com os falsos mestres: Deus não esqueceu a sua promessa.",
+      "autor": "A carta se apresenta como de Simão Pedro, que sabe que vai morrer em breve (2 Pedro 1:14). A autoria é uma das mais discutidas do Novo Testamento.",
+      "epoca": "Por volta de 64 a 67 d.C., se for de Pedro. Muitos estudiosos preferem uma data posterior.",
+      "destino": "Para cristãos em geral, ao que parece os mesmos da primeira carta (2 Pedro 3:1).",
+      "contexto": "Mestres de dentro da igreja vendiam uma liberdade sem limites e zombavam: “Onde está a promessa da volta dele?”.",
+      "resumo": [
+        "O começo é positivo: Deus já deu tudo o que é preciso para uma vida que o agrada, e a fé deve crescer em conhecimento, domínio próprio, perseverança e amor.",
+        "O capítulo 2 denuncia com força os falsos mestres. O 3 responde à zombaria: a demora não é esquecimento, é paciência, porque Deus quer que todos cheguem ao arrependimento (2 Pedro 3:9)."
+      ],
+      "divisao": [
+        ["1", "Crescer na fé e confiar na palavra"],
+        ["2", "Os falsos mestres"],
+        ["3", "A promessa da volta do Senhor"]
+      ],
+      "versiculos": ["2PE.1.3", "2PE.1.21", "2PE.3.9"],
+      "dica": "O capítulo 2 tem muito em comum com a carta de Judas: leia as duas juntas.",
+      "ligacao": "Pedro lembra a transfiguração, que viu de perto (2 Pedro 1:16-18; Mateus 17:1-5), e já cita as cartas de Paulo junto das outras Escrituras (2 Pedro 3:15-16)."
+    },
+    {
+      "id": "1JN",
+      "grupo": "cartasGerais",
+      "frase": "Deus é luz e Deus é amor: como ter certeza da fé e viver amando.",
+      "autor": "O texto não traz nome, mas o autor diz ter visto e tocado Jesus. A tradição o identifica com o apóstolo João, e o estilo é o mesmo do Evangelho de João.",
+      "epoca": "Provavelmente entre 85 e 100 d.C., talvez em Éfeso.",
+      "destino": "Para igrejas que o autor conhecia bem e chama com carinho de “filhinhos”.",
+      "contexto": "Um grupo tinha saído da igreja. Negava que Jesus tivesse vindo como ser humano de verdade e dizia estar acima do pecado. Quem ficou estava confuso e inseguro.",
+      "resumo": [
+        "João dá sinais simples para reconhecer a fé verdadeira: crer que Jesus é o Cristo que veio em carne, praticar o que é certo e amar os irmãos. Quem diz amar a Deus e odeia o irmão está mentindo.",
+        "Ao lado do rigor há muito consolo: se confessarmos os pecados, ele perdoa (1 João 1:9), e o amor não começou em nós, mas nele. A carta foi escrita para que os que creem saibam que têm a vida eterna."
+      ],
+      "divisao": [
+        ["1:1-2:27", "Andar na luz e permanecer na verdade"],
+        ["2:28-4:6", "Viver como filhos de Deus"],
+        ["4:7-5:21", "Deus é amor, e a certeza da vida eterna"]
+      ],
+      "versiculos": ["1JN.1.9", "1JN.4.8", "1JN.5.13"],
+      "dica": "João não segue em linha reta: volta aos mesmos temas em círculos, cada vez mais fundo. Não procure um esquema rígido.",
+      "ligacao": "Leia ao lado do Evangelho de João: João 20:31 foi escrito para que se creia; 1 João 5:13, para que quem crê tenha certeza."
+    },
+    {
+      "id": "2JN",
+      "grupo": "cartasGerais",
+      "frase": "Verdade e amor andam juntos: um bilhete sobre a quem abrir a porta.",
+      "autor": "Assina como “o presbítero”, isto é, o ancião. A tradição o identifica com o apóstolo João.",
+      "epoca": "Provavelmente entre 85 e 100 d.C., na mesma época de 1 João.",
+      "destino": "Para a “senhora eleita e seus filhos”, que pode ser uma mulher e sua família ou um modo de chamar uma igreja.",
+      "contexto": "Pregadores viajavam de cidade em cidade e dependiam da hospitalidade dos cristãos. Entre eles havia quem negasse que Jesus veio como ser humano de verdade.",
+      "resumo": [
+        "João se alegra porque encontrou gente que vive na verdade e repete o mandamento de sempre: que nos amemos uns aos outros.",
+        "Em seguida avisa: não hospedem nem apoiem quem nega esse ensino sobre Cristo. Amar não é concordar com tudo, e defender a verdade não dispensa o amor. Ele prefere dizer o resto pessoalmente."
+      ],
+      "divisao": [
+        ["1:1-3", "Saudação"],
+        ["1:4-11", "Amor, verdade e cuidado com os enganadores"],
+        ["1:12-13", "A esperança de uma visita"]
+      ],
+      "versiculos": ["2JN.1.3", "2JN.1.6", "2JN.1.9"],
+      "dica": "Receber em casa, naquele caso, era patrocinar o ensino da pessoa. O texto não manda negar educação ou ajuda a quem pensa diferente.",
+      "ligacao": "O mandamento “desde o princípio” é o que Jesus deu na última noite (João 13:34-35). O problema é o mesmo de 1 João 4:1-3."
+    },
+    {
+      "id": "3JN",
+      "grupo": "cartasGerais",
+      "frase": "Três homens e dois jeitos de tratar os outros: acolher ou querer ser o primeiro.",
+      "autor": "Assina como “o presbítero”, o mesmo de 2 João. A tradição o identifica com o apóstolo João.",
+      "epoca": "Provavelmente entre 85 e 100 d.C.",
+      "destino": "Para Gaio, um cristão conhecido pela hospitalidade.",
+      "contexto": "Missionários viajantes precisavam de casa e comida. Numa das igrejas, um líder chamado Diótrefes se recusava a recebê-los e ainda expulsava quem os recebia.",
+      "resumo": [
+        "João elogia Gaio, que acolheu irmãos que nem conhecia, e o anima a continuar: quem ajuda se torna colaborador da verdade.",
+        "Critica Diótrefes, que gostava de mandar e espalhava maldades, e recomenda Demétrio, de quem todos falam bem. O conselho cabe numa linha: não imite o mal, e sim o bem."
+      ],
+      "divisao": [
+        ["1:1-8", "Gaio e a boa hospitalidade"],
+        ["1:9-12", "Diótrefes, Demétrio e o exemplo a seguir"],
+        ["1:13-14", "Despedida"]
+      ],
+      "versiculos": ["3JN.1.2", "3JN.1.8", "3JN.1.11"],
+      "dica": "É um dos livros mais curtos da Bíblia: um minuto de leitura. Pergunte-se com qual dos três você mais se parece.",
+      "ligacao": "Mostra por dentro como a mensagem de Atos se espalhou: pelas casas abertas. Jesus já tinha dito que quem recebe os seus enviados recebe a ele (Mateus 10:40)."
+    },
+    {
+      "id": "JUD",
+      "grupo": "cartasGerais",
+      "frase": "Um chamado urgente a defender a fé, e uma das despedidas mais bonitas da Bíblia.",
+      "autor": "Judas, irmão de Tiago. A tradição o identifica com um dos irmãos de Jesus (Mateus 13:55). Não é Judas Iscariotes.",
+      "epoca": "Provavelmente entre 60 e 90 d.C.",
+      "destino": "Para cristãos que conheciam bem as histórias judaicas; o lugar não é dito.",
+      "contexto": "Judas queria escrever sobre a salvação, mas mudou de assunto ao saber que pessoas tinham se infiltrado na igreja e usavam a graça de Deus como desculpa para viver sem limites.",
+      "resumo": [
+        "Ele lembra exemplos antigos de rebeldia e juízo, como o povo no deserto, Sodoma, Caim e Balaão, e descreve os infiltrados com imagens da natureza: nuvens sem água, árvores sem fruto, ondas bravas.",
+        "Aos fiéis pede que cresçam na fé, orem, se mantenham no amor de Deus e tenham misericórdia dos que duvidam. Termina louvando aquele que pode guardá-los de cair."
+      ],
+      "divisao": [
+        ["1:1-4", "O motivo da carta"],
+        ["1:5-16", "Os falsos mestres e os exemplos do passado"],
+        ["1:17-25", "Perseverança, misericórdia e louvor"]
+      ],
+      "versiculos": ["JUD.1.3", "JUD.1.21", "JUD.1.24"],
+      "dica": "Judas usa histórias de livros judaicos conhecidos na época, mas que não estão na Bíblia, como quem cita um texto famoso para dar um exemplo.",
+      "ligacao": "Tem muito em comum com 2 Pedro 2:1-22. Os exemplos vêm de Gênesis 4, Gênesis 19 e Números 14."
+    },
+    {
+      "id": "REV",
+      "grupo": "profecia",
+      "frase": "Quando o mal parece vencer, o Cordeiro já venceu: Deus fará novas todas as coisas.",
+      "autor": "João, exilado na ilha de Patmos por causa da fé (Apocalipse 1:9). A tradição o identifica com o apóstolo; alguns pensam em outro João.",
+      "epoca": "Provavelmente por volta de 95 d.C., no governo do imperador Domiciano. Alguns preferem o fim dos anos 60.",
+      "destino": "Para sete igrejas da província romana da Ásia, na atual Turquia.",
+      "contexto": "O império exigia honras ao imperador como se fosse um deus. Quem se recusava podia perder o trabalho, a liberdade ou a vida. Outras igrejas corriam o risco contrário: o de se acomodar.",
+      "resumo": [
+        "João usa uma linguagem de símbolos comum entre os judeus da época, com números, animais e cores. Começa com cartas a sete igrejas e depois vê o trono de Deus e o Cordeiro, o único digno de abrir o livro selado.",
+        "Seguem selos, trombetas e taças, a luta contra o dragão e as bestas, e a queda de “Babilônia”. O fim é a nova Jerusalém: Deus morando com as pessoas, sem morte, nem luto, nem dor (Apocalipse 21:3-4)."
+      ],
+      "divisao": [
+        ["1", "A visão de Jesus ressuscitado"],
+        ["2-3", "As cartas às sete igrejas"],
+        ["4-5", "O trono e o Cordeiro"],
+        ["6-16", "Selos, trombetas e taças: o conflito"],
+        ["17:1-19:10", "A queda da Babilônia"],
+        ["19:11-20:15", "A vitória de Cristo e o juízo"],
+        ["21-22", "Novo céu e nova terra"]
+      ],
+      "versiculos": ["REV.1.8", "REV.3.20", "REV.21.4"],
+      "dica": "Os cristãos leem estes símbolos de modos diferentes: sobre o tempo de João, sobre toda a história ou sobre o fim. Não comece pelas teorias. Leia perguntando o que o texto diz sobre Deus e o Cordeiro. O livro foi escrito para dar coragem, não medo.",
+      "ligacao": "Está cheio de imagens do Antigo Testamento, de Êxodo, Ezequiel, Daniel e Zacarias. O fim responde ao começo: a árvore da vida, perdida em Gênesis 3:22-24, reaparece em Apocalipse 22:1-2."
+    }
+  ]
+}

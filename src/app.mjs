@@ -195,6 +195,18 @@ import {
   userDataWeight,
 } from './cloud-backup.mjs';
 import { createPasskeySecret, getPasskeySecret, passkeySupport } from './cloud-passkey.mjs';
+// Introdução de cada livro ("Sobre o livro"): regras dos dados de data/introducoes.json.
+import {
+  INTRO_GROUPS,
+  countBookWords,
+  introNeighbors,
+  introPassage,
+  introRangeLabel,
+  introReadingTime,
+  introSectionAt,
+  readBookIntros,
+  splitIntroText,
+} from './book-intros.mjs';
 // Palavras difíceis e medidas: palavras sublinhadas no texto, a explicação e a lista completa.
 import {
   GLOSSARY_CATEGORIES,
@@ -258,6 +270,7 @@ import {
   voiceId,
 } from './listen.mjs';
 import {
+  NEW_TESTAMENT_FIRST_BOOK,
   chaptersLabel,
   formatCount,
   formatPercent,
@@ -551,6 +564,34 @@ const elements = {
   transferDoneTitle: document.querySelector('#transfer-done-title'),
   transferDoneText: document.querySelector('#transfer-done-text'),
   transferDoneAction: document.querySelector('#transfer-done-action'),
+  // Introdução dos livros: botão da barra do leitor, cartão do capítulo 1, botão do mapa e a janela.
+  introOpen: document.querySelector('#intro-open'),
+  introCard: document.querySelector('#intro-card'),
+  introCardTitle: document.querySelector('#intro-card-title'),
+  introCardText: document.querySelector('#intro-card-text'),
+  mapBookIntro: document.querySelector('#map-book-intro'),
+  introDialog: document.querySelector('#intro-dialog'),
+  introEyebrow: document.querySelector('#intro-eyebrow'),
+  introTitle: document.querySelector('#intro-title'),
+  closeIntro: document.querySelector('#close-intro'),
+  introStatus: document.querySelector('#intro-status'),
+  introStatusText: document.querySelector('#intro-status-text'),
+  introRetry: document.querySelector('#intro-retry'),
+  introBody: document.querySelector('#intro-body'),
+  introPhrase: document.querySelector('#intro-phrase'),
+  introFacts: document.querySelector('#intro-facts'),
+  introAuthor: document.querySelector('#intro-author'),
+  introDate: document.querySelector('#intro-date'),
+  introAudience: document.querySelector('#intro-audience'),
+  introContext: document.querySelector('#intro-context'),
+  introSummary: document.querySelector('#intro-summary'),
+  introOutline: document.querySelector('#intro-outline'),
+  introVerses: document.querySelector('#intro-verses'),
+  introTip: document.querySelector('#intro-tip'),
+  introLinks: document.querySelector('#intro-links'),
+  introRead: document.querySelector('#intro-read'),
+  introPrevious: document.querySelector('#intro-previous'),
+  introNext: document.querySelector('#intro-next'),
   // Cópia na nuvem: botão do rodapé, cartão do topo e a janela.
   cloudOpen: document.querySelector('#cloud-open'),
   cloudCard: document.querySelector('#cloud-card'),
@@ -1032,6 +1073,8 @@ const state = {
     tickTimer: 0,
     polling: false,
   },
+  // Introdução dos livros: conteúdo (null até carregar), carga em andamento, livro da janela e quem a abriu.
+  intro: { books: null, promise: null, bookId: null, opener: null },
   // Cópia na nuvem ("Proteger meus dados"). data: estado guardado (src/cloud-backup.mjs).
   cloud: {
     enabled: false,
@@ -2105,6 +2148,7 @@ async function loadChapter(bookId, chapter, options = {}) {
     state.conversation = null;
     renderReadingModeControl(false);
     elements.askDock.hidden = true;
+    elements.introCard.hidden = true;
     renderReadNotice();
     renderEmptyVerses('Tente novamente ou escolha outro capítulo.');
     return false;
@@ -2156,6 +2200,8 @@ function renderChapter() {
   scheduleListenHighlight();
   // Barra "Voltar para ..." enquanto a pessoa percorre as passagens ligadas.
   renderCrossRefTrail();
+  // Botão "Sobre o livro" e, no capítulo 1, o cartão da introdução.
+  renderIntroEntry();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
   // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
   // (favoritar ou anotar redesenha o capítulo).
@@ -2209,6 +2255,8 @@ function renderGlobalSearchResults() {
   renderReadingModeControl(false);
   // A pergunta é sobre um capítulo; nos resultados da busca o campo some.
   elements.askDock.hidden = true;
+  // A introdução também é do livro aberto: sem cartão em cima dos resultados.
+  renderIntroEntry();
   elements.verseList.classList.toggle('is-chat', false);
   elements.chapterTitle.textContent = 'Resultados da busca';
   elements.chapterPosition.textContent = `${total} resultado(s)`;
@@ -6577,6 +6625,393 @@ function initializeGlossary() {
   window.addEventListener('storage', (event) => {
     if (event.key !== GLOSSARY_STORAGE_KEY && event.key !== null) return;
     setGlossaryEnabled(resolveGlossaryEnabled(event.newValue), { save: false });
+  });
+}
+
+/* ===================== Introdução de cada livro =====================
+ * "Sobre o livro": quem escreveu, quando, para quem, o contexto, do que trata, a divisão (que leva ao
+ * capítulo), versículos para guardar e como o livro se liga ao restante da Bíblia. Abre pelo botão da
+ * barra do leitor, pelo cartão no alto do capítulo 1 e pela janela do livro no Mapa da leitura.
+ * Os textos ficam em data/introducoes.json (baixado uma vez, guardado pelo service worker) e as regras
+ * em src/book-intros.mjs. Nada aqui usa IA nem servidor.
+ */
+
+/** Arquivo das introduções. */
+const INTROS_URL = './data/introducoes.json';
+
+/**
+ * Busca as introduções uma vez só. Se falhar, a próxima chamada tenta de novo.
+ * @returns {Promise<Map<string, object>>} Introdução de cada livro.
+ */
+function loadIntros() {
+  state.intro.promise ??= fetch(INTROS_URL).then(async (response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    state.intro.books = readBookIntros(await response.json());
+    return state.intro.books;
+  }).catch((error) => {
+    state.intro.promise = null;
+    throw error;
+  });
+  return state.intro.promise;
+}
+
+/**
+ * Atualiza as entradas do leitor: o botão da barra e, no capítulo 1, o cartão "Antes de ler ...".
+ * O cartão aparece já com um texto geral e troca pela frase do livro quando o arquivo chega; a altura
+ * é reservada no CSS, para o texto da Bíblia não pular.
+ * @returns {void}
+ */
+function renderIntroEntry() {
+  const bookId = state.currentBookId;
+  const reading = Boolean(bookId) && !state.globalSearch && state.currentVerses.length > 0;
+  const name = reading ? getBookName(bookId) : '';
+  elements.introOpen.disabled = !reading;
+  elements.introOpen.setAttribute('aria-label', reading ? `Sobre o livro: introdução de ${name}` : 'Sobre o livro');
+
+  const showCard = reading && state.currentChapter === 1 && !state.searchMatches;
+  elements.introCard.hidden = !showCard;
+  if (!showCard) return;
+  elements.introCardTitle.textContent = `Antes de ler ${name}`;
+  const intro = state.intro.books?.get(bookId);
+  elements.introCardText.textContent = intro?.frase ?? 'Quem escreveu, quando, para quem e do que trata.';
+  if (!state.intro.books) {
+    loadIntros().then((books) => {
+      // A pessoa pode já ter aberto outro capítulo enquanto o arquivo chegava.
+      const phrase = books.get(bookId)?.frase;
+      if (phrase && state.currentBookId === bookId && !elements.introCard.hidden) elements.introCardText.textContent = phrase;
+    }).catch((error) => {
+      console.info('[introdução] Não foi possível carregar as introduções.', error.message);
+    });
+  }
+}
+
+/**
+ * Bíblia já carregada na versão que a pessoa lê (para mostrar versículos dentro da janela).
+ * @returns {Array<object>} Livros, ou lista vazia enquanto carrega.
+ */
+function introBible() {
+  return state.searchBooks.length ? state.searchBooks : state.bpmBooks;
+}
+
+/**
+ * Abre a introdução de um livro.
+ * @param {string} bookId Livro.
+ * @param {{opener?: Element|null}} [options] opener: quem abriu (o foco volta para ele ao fechar).
+ * @returns {Promise<void>}
+ */
+async function openIntro(bookId, { opener = document.activeElement } = {}) {
+  if (!bookId) return;
+  if (!elements.introDialog.open) {
+    state.intro.opener = opener;
+    // O painel "Aa" fecha, para não ficar aberto atrás da janela.
+    setTextSizePanel(false);
+    elements.introDialog.showModal();
+  }
+  state.intro.bookId = bookId;
+  elements.introTitle.textContent = getBookName(bookId);
+  elements.introEyebrow.textContent = 'SOBRE O LIVRO';
+  elements.introDialog.scrollTop = 0;
+  elements.introTitle.focus({ preventScroll: true });
+
+  if (!state.intro.books) {
+    showIntroStatus('Carregando a introdução…');
+    try {
+      await loadIntros();
+    } catch (error) {
+      console.warn('[introdução] Falha ao carregar.', error);
+      if (state.intro.bookId === bookId) {
+        showIntroStatus('Não foi possível carregar a introdução. Confira a internet e tente de novo.', { retry: true });
+      }
+      return;
+    }
+    // Enquanto carregava, a janela pode ter sido fechada ou passado para outro livro.
+    if (!elements.introDialog.open || state.intro.bookId !== bookId) return;
+  }
+  renderIntro(bookId);
+}
+
+/**
+ * Mostra um aviso no lugar da introdução (carregando ou erro).
+ * @param {string} message Texto; vazio volta a mostrar a introdução.
+ * @param {{retry?: boolean}} [options] retry: mostra "Tentar de novo".
+ * @returns {void}
+ */
+function showIntroStatus(message, { retry = false } = {}) {
+  elements.introStatus.hidden = !message;
+  elements.introStatusText.textContent = message;
+  elements.introRetry.hidden = !retry;
+  elements.introBody.hidden = Boolean(message);
+}
+
+/**
+ * Preenche a janela com a introdução do livro.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function renderIntro(bookId) {
+  const intro = state.intro.books.get(bookId);
+  if (!intro) {
+    showIntroStatus('Este livro ainda não tem introdução.');
+    return;
+  }
+  showIntroStatus('');
+  const name = getBookName(bookId);
+  const testament = isNewTestament(bookId) ? 'NOVO TESTAMENTO' : 'ANTIGO TESTAMENTO';
+  elements.introEyebrow.textContent = `${testament} · ${INTRO_GROUPS[intro.grupo].toUpperCase()}`;
+  elements.introPhrase.textContent = intro.frase;
+  renderIntroFacts(intro, bookId);
+  renderIntroText(elements.introAuthor, [intro.autor]);
+  renderIntroText(elements.introDate, [intro.epoca]);
+  renderIntroText(elements.introAudience, [intro.destino]);
+  renderIntroText(elements.introContext, [intro.contexto]);
+  renderIntroText(elements.introSummary, intro.resumo);
+  renderIntroText(elements.introTip, [intro.dica]);
+  renderIntroText(elements.introLinks, [intro.ligacao]);
+  renderIntroSections(intro, bookId);
+  renderIntroVerses(intro);
+
+  const here = isReadingBook(bookId);
+  elements.introRead.textContent = here && state.currentChapter > 1
+    ? `Continuar em ${name} ${state.currentChapter}`
+    : `Ler ${name} 1`;
+  const { previous, next } = introNeighbors(state.books, state.intro.books, bookId);
+  for (const [button, book, side] of [[elements.introPrevious, previous, 'anterior'], [elements.introNext, next, 'seguinte']]) {
+    button.hidden = !book;
+    button.dataset.bookId = book?.id ?? '';
+    button.textContent = side === 'anterior' ? `← ${book?.name ?? ''}` : `${book?.name ?? ''} →`;
+    button.setAttribute('aria-label', `Introdução do livro ${side}: ${book?.name ?? ''}`);
+  }
+}
+
+/**
+ * Diz se o livro é do Novo Testamento (pela ordem dos livros do app).
+ * @param {string} bookId Livro.
+ * @returns {boolean} true se for.
+ */
+function isNewTestament(bookId) {
+  const position = (id) => state.books.findIndex((book) => book.id === id);
+  return position(bookId) >= position(NEW_TESTAMENT_FIRST_BOOK);
+}
+
+/**
+ * Diz se o livro é o que está aberto no leitor (e não uma lista de resultados da busca).
+ * @param {string} bookId Livro.
+ * @returns {boolean} true se for.
+ */
+function isReadingBook(bookId) {
+  return state.currentBookId === bookId && !state.globalSearch && state.currentVerses.length > 0;
+}
+
+/**
+ * Linha curta: capítulos, tempo de leitura e quantos a pessoa já leu.
+ * @param {object} intro Introdução.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function renderIntroFacts(intro, bookId) {
+  const chapters = introChapterCount(intro);
+  const time = introReadingTime(countBookWords(introBible().find((book) => book.id === bookId)));
+  let read = 0;
+  for (let chapter = 1; chapter <= chapters; chapter += 1) {
+    if (isChapterRead(bookId, chapter)) read += 1;
+  }
+  const facts = [chaptersLabel(chapters)];
+  if (time) facts.push(`cerca de ${time} de leitura`);
+  if (read === chapters) facts.push('você já leu inteiro');
+  else if (read) facts.push(read === 1 ? 'você já leu 1' : `você já leu ${read}`);
+  elements.introFacts.textContent = facts.join(' · ');
+}
+
+/**
+ * Quantos capítulos o livro tem (a divisão vai sempre até o último; há teste conferindo).
+ * @param {object} intro Introdução.
+ * @returns {number} Capítulos.
+ */
+function introChapterCount(intro) {
+  return intro.sections.at(-1).range.endChapter;
+}
+
+/**
+ * Escreve parágrafos, com as referências bíblicas como botões que mostram o versículo ali mesmo.
+ * @param {HTMLElement} container Onde escrever.
+ * @param {string[]} paragraphs Parágrafos.
+ * @returns {void}
+ */
+function renderIntroText(container, paragraphs) {
+  container.replaceChildren(...paragraphs.map((text) => {
+    const paragraph = document.createElement('p');
+    for (const piece of splitIntroText(text, state.books)) {
+      if (piece.type === 'text') {
+        paragraph.append(piece.text);
+        continue;
+      }
+      const button = mapElement('button', 'intro-ref', piece.text);
+      button.type = 'button';
+      button.setAttribute('aria-expanded', 'false');
+      button.addEventListener('click', () => toggleIntroPreview(button, paragraph, piece));
+      paragraph.append(button);
+    }
+    return paragraph;
+  }));
+}
+
+/**
+ * Mostra (ou esconde) o texto de uma referência logo abaixo do parágrafo, sem tirar a pessoa da
+ * introdução. Uma prévia aberta por vez.
+ * @param {HTMLButtonElement} button Referência tocada.
+ * @param {HTMLElement} paragraph Parágrafo dela.
+ * @param {object} ref Referência (splitIntroText).
+ * @returns {void}
+ */
+function toggleIntroPreview(button, paragraph, ref) {
+  const wasOpen = button.getAttribute('aria-expanded') === 'true';
+  closeIntroPreview();
+  if (wasOpen) return;
+  const { verses, more } = introPassage(introBible(), ref);
+  if (!verses.length) {
+    // A Bíblia do aparelho ainda não carregou: abre no leitor, que tem como buscar o capítulo.
+    leaveIntro(() => openVerse(ref.bookId, ref.chapter, ref.verse));
+    return;
+  }
+  const box = mapElement('div', 'intro-preview');
+  box.setAttribute('role', 'status');
+  const text = mapElement('p', 'intro-preview-text');
+  verses.forEach((verse, index) => {
+    const chapterChanged = index > 0 && verse.chapter !== verses[index - 1].chapter;
+    const number = mapElement('sup', '', chapterChanged ? `${verse.chapter}:${verse.number}` : String(verse.number));
+    text.append(number, ` ${verse.text.trim()} `);
+  });
+  if (more) text.append('…');
+  const open = mapElement('button', 'text-button intro-preview-open', more ? `Ler ${ref.text} inteiro →` : `Abrir ${ref.text} no leitor →`);
+  open.type = 'button';
+  open.addEventListener('click', () => leaveIntro(() => openVerse(ref.bookId, ref.chapter, ref.verse)));
+  box.append(mapElement('p', 'intro-preview-ref', `${ref.text} · ${versionOf(state.version).sigla}`), text, open);
+  paragraph.after(box);
+  button.setAttribute('aria-expanded', 'true');
+}
+
+/**
+ * Fecha a prévia aberta, se houver.
+ * @returns {void}
+ */
+function closeIntroPreview() {
+  elements.introBody.querySelector('.intro-preview')?.remove();
+  elements.introBody.querySelector('.intro-ref[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+}
+
+/**
+ * Divisão do livro: cada parte é um botão que abre o primeiro capítulo dela, com "Você está aqui" na
+ * parte do capítulo aberto.
+ * @param {object} intro Introdução.
+ * @param {string} bookId Livro.
+ * @returns {void}
+ */
+function renderIntroSections(intro, bookId) {
+  const total = introChapterCount(intro);
+  const current = isReadingBook(bookId) ? introSectionAt(intro.sections, state.currentChapter) : -1;
+  elements.introOutline.replaceChildren(...intro.sections.map(({ range, title }, index) => {
+    const button = mapElement('button', `intro-section${index === current ? ' is-current' : ''}`);
+    button.type = 'button';
+    button.append(mapElement('span', 'intro-section-range', introRangeLabel(range, total)), mapElement('span', 'intro-section-title', title));
+    if (index === current) {
+      button.setAttribute('aria-current', 'true');
+      button.append(mapElement('span', 'intro-section-here', 'Você está aqui'));
+    }
+    button.addEventListener('click', () => leaveIntro(() => openIntroChapter(bookId, range.chapter, range.verse)));
+    const item = document.createElement('li');
+    item.append(button);
+    return item;
+  }));
+}
+
+/**
+ * Versículos para guardar, com o texto da versão que a pessoa lê. Tocar abre no leitor, onde dá para
+ * favoritar, marcar e compartilhar.
+ * @param {object} intro Introdução.
+ * @returns {void}
+ */
+function renderIntroVerses(intro) {
+  elements.introVerses.replaceChildren(...intro.verses.map((ref) => {
+    const label = `${getBookName(ref.bookId)} ${ref.chapter}:${ref.verse}`;
+    const text = introPassage(introBible(), ref).verses[0]?.text.trim() ?? '';
+    const button = mapElement('button', 'intro-verse');
+    button.type = 'button';
+    if (text) button.append(mapElement('span', 'intro-verse-text', text));
+    button.append(mapElement('span', 'intro-verse-ref', `${label} →`));
+    button.addEventListener('click', () => leaveIntro(() => openVerse(ref.bookId, ref.chapter, ref.verse)));
+    const item = document.createElement('li');
+    item.append(button);
+    return item;
+  }));
+}
+
+/**
+ * Abre um capítulo pela introdução e leva a tela ao começo da leitura (ou ao versículo onde a parte começa).
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @param {number|null} verse Versículo onde a parte começa, ou null.
+ * @returns {Promise<void>}
+ */
+async function openIntroChapter(bookId, chapter, verse = null) {
+  if (verse > 1) {
+    await openVerse(bookId, chapter, verse);
+    return;
+  }
+  activateView('reader');
+  if (await loadChapter(bookId, chapter)) {
+    elements.readerToolbar.scrollIntoView({ behavior: 'auto', block: 'start' });
+    elements.chapterTitle.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Fecha a janela (e a do mapa, se foi por ela) para ir a outro lugar; o foco não volta para quem abriu.
+ * @param {() => unknown} action O que fazer depois de fechar.
+ * @returns {void}
+ */
+function leaveIntro(action) {
+  state.intro.opener = null;
+  elements.introDialog.close();
+  if (elements.mapBookDialog.open) elements.mapBookDialog.close();
+  action();
+}
+
+/**
+ * Botão principal: volta à leitura, se o livro já está aberto, ou abre o capítulo 1.
+ * @returns {void}
+ */
+function readFromIntro() {
+  const { bookId } = state.intro;
+  if (isReadingBook(bookId)) {
+    leaveIntro(() => {
+      activateView('reader');
+      elements.chapterTitle.focus();
+    });
+    return;
+  }
+  leaveIntro(() => openIntroChapter(bookId, 1));
+}
+
+/**
+ * Liga o botão da barra, o cartão do capítulo 1, o botão do Mapa da leitura e a janela.
+ * @returns {void}
+ */
+function initializeIntros() {
+  elements.introOpen.addEventListener('click', () => openIntro(state.currentBookId, { opener: elements.introOpen }));
+  elements.introCard.addEventListener('click', () => openIntro(state.currentBookId, { opener: elements.introCard }));
+  elements.mapBookIntro.addEventListener('click', () => openIntro(state.map.bookId, { opener: elements.mapBookIntro }));
+  elements.closeIntro.addEventListener('click', () => elements.introDialog.close());
+  elements.introRetry.addEventListener('click', () => openIntro(state.intro.bookId));
+  elements.introRead.addEventListener('click', readFromIntro);
+  for (const button of [elements.introPrevious, elements.introNext]) {
+    button.addEventListener('click', () => openIntro(button.dataset.bookId));
+  }
+  closeDialogOnBackdrop(elements.introDialog);
+  elements.introDialog.addEventListener('close', () => {
+    const { opener } = state.intro;
+    state.intro.opener = null;
+    state.intro.bookId = null;
+    if (opener?.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
   });
 }
 
@@ -12465,6 +12900,7 @@ initializeTheme();
 initializeTextSize();
 initializeVersions();
 initializeGlossary();
+initializeIntros();
 initializeSimpleMode();
 initializeReadingMode();
 initializeAsk();

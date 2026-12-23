@@ -199,8 +199,13 @@
                 <label for="chapter-select">CAPÍTULO</label>
                 <select id="chapter-select" disabled aria-label="Selecionar capítulo"></select>
               </div>
-              <!-- Ferramentas do leitor: tamanho do texto ("Aa") e setas de capítulo, sempre juntos. -->
+              <!-- Ferramentas do leitor: introdução do livro, tamanho do texto ("Aa") e setas de capítulo. -->
               <div class="reader-tools">
+                <!-- "Sobre o livro": introdução (data/introducoes.json; janela #intro-dialog). -->
+                <button id="intro-open" class="intro-open" type="button" aria-haspopup="dialog" aria-controls="intro-dialog" aria-label="Sobre o livro" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3.5 4.8V18c3.5-.3 6.5.2 8.5 1.7 2-1.5 5-2 8.5-1.7V4.8C17 4.5 14 5 12 6.5zM12 6.5v13.2"/></svg>
+                  <span>Sobre o livro</span>
+                </button>
                 <div class="text-size-control">
                   <button id="text-size-toggle" class="icon-button text-size-toggle" type="button" aria-expanded="false" aria-controls="text-size-panel" aria-label="Opções de leitura: tamanho do texto, versão da Bíblia, palavras difíceis e modo simples" title="Opções de leitura">
                     <span class="text-size-glyph-small" aria-hidden="true">A</span><span class="text-size-glyph-large" aria-hidden="true">A</span>
@@ -350,6 +355,15 @@
             <!-- Modo simples: as ações aparecem ao tocar no versículo; esta dica fica sempre à vista
                  (o CSS só mostra no modo simples e com versículos na lista). -->
             <p class="simple-hint" data-simple-only>Toque em um versículo para favoritar, marcar com cor ou compartilhar.</p>
+            <!-- Capítulo 1: convite para a introdução do livro (texto por app.mjs, renderIntroEntry). -->
+            <button id="intro-card" class="intro-card" type="button" aria-haspopup="dialog" aria-controls="intro-dialog" hidden>
+              <span class="intro-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3.5 4.8V18c3.5-.3 6.5.2 8.5 1.7 2-1.5 5-2 8.5-1.7V4.8C17 4.5 14 5 12 6.5zM12 6.5v13.2"/></svg></span>
+              <span class="intro-card-copy">
+                <span id="intro-card-title" class="intro-card-title"></span>
+                <span id="intro-card-text" class="intro-card-text"></span>
+              </span>
+              <svg class="intro-card-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
             <div id="verse-list" class="verse-list" aria-live="polite"></div>
             <!-- Fim da leitura do plano: concluir o dia, próximo capítulo do dia e o que vem amanhã. -->
             <div id="plan-day-end" class="plan-day-end" role="region" aria-labelledby="plan-day-end-title" hidden>
@@ -1319,6 +1333,66 @@
       <ol id="map-book-chapters" class="map-chapter-grid" aria-label="Capítulos do livro"></ol>
       <p class="map-book-legend"><span class="map-legend-read" aria-hidden="true"></span> lido <span class="map-legend-unread" aria-hidden="true"></span> ainda não lido</p>
       <button id="map-book-continue" class="primary-button plan-main-button" type="button"></button>
+      <button id="map-book-intro" class="text-button map-book-intro" type="button" aria-haspopup="dialog" aria-controls="intro-dialog">Sobre este livro</button>
+    </dialog>
+
+    <!-- Introdução de um livro: quem escreveu, quando, contexto, divisão, versículos... Preenchida por
+         app.mjs (renderIntro) com data/introducoes.json; regras em src/book-intros.mjs. -->
+    <dialog id="intro-dialog" class="note-dialog mood-sheet glossary-sheet intro-sheet" aria-labelledby="intro-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div class="glossary-heading-text">
+          <p id="intro-eyebrow" class="eyebrow">SOBRE O LIVRO</p>
+          <h2 id="intro-title" tabindex="-1"></h2>
+        </div>
+        <button id="close-intro" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <div id="intro-status" class="intro-status" role="status" hidden>
+        <p id="intro-status-text"></p>
+        <button id="intro-retry" class="secondary-button" type="button" hidden>Tentar de novo</button>
+      </div>
+      <div id="intro-body">
+        <p id="intro-phrase" class="intro-phrase"></p>
+        <p id="intro-facts" class="intro-facts"></p>
+        <section class="intro-block">
+          <h3>Do que trata</h3>
+          <div id="intro-summary" class="intro-text"></div>
+        </section>
+        <section class="intro-block intro-origin">
+          <h3>Quem escreveu</h3>
+          <div id="intro-author" class="intro-text"></div>
+          <h3>Quando</h3>
+          <div id="intro-date" class="intro-text"></div>
+          <h3>Para quem</h3>
+          <div id="intro-audience" class="intro-text"></div>
+        </section>
+        <section class="intro-block">
+          <h3>O que estava acontecendo</h3>
+          <div id="intro-context" class="intro-text"></div>
+        </section>
+        <section class="intro-block">
+          <h3>Como o livro está dividido</h3>
+          <ol id="intro-outline" class="intro-outline"></ol>
+        </section>
+        <section class="intro-block">
+          <h3>Versículos para guardar</h3>
+          <ul id="intro-verses" class="intro-verses"></ul>
+        </section>
+        <section class="intro-block intro-tip">
+          <h3>Para ler bem</h3>
+          <div id="intro-tip" class="intro-text"></div>
+        </section>
+        <section class="intro-block">
+          <h3>No conjunto da Bíblia</h3>
+          <div id="intro-links" class="intro-text"></div>
+        </section>
+        <p class="intro-note">As datas são aproximadas. Onde há mais de uma opinião séria, o texto diz.</p>
+        <button id="intro-read" class="primary-button intro-read" type="button"></button>
+        <nav class="intro-nav" aria-label="Introdução de outros livros">
+          <button id="intro-previous" class="text-button" type="button"></button>
+          <button id="intro-next" class="text-button" type="button"></button>
+        </nav>
+      </div>
     </dialog>
 
     <dialog id="mood-sheet" class="note-dialog mood-sheet" aria-labelledby="mood-sheet-title" aria-describedby="mood-welcome">

@@ -61,6 +61,8 @@ const APP_FILES = [
   './src/group-store.mjs',
   './src/group-api.mjs',
   './data/planos.json',
+  './data/introducoes.json',
+  './src/book-intros.mjs',
   './src/cross-refs.mjs',
   './src/highlights.mjs',
   './src/simple-mode.mjs',

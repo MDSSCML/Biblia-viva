@@ -184,6 +184,17 @@ Palavras que muita gente não entende (côvado, siclo, fariseu, éfode, propicia
 - **Valores aproximados:** as medidas mudavam com a época e o lugar; a explicação avisa. Os valores seguem os usados em dicionários e tabelas bíblicas (côvado de 45 cm, siclo de 11,4 g, efa de 22 litros, denário como um dia de trabalho).
 - **Por dentro:** textos e regras de cada palavra em `src/glossary-data.mjs`; leitura dos números, conversões, escolha do que sublinhar e procura em `src/glossary.mjs`. Testes: `test/glossario.test.mjs`.
 
+## Introdução de cada livro ("Sobre o livro")
+
+Antes de ler um livro, a pessoa vê do que ele trata, quem escreveu e em que situação. São 66 introduções curtas (cerca de 2 minutos de leitura cada), escritas para o app, sem IA e sem servidor. Funcionam sem internet.
+
+- **Onde aparece:** botão **Sobre o livro** na barra do leitor (em qualquer capítulo), cartão "Antes de ler …" no alto do capítulo 1 e **Sobre este livro** na janela do livro, no Mapa da leitura. Continua no modo simples, com letras maiores.
+- **O que mostra:** o livro numa frase; número de capítulos, tempo de leitura e quantos a pessoa já leu; do que trata; quem escreveu, quando e para quem; o que estava acontecendo; como o livro está dividido, com "Você está aqui" (tocar numa parte abre o começo dela); três versículos para guardar, no texto da versão escolhida; uma dica de leitura; e como o livro se liga ao restante da Bíblia. No fim, os livros vizinhos.
+- **Referências:** tocar numa referência do texto ("Romanos 5:12-19") mostra os versículos ali mesmo, sem sair da introdução, com um botão para abrir no leitor.
+- **Cuidado com o conteúdo:** o texto separa o que o próprio livro diz, o que é tradição e onde os estudiosos discordam (autoria e datas), e não toma partido em pontos em que as igrejas divergem.
+- **Editar um texto:** abra `data/introducoes.json`, mude o texto do livro e rode `node --test test\introducoes.test.mjs`. O teste avisa se uma referência não existe em alguma das quatro versões, se a divisão deixou um pedaço do livro de fora ou se uma aspa ficou sem par.
+- **Por dentro:** textos em `data/introducoes.json` (cerca de 120 KB, uns 40 KB na transferência); regras, com a explicação de cada campo, em `src/book-intros.mjs`; tela no bloco "Introdução de cada livro" de `src/app.mjs`.
+
 ## Trocar de aparelho
 
 Leva tudo de um aparelho para outro (celular novo, computador) com um código de 8 letras e números, sem conta e sem arquivo. Fica no rodapé, no botão **Trocar de aparelho**, e aparece quando o servidor de notificações está ligado (`workerUrl` em `src/notify-config.mjs`).
@@ -293,7 +304,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\share-card.mjs
@@ -327,6 +338,7 @@ node --check src\preferences.mjs
 node --check src\transfer-rules.mjs
 node --check src\device-transfer.mjs
 node --check notificacoes\src\transfer.mjs
+node --check src\book-intros.mjs
 node --check src\cloud-rules.mjs
 node --check src\cloud-backup.mjs
 node --check src\cloud-passkey.mjs

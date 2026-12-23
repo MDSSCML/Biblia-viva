@@ -10219,6 +10219,508 @@ button.verse-number:focus-visible {
 }
 
 /* ==========================================================================
+   Introdução de cada livro (botão #intro-open, cartão #intro-card e janela #intro-dialog;
+   lógica em app.mjs e src/book-intros.mjs, textos em data/introducoes.json).
+   O cabeçalho da janela vem de .glossary-sheet.
+   ========================================================================== */
+
+.intro-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px 0 11px;
+  border: 1px solid #d5d2c6;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--green-dark);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.intro-open:hover:not(:disabled) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.intro-open:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.intro-open svg,
+.intro-card svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.intro-open:focus-visible,
+.intro-card:focus-visible,
+.intro-ref:focus-visible,
+.intro-section:focus-visible,
+.intro-verse:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Cartão do capítulo 1. A altura mínima reserva duas linhas: a frase chega depois do capítulo. */
+.intro-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% - 3rem);
+  min-height: 84px;
+  margin: 18px 1.5rem 4px;
+  padding: 14px 16px;
+  border: 1px solid #e6dcc4;
+  border-radius: 14px;
+  background: #fbf6ea;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.intro-card[hidden] {
+  display: none;
+}
+
+.intro-card:hover {
+  border-color: #cdb98a;
+}
+
+.intro-card-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0e4c8;
+  color: #7a5a1e;
+}
+
+.intro-card-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.intro-card-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 3px;
+}
+
+.intro-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.intro-card-text {
+  color: #5a5648;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.intro-card-arrow {
+  color: #8a6d33;
+}
+
+.map-book-intro {
+  display: block;
+  min-height: 44px;
+  margin: 6px auto 0;
+  color: var(--green);
+  font-weight: 650;
+}
+
+/* Janela. No computador, um pouco mais larga: é texto para ler. */
+.intro-sheet {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.intro-sheet [hidden] {
+  display: none;
+}
+
+.intro-status {
+  padding: 28px 0 12px;
+  color: #5d6459;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.intro-phrase {
+  margin: 16px 0 0;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(19px * var(--reading-scale));
+  line-height: 1.5;
+}
+
+.intro-facts {
+  margin: 10px 0 0;
+  color: #6a6f62;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.intro-block {
+  margin-top: 24px;
+}
+
+.intro-block h3 {
+  margin: 0 0 6px;
+  color: var(--green-dark);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.intro-text p {
+  margin: 0;
+  color: var(--ink);
+  font-size: calc(16px * var(--reading-scale));
+  line-height: 1.6;
+}
+
+.intro-text p + p,
+.intro-text .intro-preview + p {
+  margin-top: 10px;
+}
+
+.intro-origin {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #faf8f1;
+}
+
+.intro-origin h3:not(:first-child) {
+  margin-top: 14px;
+}
+
+.intro-tip {
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  background: var(--green-soft);
+}
+
+/* Referência no meio do texto: o toque mostra o versículo logo abaixo do parágrafo. */
+.intro-ref {
+  display: inline;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.intro-ref:hover,
+.intro-ref[aria-expanded="true"] {
+  background: var(--green-soft);
+}
+
+.intro-tip .intro-ref:hover,
+.intro-tip .intro-ref[aria-expanded="true"] {
+  background: rgba(53, 93, 75, 0.14);
+}
+
+.intro-preview {
+  margin: 10px 0 4px;
+  padding: 12px 14px 6px;
+  border: 1px solid #d4e2d6;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.intro-text .intro-preview-ref {
+  color: #5d6459;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.intro-text .intro-preview-text {
+  margin-top: 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(16.5px * var(--reading-scale));
+}
+
+.intro-preview sup {
+  color: #8a6d33;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 0.66em;
+  line-height: 0;
+}
+
+.intro-preview-open {
+  min-height: 40px;
+  padding-right: 0;
+  padding-left: 0;
+  color: var(--green);
+  font-weight: 650;
+}
+
+/* Divisão do livro. */
+.intro-outline,
+.intro-verses {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intro-section,
+.intro-verse {
+  display: grid;
+  width: 100%;
+  min-height: 52px;
+  align-content: center;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.intro-section:hover,
+.intro-verse:hover {
+  border-color: var(--green);
+}
+
+.intro-section-range {
+  color: #6a6f62;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.intro-section-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.intro-section.is-current {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.intro-section-here {
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.intro-verse {
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.intro-verse-text {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(16.5px * var(--reading-scale));
+  line-height: 1.55;
+}
+
+.intro-verse-ref {
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.intro-note {
+  margin: 22px 0 0;
+  color: #6a6f62;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.intro-read {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+}
+
+.intro-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.intro-nav .text-button {
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 650;
+}
+
+/* Sem livro anterior (Gênesis), o próximo continua à direita. */
+#intro-next {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  /* No celular, a linha de baixo da barra: "Sobre o livro" à esquerda, "Aa" e setas à direita. */
+  .reader-tools {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    margin-left: 0;
+  }
+
+  .intro-open {
+    min-height: 44px;
+    margin-right: auto;
+  }
+
+  .intro-card {
+    width: calc(100% - 32px);
+    margin: 14px 16px 4px;
+  }
+
+  .intro-sheet {
+    width: 100%;
+  }
+}
+
+@media (max-width: 340px) {
+  /* Telas bem estreitas: "Sobre o livro" ganha a própria linha, e a seta não sai da barra. */
+  .reader-tools {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* Modo simples: letras maiores. */
+:root[data-simple="on"] .intro-open,
+:root[data-simple="on"] .intro-card-text {
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .intro-card-title,
+:root[data-simple="on"] .intro-block h3,
+:root[data-simple="on"] .intro-section-title {
+  font-size: 17px;
+}
+
+:root[data-simple="on"] .intro-text p {
+  font-size: calc(18px * var(--reading-scale));
+}
+
+:root[data-simple="on"] .intro-section-range,
+:root[data-simple="on"] .intro-section-here,
+:root[data-simple="on"] .intro-facts,
+:root[data-simple="on"] .intro-note,
+:root[data-simple="on"] .intro-verse-ref {
+  font-size: 15px;
+}
+
+/* Modo noturno. */
+:root[data-theme="dark"] .intro-open {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .intro-open:hover:not(:disabled) {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .intro-card {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .intro-card-icon {
+  background: #3a311f;
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .intro-card-text {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .intro-card-arrow,
+:root[data-theme="dark"] .intro-preview sup {
+  color: var(--night-warm-ink);
+}
+
+:root[data-theme="dark"] .intro-phrase,
+:root[data-theme="dark"] .intro-verse,
+:root[data-theme="dark"] .intro-section {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .intro-text p {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .intro-facts,
+:root[data-theme="dark"] .intro-note,
+:root[data-theme="dark"] .intro-status,
+:root[data-theme="dark"] .intro-section-range,
+:root[data-theme="dark"] .intro-text .intro-preview-ref {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .intro-block h3,
+:root[data-theme="dark"] .intro-ref,
+:root[data-theme="dark"] .intro-preview-open,
+:root[data-theme="dark"] .intro-section-here,
+:root[data-theme="dark"] .intro-verse-ref,
+:root[data-theme="dark"] .intro-nav .text-button,
+:root[data-theme="dark"] .map-book-intro {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .intro-origin,
+:root[data-theme="dark"] .intro-section,
+:root[data-theme="dark"] .intro-verse,
+:root[data-theme="dark"] .intro-preview {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .intro-tip,
+:root[data-theme="dark"] .intro-section.is-current {
+  background: #25332b;
+}
+
+:root[data-theme="dark"] .intro-section.is-current {
+  border-color: var(--night-fill-hover);
+}
+
+:root[data-theme="dark"] .intro-ref:hover,
+:root[data-theme="dark"] .intro-ref[aria-expanded="true"] {
+  background: rgba(169, 201, 177, 0.16);
+}
+
+/* ==========================================================================
    Versões da Bíblia (janela #version-dialog; lógica em app.mjs e src/bible-versions.mjs)
    ========================================================================== */
 
