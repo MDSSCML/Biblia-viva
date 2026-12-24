@@ -78,6 +78,25 @@ export function countWords(text) {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
+/** Títulos das 22 estrofes do Salmo 119 (letras hebraicas), que no arquivo da BPM vêm grudados no versículo. */
+const PSALM_119_HEADINGS = /\s+(?:ÁLEFE?|BETE?|GU?[IÍ]MEL|D[AÁ]LETE?|H[EÊ]|VAU|ZAIN|HETE?|TETE?|IODE?|CAFE?|L[AÂ]MEDE?|MEME?|NUM|S[AÂ]MEQUE|AIM|P[EÊ]|TSADE|COFE|RESHE?|SIN E SHIN|TAU)$/;
+
+/**
+ * Tira do texto da BPM o que não é Bíblia. O arquivo da tradução (e o da Bíblia online, que vem da mesma
+ * fonte) traz, no fim de alguns versículos, sobras do trabalho de tradução: a frase "Aqui está a tradução
+ * do texto... formatação USFM:" (Lucas 7:50, Números 13:33, Jeremias 1:19, Lamentações 2:22), marcas "```"
+ * e os títulos das estrofes do Salmo 119. Nenhuma palavra do versículo muda.
+ * @param {string} text Texto do versículo ou de um pedaço dele.
+ * @returns {string} Texto sem as sobras.
+ */
+export function stripStrayText(text) {
+  return String(text ?? '')
+    .replace(/\s*Aqui está a tradução\b[^:]*USFM[^:]*:/g, '')
+    .replace(/\s*```(?:usfm)?/g, '')
+    .trimEnd()
+    .replace(PSALM_119_HEADINGS, '');
+}
+
 /**
  * Junta os pedaços de um versículo lidos do XML (com e sem <wj>) do mesmo jeito que o leitor
  * junta o texto: espaços repetidos viram um só e as pontas ficam sem espaço.
@@ -104,10 +123,10 @@ export function normalizeParts(rawParts) {
       parts.push({ text, jesus });
     }
   }
-  // Tira o espaço do fim do versículo (e partes que ficarem vazias).
+  // Tira as sobras e o espaço do fim do versículo (e partes que ficarem vazias).
   while (parts.length) {
     const last = parts.at(-1);
-    last.text = last.text.trimEnd();
+    last.text = stripStrayText(last.text);
     if (last.text) {
       break;
     }

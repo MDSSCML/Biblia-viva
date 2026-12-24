@@ -48,6 +48,10 @@ const APP_FILES = [
   './assets/paisagem-diaria.jpg',
   './src/offline-bible.mjs',
   './src/install.mjs',
+  './src/moment.mjs',
+  './src/moment-texts.mjs',
+  './src/moment-learning.mjs',
+  './src/daily-word.mjs',
   './src/notify.mjs',
   './src/notify-config.mjs',
   './data/versiculos-notificacao.json',
@@ -117,9 +121,20 @@ async function readAppJson(url) {
   }
 }
 
-/** Versículo do dia, ou null. */
+/*
+ * Quando o momento já aprendeu com a pessoa, o app deixa marcados os versículos dos próximos dias (chave
+ * "momento" do IndexedDB, só dias e versículos, sem nenhum assunto; ver src/moment-learning.mjs). Assim a
+ * notificação mostra o mesmo versículo que ela vai encontrar ao abrir o app.
+ */
+const AGENDA_DB_KEY = 'momento';
+
+/** Versículo do dia: o que o app marcou para hoje ou, sem agenda, o da lista comum. Sem lista: null. */
 async function dailyVerse() {
-  return pickDailyVerse(await readAppJson(NOTIFY_VERSES), new Date());
+  const [list, agenda] = await Promise.all([readAppJson(NOTIFY_VERSES), readStateKey(AGENDA_DB_KEY)]);
+  const today = new Date();
+  const code = agenda && agenda.dias && agenda.dias[localDateKey(today)];
+  const planned = code && Array.isArray(list) ? list.find((item) => item.code === code) : null;
+  return planned || pickDailyVerse(list, today);
 }
 
 /* ---------- Plano de leitura na notificação ----------

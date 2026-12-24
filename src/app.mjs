@@ -3,14 +3,12 @@ import './devtools-guard.mjs';
 import {
   createBackup,
   bibleTopics,
-  advanceDailyVerseWithLock,
   formatVerseForSharing,
   findBookByName,
   normalizeText,
   parseWordQuery,
   persistSnapshot,
   prepareBibleSearch,
-  prepareDailyCorpus,
   searchBible,
   searchBibleByTerms,
   shareVerseContent,
@@ -18,6 +16,48 @@ import {
   validateBackup,
   wordForms,
 } from './bible-core.mjs';
+// "Seu momento de hoje": passos, textos por tema e o versículo do dia.
+import {
+  MOMENT_STEPS,
+  MOMENT_STORAGE_KEY,
+  greeting,
+  momentTexts,
+  momentVerse,
+  moveStep,
+  passageReference,
+  readMoment,
+  tidyVerse,
+} from './moment.mjs';
+// O momento aprende com os assuntos que a pessoa procura (só neste aparelho).
+import {
+  AGENDA_DB_KEY,
+  EMOTION_SUBJECTS,
+  LEARNING_KEY,
+  SIGNAL,
+  SUBJECTS,
+  TOPIC_SUBJECTS,
+  addSignal,
+  emptyLearning,
+  forgetSubject,
+  momentFor,
+  normalizeLearning,
+  notificationAgenda,
+  planAgenda,
+  setLearning,
+  strongSubjects,
+  subjectsInText,
+  themeTurn,
+} from './moment-learning.mjs';
+// "Palavra do dia": sorteio na Bíblia inteira, com a frase completa.
+import {
+  DAILY_WORD_KEY,
+  OLD_DAILY_KEY,
+  dailyWordWithoutStorage,
+  drawDailyWord,
+  migrateOldDraw,
+  sentencePassages,
+  wordVerse,
+} from './daily-word.mjs';
 import { createStudyShareCard, createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
@@ -319,6 +359,7 @@ import {
   READING_MODE_STORAGE_KEY,
   analyzeChapter,
   normalizeParts,
+  stripStrayText,
   resolveReadingMode,
   sameScriptureText,
 } from './conversation.mjs';
@@ -326,7 +367,8 @@ import {
 const API_BASE = 'https://bible-api.com';
 const TRANSLATION = 'bpm';
 const DATA_STORAGE_KEY = 'biblia-viva:data';
-const DAILY_STORAGE_KEY = 'biblia-viva:daily-v2';
+// Versículos do dia, os mesmos da notificação (feitos por tools/gerar-versiculos-notificacao.mjs).
+const DAILY_VERSES_URL = './data/versiculos-notificacao.json';
 // Sorteio do "Como você está hoje?": versículos já mostrados, frase e oração da última vez.
 const MOOD_STORAGE_KEY = 'biblia-viva:mood-v1';
 // Ofensiva de leitura (dias seguidos e congelamentos), separada do backup de favoritos e anotações.
@@ -466,11 +508,78 @@ const elements = {
   topicResultsSummary: document.querySelector('#topic-results-summary'),
   topicResultsList: document.querySelector('#topic-results-list'),
   topicLoadMore: document.querySelector('#topic-load-more'),
+  // Página "Hoje": cumprimento, cartão do momento e atalhos.
+  todayHeading: document.querySelector('#today-heading'),
+  todayContinue: document.querySelector('#today-continue'),
+  todayContinueTitle: document.querySelector('#today-continue-title'),
+  todayContinueText: document.querySelector('#today-continue-text'),
+  todayPlan: document.querySelector('#today-plan'),
+  todayPlanTitle: document.querySelector('#today-plan-title'),
+  todayPlanText: document.querySelector('#today-plan-text'),
+  todayGroup: document.querySelector('#today-group'),
+  todayGroupTitle: document.querySelector('#today-group-title'),
+  todayGroupText: document.querySelector('#today-group-text'),
+  todayMood: document.querySelector('#today-mood'),
+  moodCheck: document.querySelector('#mood-check'),
+  todaySearch: document.querySelector('#today-search'),
+  // Palavra do dia (sorteio na Bíblia inteira): a linha e o que ela abre.
+  todayWord: document.querySelector('#today-word'),
+  todayWordText: document.querySelector('#today-word-text'),
+  wordPanel: document.querySelector('#word-panel'),
+  wordText: document.querySelector('#word-text'),
+  wordReference: document.querySelector('#word-reference'),
+  wordRead: document.querySelector('#word-read'),
+  wordFavorite: document.querySelector('#word-favorite'),
+  wordShare: document.querySelector('#word-share'),
+  wordStudy: document.querySelector('#word-study'),
+  brandLink: document.querySelector('#brand-link'),
   dailyDate: document.querySelector('#daily-verse-date'),
   dailyClock: document.querySelector('#daily-verse-clock'),
+  dailyTitle: document.querySelector('#daily-verse-title'),
   dailyText: document.querySelector('#daily-verse-text'),
   dailyReference: document.querySelector('#daily-verse-reference'),
-  dailyActions: document.querySelector('#daily-verse-actions'),
+  momentCard: document.querySelector('#moment-card'),
+  momentIntro: document.querySelector('#moment-intro'),
+  momentStart: document.querySelector('#moment-start'),
+  momentDone: document.querySelector('#moment-done'),
+  momentAgain: document.querySelector('#moment-again'),
+  momentWhy: document.querySelector('#moment-why'),
+  // Janela "Como o momento é escolhido".
+  learnDialog: document.querySelector('#learn-dialog'),
+  learnClose: document.querySelector('#learn-close'),
+  learnSwitch: document.querySelector('#learn-switch'),
+  learnState: document.querySelector('#learn-state'),
+  learnEmpty: document.querySelector('#learn-empty'),
+  learnList: document.querySelector('#learn-list'),
+  learnClear: document.querySelector('#learn-clear'),
+  // Janela "Seu momento de hoje".
+  momentDialog: document.querySelector('#moment-dialog'),
+  momentBody: document.querySelector('#moment-body'),
+  momentBack: document.querySelector('#moment-back'),
+  momentClose: document.querySelector('#moment-close'),
+  momentProgress: document.querySelector('#moment-progress'),
+  momentBreath: document.querySelector('#moment-breath'),
+  momentVerse: document.querySelector('#moment-verse'),
+  momentReference: document.querySelector('#moment-reference'),
+  momentPassageTitle: document.querySelector('#moment-passage-title'),
+  momentPassageListen: document.querySelector('#moment-passage-listen'),
+  momentContext: document.querySelector('#moment-context'),
+  momentPassage: document.querySelector('#moment-passage'),
+  momentWord: document.querySelector('#moment-word'),
+  momentWordListen: document.querySelector('#moment-word-listen'),
+  momentQuestion: document.querySelector('#moment-question'),
+  momentHint: document.querySelector('#moment-hint'),
+  momentNote: document.querySelector('#moment-note'),
+  momentNoteInfo: document.querySelector('#moment-note-info'),
+  momentPrayer: document.querySelector('#moment-prayer'),
+  momentPrayerListen: document.querySelector('#moment-prayer-listen'),
+  momentBlessing: document.querySelector('#moment-blessing'),
+  momentStreakTitle: document.querySelector('#moment-streak-title'),
+  momentStreakWeek: document.querySelector('#moment-streak-week'),
+  momentShareVerse: document.querySelector('#moment-share-verse'),
+  momentShare: document.querySelector('#moment-share'),
+  momentNext: document.querySelector('#moment-next'),
+  momentMore: document.querySelector('#moment-more'),
   dailyRead: document.querySelector('#daily-read'),
   dailyFavorite: document.querySelector('#daily-favorite'),
   dailyShare: document.querySelector('#daily-share'),
@@ -698,7 +807,6 @@ const elements = {
   cloudDoneText: document.querySelector('#cloud-done-text'),
   cloudDoneAction: document.querySelector('#cloud-done-action'),
   // Planos de leitura.
-  planHome: document.querySelector('#plan-home'),
   plansCatalog: document.querySelector('#plans-catalog'),
   plansCurrent: document.querySelector('#plans-current'),
   plansLoading: document.querySelector('#plans-loading'),
@@ -978,12 +1086,34 @@ const state = {
   globalSearch: null,
   topicSearch: null,
   selectedTopicId: null,
-  dailyCorpus: null,
+  // Versículo do dia: lista (data/versiculos-notificacao.json), o registro de hoje e ele no formato dos
+  // favoritos e anotações.
+  dailyList: null,
+  dailyLoading: false,
+  dailyItem: null,
   dailyVerse: null,
   dailyTimer: null,
-  dailyUpdateVersion: 0,
-  dailyStorageRemoved: false,
-  activeView: 'reader',
+  // O versículo de hoje foi escolhido pelos assuntos que a pessoa procura?
+  dailyMine: false,
+  // Assuntos aprendidos e agenda dos próximos dias (src/moment-learning.mjs).
+  learning: emptyLearning(),
+  // true: o navegador não deixou guardar; vale o que está na memória até fechar a página.
+  learningUnsaved: false,
+  // Última busca que contou, para a mesma busca repetida não contar de novo.
+  lastLearnedSearch: '',
+  // Palavra do dia: passagens da Bíblia inteira, a de hoje e o dia dela.
+  wordPassages: null,
+  word: null,
+  wordDay: null,
+  // Momento aberto na janela: { item, verse, word, prayer, step, noteFailed }.
+  moment: null,
+  // Andamento de hoje quando o navegador não deixa guardar (vale só enquanto a página está aberta).
+  momentProgress: null,
+  activeView: 'today',
+  // Dia do versículo que está no cartão ("AAAA-MM-DD").
+  dailyDay: null,
+  // Onde a leitura estava na tela, para voltar ao mesmo ponto pelo menu.
+  readerScroll: 0,
   focusedVerse: null,
   noteTarget: null,
   shareVerse: null,
@@ -1215,109 +1345,690 @@ function initializeStickyReader() {
 }
 
 /**
- * Carrega as passagens diárias do corpus local, independentemente da API do leitor.
+ * Prepara a página "Hoje": data, cumprimento e o versículo do momento (o mesmo da notificação).
  * @returns {Promise<void>}
  */
 async function initializeDailyVerse() {
   updateDailyVerse();
-  try {
-    const books = await getLocalCorpus();
-    const verses = books.flatMap((book) => book.chapters.flatMap((chapter) => chapter.verses.map((verse) => ({
-      bookId: book.id, bookName: book.name, chapter: chapter.chapter, ...verse,
-    }))));
-    state.dailyCorpus = prepareDailyCorpus(verses);
-    updateDailyVerse();
-  } catch (error) {
-    console.error('[bible] Não foi possível carregar o versículo do dia.', error);
-    elements.dailyText.textContent = 'Não foi possível carregar o versículo do dia. Verifique o corpus local e atualize a página.';
-    elements.dailyActions.hidden = true;
-  }
+  await loadDailyVerses();
 }
 
 /**
- * Apresenta a data e a hora locais, inclusive quando a passagem está indisponível.
+ * Lê a lista de versículos do dia. Se falhar, tenta de novo quando a pessoa voltar ao app.
+ * @returns {Promise<void>}
+ */
+async function loadDailyVerses() {
+  if (state.dailyList || state.dailyLoading) return;
+  state.dailyLoading = true;
+  try {
+    const response = await fetch(DAILY_VERSES_URL);
+    if (!response.ok) throw new Error(`A lista de versículos do dia respondeu com erro (${response.status}).`);
+    const list = await response.json();
+    if (!Array.isArray(list) || list.length === 0) throw new Error('A lista de versículos do dia está vazia.');
+    state.dailyList = list;
+  } catch (error) {
+    console.error('[hoje] Não foi possível carregar o versículo do dia.', error);
+  } finally {
+    state.dailyLoading = false;
+  }
+  updateDailyVerse();
+  renderMomentCard();
+  // Agora dá para saber se o momento de hoje já foi feito (entra na conta do convite).
+  renderNotify();
+}
+
+/**
+ * Data e hora locais no cartão e o cumprimento da página.
  * @param {Date} now Instante atual do dispositivo.
  * @returns {void}
  */
 function renderDailyDateTime(now) {
-  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
-  elements.dailyDate.textContent = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-  elements.dailyDate.dateTime = date;
+  const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  elements.dailyDate.textContent = `${date.charAt(0).toUpperCase()}${date.slice(1)}`;
+  elements.dailyDate.dateTime = dateKey(now);
   elements.dailyClock.textContent = time;
   elements.dailyClock.dateTime = time;
+  elements.todayHeading.textContent = `${greeting(now)}.`;
 }
 
 /**
- * Atualiza a passagem na mudança de data local e agenda uma nova verificação.
- * @returns {Promise<void>}
+ * Atualiza o relógio e, na virada do dia, o versículo. Agenda a próxima conferência.
+ * @returns {void}
  */
-async function updateDailyVerse() {
-  const version = ++state.dailyUpdateVersion;
+function updateDailyVerse() {
+  const now = new Date();
+  // Passou da meia-noite com o app aberto: confere a ofensiva do novo dia.
+  if (state.streak && dateKey(now) !== state.streakDay) {
+    refreshStreak({ announce: true });
+  }
+  renderDailyDateTime(now);
+  const day = dateKey(now);
+  if (state.dailyList && day !== state.dailyDay) {
+    // Dia novo: marca o versículo de hoje e refaz os próximos com o que se sabe da pessoa.
+    changeLearning((learning) => learning);
+    const { item, mine } = momentFor(state.learning, state.dailyList, day);
+    state.dailyItem = item;
+    state.dailyMine = mine;
+    state.dailyDay = day;
+    state.dailyVerse = momentVerse(item);
+    renderMomentCard();
+  }
+  updateDailyWord();
+  window.clearTimeout(state.dailyTimer);
+  // Alinha ao minuto do relógio; a troca do dia acontece na primeira conferência depois da meia-noite.
+  const nextMinute = 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 50;
+  state.dailyTimer = window.setTimeout(updateDailyVerse, nextMinute);
+}
+
+/* ---------- O momento aprende com a pessoa ----------
+ * Regras e privacidade em src/moment-learning.mjs. Aqui: ler e guardar neste aparelho, avisar o sw.js da
+ * agenda (sem nenhum assunto) e a janela em que a pessoa vê, apaga ou desliga.
+ */
+
+/**
+ * Lê o que está guardado (outra aba pode ter mudado) ou, se o navegador não guarda, o que está na memória.
+ * @returns {object} Estado (normalizeLearning).
+ */
+function readLearning() {
+  if (state.learningUnsaved) return state.learning;
   try {
-    // Passou da meia-noite com o app aberto: confere a ofensiva do novo dia.
-    if (state.streak && dateKey(new Date()) !== state.streakDay) {
-      refreshStreak({ announce: true });
-    }
-    renderDailyDateTime(new Date());
-    if (!state.dailyCorpus) {
-      return;
-    }
-    const { result, now } = await advanceDailyVerseWithLock(navigator.locks, () => {
-      if (state.dailyStorageRemoved) {
-        throw new Error('O histórico diário foi removido em outra aba.');
-      }
-      return localStorage;
-    }, DAILY_STORAGE_KEY, state.dailyCorpus);
-    if (version !== state.dailyUpdateVersion) {
-      return;
-    }
-    state.dailyVerse = result.verse;
-    renderDailyDateTime(now);
-    if (result.exhausted) {
-      elements.dailyText.textContent = 'O acervo diário foi esgotado. Nenhuma referência será repetida automaticamente.';
-      elements.dailyReference.textContent = '';
-      elements.dailyActions.hidden = true;
-    } else {
-      elements.dailyText.textContent = `“${state.dailyVerse.text}”`;
-      elements.dailyReference.textContent = `${state.dailyVerse.bookName} ${state.dailyVerse.chapter}:${state.dailyVerse.number} · BPM`;
-      elements.dailyActions.hidden = false;
-      renderDailyFavorite();
-    }
+    return normalizeLearning(JSON.parse(localStorage.getItem(LEARNING_KEY) || 'null'));
   } catch (error) {
-    if (version !== state.dailyUpdateVersion) {
-      return;
-    }
-    console.error('[daily] Não foi possível manter o histórico diário.', error);
-    state.dailyVerse = null;
-    elements.dailyText.textContent = `Não foi possível garantir a seleção sem repetição: ${error.message || 'falha no armazenamento local.'}`;
-    elements.dailyReference.textContent = '';
-    elements.dailyActions.hidden = true;
-  } finally {
-    if (version === state.dailyUpdateVersion) {
-      window.clearTimeout(state.dailyTimer);
-      const now = new Date();
-      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      const nextMinute = 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 50;
-      // Alinha o relógio ao minuto e mantém a troca de versículo na virada do dia.
-      state.dailyTimer = window.setTimeout(updateDailyVerse, Math.min(nextMidnight.getTime() - now.getTime() + 50, nextMinute));
-    }
+    console.warn('[momento] Assuntos guardados ignorados.', error);
+    return state.learning;
   }
 }
 
 /**
- * Sincroniza o botão diário com os favoritos persistidos.
+ * Muda o que foi aprendido, refaz a agenda e guarda.
+ * @param {(learning: object) => object} change Recebe o estado atual e devolve o novo.
+ * @returns {void}
+ */
+function changeLearning(change) {
+  const before = readLearning();
+  const changed = change(before);
+  const next = state.dailyList ? planAgenda(changed, state.dailyList, dateKey(new Date())) : changed;
+  state.learning = next;
+  if (next === before) return;
+  try {
+    localStorage.setItem(LEARNING_KEY, JSON.stringify(next));
+    state.learningUnsaved = false;
+  } catch (error) {
+    console.warn('[momento] O navegador não deixou guardar os assuntos.', error);
+    state.learningUnsaved = true;
+    return;
+  }
+  // A notificação lê a agenda no IndexedDB: o versículo de lá e o do app são sempre o mesmo.
+  writeDbKey(AGENDA_DB_KEY, notificationAgenda(next));
+}
+
+/**
+ * Conta um sinal: busca, tema, carinha ou favorito. O texto digitado não é guardado, só o assunto.
+ * @param {string[]} subjects Assuntos (chaves de SUBJECTS).
+ * @param {number} weight Quanto vale (SIGNAL).
+ * @returns {void}
+ */
+function learnFrom(subjects, weight) {
+  if (!subjects?.length) return;
+  changeLearning((learning) => (learning.on ? addSignal(learning, subjects, weight, dateKey(new Date())) : learning));
+}
+
+/**
+ * Busca por palavra: descobre o assunto. A mesma busca repetida em seguida conta uma vez só.
+ * @param {string} query Texto da busca.
+ * @returns {void}
+ */
+function learnFromSearch(query) {
+  if (query === state.lastLearnedSearch) return;
+  state.lastLearnedSearch = query;
+  learnFrom(subjectsInText(query), SIGNAL.search);
+}
+
+/**
+ * Favorito novo: os assuntos do versículo, se ele está na lista do momento, ou os das palavras dele.
+ * @param {string} bookId Livro.
+ * @param {number} chapter Capítulo.
+ * @param {number} number Versículo.
+ * @param {string} text Texto.
+ * @returns {void}
+ */
+function learnFromFavorite(bookId, chapter, number, text) {
+  const listed = state.dailyList?.find(({ code, end }) => {
+    const [itemBook, itemChapter, first] = code.split('.');
+    return itemBook === bookId && Number(itemChapter) === chapter && number >= Number(first) && number <= (end ?? Number(first));
+  });
+  learnFrom(listed ? listed.subjects.slice(0, 2) : subjectsInText(text, 2), SIGNAL.favorite);
+}
+
+/** Abre a janela "Como o momento é escolhido". */
+function openLearnDialog() {
+  renderLearnDialog();
+  if (!elements.learnDialog.open) elements.learnDialog.showModal();
+}
+
+/**
+ * Preenche a janela: ligado ou não e os assuntos percebidos, cada um com o botão de tirar.
+ * @returns {void}
+ */
+function renderLearnDialog() {
+  const { on } = state.learning;
+  const subjects = strongSubjects(state.learning, dateKey(new Date()));
+  elements.learnSwitch.setAttribute('aria-checked', String(on));
+  elements.learnState.textContent = on ? 'Ligado' : 'Desligado';
+  elements.learnEmpty.hidden = subjects.length > 0;
+  elements.learnClear.hidden = Object.keys(state.learning.scores).length === 0;
+  elements.learnList.replaceChildren(...subjects.map(({ subject }) => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = SUBJECTS[subject];
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'text-button';
+    remove.textContent = 'Tirar';
+    remove.setAttribute('aria-label', `Tirar o assunto ${SUBJECTS[subject]}`);
+    remove.addEventListener('click', () => {
+      changeLearning((learning) => forgetSubject(learning, subject, dateKey(new Date())));
+      renderLearnDialog();
+      // O botão some junto com a linha: o foco vai para a chave, e não para o começo da página.
+      elements.learnSwitch.focus();
+    });
+    row.append(name, remove);
+    return row;
+  }));
+}
+
+/** Liga os botões da janela "Como o momento é escolhido". */
+function bindLearnEvents() {
+  elements.momentWhy.addEventListener('click', openLearnDialog);
+  elements.learnClose.addEventListener('click', () => elements.learnDialog.close());
+  elements.learnSwitch.addEventListener('click', () => {
+    changeLearning((learning) => setLearning(learning, !learning.on, dateKey(new Date())));
+    renderLearnDialog();
+  });
+  elements.learnClear.addEventListener('click', () => {
+    changeLearning((learning) => forgetSubject(learning, null, dateKey(new Date())));
+    state.lastLearnedSearch = '';
+    renderLearnDialog();
+    elements.learnSwitch.focus();
+  });
+}
+
+/* ---------- "Palavra do dia" ----------
+ * Uma passagem por dia sorteada da Bíblia inteira, sem repetir e com a frase completa (src/daily-word.mjs).
+ */
+
+/**
+ * Prepara as passagens depois que a Bíblia do aparelho foi lida (não lê o arquivo de novo) e mostra a de hoje.
+ * @returns {void}
+ */
+function prepareDailyWord() {
+  if (state.wordPassages) return;
+  if (!state.bpmBooks.length) {
+    // Sem a Bíblia no aparelho não há sorteio: a linha some, e o resto da página continua.
+    elements.todayWord.hidden = true;
+    return;
+  }
+  state.wordPassages = sentencePassages(state.bpmBooks);
+  updateDailyWord();
+}
+
+/**
+ * Passagem de hoje: a guardada ou, em um dia novo, a próxima do sorteio.
+ * @returns {void}
+ */
+function updateDailyWord() {
+  const now = new Date();
+  const today = dateKey(now);
+  if (!state.wordPassages?.length || state.wordDay === today) return;
+  let passage;
+  try {
+    let saved = JSON.parse(localStorage.getItem(DAILY_WORD_KEY) || 'null');
+    // Primeira vez nesta versão: o que já saiu no sorteio antigo não volta a sair.
+    const old = saved ? null : localStorage.getItem(OLD_DAILY_KEY);
+    if (old) saved = migrateOldWord(old);
+    const drawn = drawDailyWord(saved, state.wordPassages, today);
+    localStorage.setItem(DAILY_WORD_KEY, JSON.stringify(drawn.state));
+    // Só depois de guardar o novo: a lista antiga tem os 31 mil versículos e ocupa espaço.
+    if (old) localStorage.removeItem(OLD_DAILY_KEY);
+    passage = drawn.passage;
+  } catch (error) {
+    console.warn('[palavra] O navegador não deixou guardar o sorteio; vale só para hoje.', error);
+    passage = dailyWordWithoutStorage(state.wordPassages, now);
+  }
+  state.wordDay = today;
+  state.word = wordVerse(passage);
+  renderDailyWord();
+}
+
+/**
+ * Lê o sorteio da versão anterior do app.
+ * @param {string} raw Texto guardado.
+ * @returns {object|null} Estado no formato novo.
+ */
+function migrateOldWord(raw) {
+  try {
+    const keys = state.bpmBooks.flatMap((book) => book.chapters.flatMap(({ chapter, verses }) => verses.map(({ number }) => makeVerseKey(book.id, chapter, number))));
+    return migrateOldDraw(JSON.parse(raw), state.wordPassages, keys, Math.floor(Math.random() * 2 ** 31));
+  } catch (error) {
+    console.warn('[palavra] Sorteio antigo ignorado.', error);
+    return null;
+  }
+}
+
+/** Linha da página "Hoje" e o trecho que ela abre. */
+function renderDailyWord() {
+  const reference = verseReference(state.word);
+  elements.todayWord.disabled = false;
+  elements.todayWordText.textContent = `${reference} · sorteada da Bíblia inteira`;
+  elements.wordText.textContent = quoteVerse(state.word.text);
+  elements.wordReference.textContent = `${reference} · BPM`;
+  renderPassageFavorite(elements.wordFavorite, state.word, 'a palavra do dia');
+}
+
+/**
+ * Referência na tela: "Mateus 26:6–7".
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number}} verse Versículo ou trecho.
+ * @returns {string} Referência.
+ */
+function verseReference({ bookName, chapter, number, endNumber }) {
+  return `${bookName} ${chapter}:${number}${endNumber ? `–${endNumber}` : ''}`;
+}
+
+/**
+ * Texto entre aspas. Se ele já traz uma fala entre aspas, fica como está (aspas dentro de aspas confundem).
+ * @param {string} text Texto.
+ * @returns {string} Texto com aspas.
+ */
+function quoteVerse(text) {
+  const tidy = tidyVerse(text);
+  return /[“‘]/.test(tidy) ? tidy : `“${tidy}”`;
+}
+
+/** Abre o estudo por IA do trecho, a partir do versículo principal (o mais longo dele). */
+function openPassageStudy({ bookId, bookName, chapter, verses }) {
+  const verse = verses.reduce((longest, item) => (item.text.length > longest.text.length ? item : longest));
+  openStudy({ bookId, bookName, chapter, verse });
+}
+
+/** Liga a linha e os botões da Palavra do dia. */
+function bindWordEvents() {
+  elements.todayWord.addEventListener('click', () => {
+    elements.wordPanel.hidden = !elements.wordPanel.hidden;
+    elements.todayWord.setAttribute('aria-expanded', String(!elements.wordPanel.hidden));
+  });
+  elements.wordRead.addEventListener('click', () => openDailyChapter(state.word));
+  elements.wordFavorite.addEventListener('click', () => toggleFavoritePassage(state.word));
+  elements.wordShare.addEventListener('click', () => shareVerse(state.word));
+  elements.wordStudy.addEventListener('click', () => openPassageStudy(state.word));
+}
+
+/* ---------- "Seu momento de hoje" ----------
+ * Cinco passos em volta do versículo do dia (regras e textos em src/moment.mjs), um por tela.
+ * Não usa IA nem internet. O "Amém" conta o dia na ofensiva, mas não marca capítulo como lido:
+ * o trecho é só uma parte dele.
+ */
+
+/**
+ * Andamento de hoje.
+ * @returns {{day: string, code: string, step: string, done: boolean}} Andamento.
+ */
+function getMomentProgress() {
+  const day = dateKey(new Date());
+  const code = state.dailyItem?.code ?? '';
+  let saved = state.momentProgress;
+  try {
+    saved = JSON.parse(localStorage.getItem(MOMENT_STORAGE_KEY) || 'null') ?? saved;
+  } catch (error) {
+    console.warn('[momento] Andamento guardado ignorado.', error);
+  }
+  return readMoment(saved, day, code);
+}
+
+/**
+ * Guarda o andamento de hoje. Depois do "Amém", rever o momento não desfaz o "feito".
+ * @param {{step?: string, done?: boolean}} change O que mudou.
+ * @returns {void}
+ */
+function saveMomentProgress(change) {
+  // Passou da meia-noite com o momento aberto: ele é de ontem, e o convite de hoje continua valendo.
+  if (state.moment && state.moment.item !== state.dailyItem) return;
+  const progress = getMomentProgress();
+  state.momentProgress = { ...progress, ...change, done: progress.done || change.done === true };
+  try {
+    localStorage.setItem(MOMENT_STORAGE_KEY, JSON.stringify(state.momentProgress));
+  } catch (error) {
+    console.warn('[momento] O navegador não deixou guardar o andamento.', error);
+  }
+}
+
+/**
+ * Cartão da página "Hoje": o convite ou, depois do "Amém", o versículo do dia com os botões.
+ * @returns {void}
+ */
+function renderMomentCard() {
+  if (!state.dailyItem) {
+    elements.momentStart.disabled = true;
+    if (!state.dailyLoading) {
+      elements.momentIntro.textContent = 'Não foi possível abrir o momento agora. Confira a internet e volte ao app. A leitura da Bíblia continua funcionando.';
+    }
+    return;
+  }
+  const { done, step } = getMomentProgress();
+  elements.momentCard.classList.toggle('is-done', done);
+  elements.dailyTitle.textContent = done ? 'Você esteve com a Palavra hoje.' : 'Seu momento de hoje';
+  elements.momentIntro.hidden = done;
+  elements.momentIntro.textContent = 'Um versículo, uma palavra para você e uma oração. Leva 5\u00a0minutos.';
+  elements.momentStart.hidden = done;
+  elements.momentStart.disabled = false;
+  elements.momentStart.textContent = step === MOMENT_STEPS[0] ? 'Começar' : 'Continuar de onde parei';
+  elements.momentDone.hidden = !done;
+  elements.dailyText.textContent = quoteVerse(state.dailyVerse.text);
+  elements.dailyReference.textContent = `${state.dailyItem.reference} · BPM`;
+  elements.momentWhy.hidden = false;
+  elements.momentWhy.textContent = state.dailyMine ? 'Escolhido pelos assuntos que você procura' : 'Como o momento é escolhido';
+  renderDailyFavorite();
+}
+
+/**
+ * Abre o momento: preenche os cinco passos e mostra onde a pessoa parou (ou o começo).
+ * @returns {void}
+ */
+function openMoment() {
+  const item = state.dailyItem;
+  if (!item) return;
+  const { step, done } = getMomentProgress();
+  const verse = momentVerse(item);
+  // Convite, pergunta, oração e bênção do tema; mudam cada vez que o tema volta.
+  const { breath, question, hint, prayer, blessing } = momentTexts(item.theme, themeTurn(state.learning, state.dailyList, item, state.dailyDay));
+  state.moment = { item, verse, word: item.word, prayer, step, noteFailed: false };
+
+  elements.momentBreath.textContent = breath;
+  elements.momentVerse.textContent = tidyVerse(item.text);
+  elements.momentVerse.classList.toggle('is-long', item.text.length > 130);
+  elements.momentReference.textContent = item.reference;
+  elements.momentPassageTitle.textContent = passageReference(item);
+  elements.momentContext.textContent = item.context;
+  elements.momentPassage.replaceChildren(...item.passage.map(({ number, text }) => {
+    const line = document.createElement('p');
+    // O versículo do dia fica destacado no meio do trecho.
+    line.className = number >= verse.number && number <= (verse.endNumber ?? verse.number) ? 'moment-line is-daily' : 'moment-line';
+    const mark = document.createElement('span');
+    mark.className = 'moment-line-number';
+    mark.textContent = String(number);
+    line.append(mark, ` ${text.replace(/\s+([,.;:!?])/g, '$1')}`);
+    return line;
+  }));
+  elements.momentWord.textContent = item.word;
+  elements.momentQuestion.textContent = question;
+  elements.momentHint.textContent = hint;
+  elements.momentNote.value = state.notes[makeVerseKey(verse.bookId, verse.chapter, verse.number)] ?? '';
+  elements.momentNoteInfo.textContent = `Fica junto das suas anotações, em ${item.reference}.`;
+  elements.momentPrayer.replaceChildren(...prayer.map((text) => {
+    const line = document.createElement('p');
+    line.textContent = text;
+    return line;
+  }));
+  elements.momentBlessing.textContent = blessing;
+  elements.momentShareVerse.textContent = quoteVerse(item.text);
+  for (const [button, subject, idleText] of [
+    [elements.momentPassageListen, passageReference(item), 'Ouvir'],
+    [elements.momentWordListen, 'a palavra para você', 'Ouvir'],
+    [elements.momentPrayerListen, 'a oração', 'Ouvir a oração'],
+  ]) {
+    button.hidden = !speech;
+    setListenButton(button, false, subject, idleText);
+  }
+  if (!elements.momentDialog.open) elements.momentDialog.showModal();
+  // Revendo depois do "Amém": começa do começo.
+  showMomentStep(done ? MOMENT_STEPS[0] : step);
+}
+
+/**
+ * Mostra um passo e ajusta o topo e os botões de baixo.
+ * @param {string} step Passo (MOMENT_STEPS).
+ * @returns {void}
+ */
+function showMomentStep(step) {
+  const index = MOMENT_STEPS.indexOf(step);
+  const last = step === 'amem';
+  stopSpeaking();
+  state.moment.step = step;
+  elements.momentDialog.dataset.step = step;
+  for (const section of elements.momentBody.querySelectorAll('.moment-step')) {
+    section.hidden = section.dataset.step !== step;
+  }
+  elements.momentProgress.setAttribute('aria-label', `Passo ${index + 1} de ${MOMENT_STEPS.length}`);
+  [...elements.momentProgress.children].forEach((mark, position) => {
+    mark.classList.toggle('is-done', position <= index);
+  });
+  // No primeiro passo e no "Amém" não há para onde voltar.
+  elements.momentBack.disabled = index === 0 || last;
+  elements.momentNext.textContent = step === 'ore' ? 'Amém' : last ? 'Até amanhã' : 'Continuar';
+  elements.momentMore.hidden = !last;
+  elements.momentBody.scrollTop = 0;
+  if (!last) saveMomentProgress({ step });
+  // O leitor de tela anuncia o título do passo; a tecla Tab segue dali.
+  elements.momentBody.querySelector(`.moment-step[data-step="${step}"] h2`)?.focus({ preventScroll: true });
+}
+
+/**
+ * Botão principal: guarda a anotação, conta o dia no "Amém" e vai para o passo seguinte.
+ * @returns {void}
+ */
+function advanceMoment() {
+  const { step } = state.moment;
+  if (step === 'amem') {
+    elements.momentDialog.close();
+    return;
+  }
+  if (step === 'pense' && !saveMomentNote() && !state.moment.noteFailed) {
+    // Avisa uma vez, com o texto ainda na tela para a pessoa copiar; tocar de novo segue em frente.
+    state.moment.noteFailed = true;
+    elements.momentNoteInfo.textContent = 'O navegador não deixou guardar a anotação. Copie o texto, se quiser, e toque em Continuar.';
+    return;
+  }
+  if (step === 'ore') finishMoment();
+  showMomentStep(moveStep(step, 1));
+}
+
+/**
+ * Guarda a anotação do passo "Pense" no versículo do dia, junto das outras anotações.
+ * @returns {boolean} false só quando o navegador não deixou guardar.
+ */
+function saveMomentNote() {
+  if (!state.moment) return true;
+  const { bookId, chapter, number } = state.moment.verse;
+  const key = makeVerseKey(bookId, chapter, number);
+  const text = elements.momentNote.value.trim();
+  return text === (state.notes[key] ?? '') || storeNote(key, text);
+}
+
+/**
+ * "Amém": o dia está feito. Conta na ofensiva e prepara a última tela.
+ * @returns {void}
+ */
+function finishMoment() {
+  saveMomentProgress({ step: MOMENT_STEPS[0], done: true });
+  registerStreakReading({ quiet: true });
+  const summary = summarizeStreak(state.streak, state.streakDay);
+  elements.momentStreakTitle.textContent = summary.current === 1
+    ? 'Primeiro dia. Que bom começar!'
+    : `${summary.current} dias seguidos`;
+  elements.momentStreakWeek.replaceChildren(...createStreakWeek(summary));
+  renderMomentCard();
+  // Quem terminou um momento já pode receber o convite da notificação diária.
+  renderNotify();
+}
+
+/**
+ * "Quero ler mais": a leitura de hoje do plano, se ainda falta, ou o capítulo do versículo do dia.
+ * @returns {Promise<void>}
+ */
+async function readMoreAfterMoment() {
+  const { bookId, chapter, number } = state.moment.verse;
+  elements.momentDialog.close();
+  const status = state.plans.loaded ? planStatus(state.plans.data, state.plans.list, planToday()) : null;
+  if (['start', 'today', 'welcome-back'].includes(status?.mood)) {
+    await openPlanReading();
+  } else {
+    await openDailyChapter({ bookId, chapter, number });
+  }
+}
+
+/**
+ * Abre no leitor o capítulo do versículo do dia.
+ * @param {{bookId: string, chapter: number, number: number}} verse Versículo.
+ * @returns {Promise<void>}
+ */
+async function openDailyChapter({ bookId, chapter, number }) {
+  if (!state.books.some(({ id }) => id === bookId)) {
+    showStatus('Não foi possível abrir o capítulo. Verifique sua conexão e atualize a página.', true);
+    return;
+  }
+  await openVerse(bookId, chapter, number);
+}
+
+/**
+ * Liga os botões da página "Hoje" e da janela do momento.
+ * @returns {void}
+ */
+function bindTodayEvents() {
+  bindLearnEvents();
+  bindWordEvents();
+  elements.momentStart.addEventListener('click', openMoment);
+  elements.momentAgain.addEventListener('click', openMoment);
+  elements.momentNext.addEventListener('click', advanceMoment);
+  elements.momentBack.addEventListener('click', () => {
+    if (state.moment.step === 'pense') saveMomentNote();
+    showMomentStep(moveStep(state.moment.step, -1));
+  });
+  elements.momentClose.addEventListener('click', () => elements.momentDialog.close());
+  elements.momentMore.addEventListener('click', readMoreAfterMoment);
+  // Fechar pelo X, pela tecla Esc ou pelo botão "voltar" do celular: nada do que foi escrito se perde.
+  elements.momentDialog.addEventListener('close', () => {
+    stopSpeaking();
+    saveMomentNote();
+    state.moment = null;
+    renderMomentCard();
+  });
+  elements.momentPassageListen.addEventListener('click', () => {
+    const { item } = state.moment;
+    const reference = passageReference(item);
+    const text = item.passage.map((line) => tidyVerse(line.text)).join(' ');
+    toggleSpeech('momento:trecho', text, elements.momentPassageListen, reference);
+  });
+  elements.momentWordListen.addEventListener('click', () => {
+    toggleSpeech('momento:palavra', state.moment.word, elements.momentWordListen, 'a palavra para você');
+  });
+  elements.momentPrayerListen.addEventListener('click', () => {
+    toggleSpeech('momento:oracao', state.moment.prayer.join(' '), elements.momentPrayerListen, 'a oração', 'Ouvir a oração');
+  });
+  elements.momentShare.addEventListener('click', () => {
+    shareVerse({ ...state.moment.verse, dailySharedAt: new Date() });
+  });
+
+  // Atalhos.
+  elements.todayContinue.addEventListener('click', () => openReaderFromMenu());
+  elements.todayPlan.addEventListener('click', () => {
+    const status = planStatus(state.plans.data, state.plans.list, planToday());
+    if (['start', 'today', 'welcome-back'].includes(status?.mood)) openPlanReading();
+    else if (status) showPlanDetail(status.plan.id);
+  });
+  elements.todayGroup.addEventListener('click', openGroupView);
+  elements.todayMood.addEventListener('click', () => {
+    elements.moodCheck.hidden = !elements.moodCheck.hidden;
+    elements.todayMood.setAttribute('aria-expanded', String(!elements.moodCheck.hidden));
+  });
+  elements.todaySearch.addEventListener('click', () => {
+    activateView('reader');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    elements.searchInput.focus();
+  });
+  // O nome do app, no topo, volta para "Hoje".
+  elements.brandLink.addEventListener('click', (event) => {
+    event.preventDefault();
+    openViewFromMenu('today');
+  });
+}
+
+/**
+ * Troca de página pelo menu: a leitura volta ao ponto em que estava; as outras abrem do começo.
+ * @param {string} view Página.
+ * @returns {void}
+ */
+function openViewFromMenu(view) {
+  if (state.activeView === 'reader') state.readerScroll = window.scrollY;
+  activateView(view);
+  // 'instant': trocar de página não é rolar a tela (o CSS deixa as outras rolagens suaves).
+  window.scrollTo({ top: view === 'reader' ? state.readerScroll : 0, behavior: 'instant' });
+}
+
+/** Atalho "Continuar a leitura": o mesmo que "Ler a Bíblia" no menu. */
+function openReaderFromMenu() {
+  openViewFromMenu('reader');
+}
+
+/**
+ * Atalho da leitura: "Continuar a leitura · Você parou em Salmos 23" ou, para quem chegou agora, "Ler a Bíblia".
+ * @returns {void}
+ */
+function renderTodayContinue() {
+  if (!state.currentBookId) return;
+  const place = `${getBookName(state.currentBookId)} ${state.currentChapter}`;
+  const started = Object.keys(getReadingLog().chapters ?? {}).length > 0 || place !== `${getBookName('GEN')} 1`;
+  elements.todayContinueTitle.textContent = started ? 'Continuar a leitura' : 'Ler a Bíblia';
+  elements.todayContinueText.textContent = started ? `Você parou em ${place}` : `Comece por ${place}`;
+}
+
+/**
+ * Atalhos do plano em andamento e do grupo dele. Sem plano (ou com ele terminado em outro dia), somem.
+ * Nunca fala em atraso.
+ * @returns {void}
+ */
+function renderTodayPlan() {
+  const status = state.plans.loaded ? planStatus(state.plans.data, state.plans.list, planToday()) : null;
+  const finishedLongAgo = status?.finished && status.progress.lastDoneDate !== planToday();
+  elements.todayPlan.hidden = !status || Boolean(finishedLongAgo);
+  const group = elements.todayPlan.hidden ? null : planGroupInfo(status.plan);
+  elements.todayGroup.hidden = !group;
+  if (elements.todayPlan.hidden) return;
+  if (group) {
+    elements.todayGroupTitle.textContent = `Grupo ${group.name}`;
+    elements.todayGroupText.textContent = group.today || 'Ver quem está lendo com você';
+  }
+  const { plan, progress, day, dayNumber, mood } = status;
+  const texts = {
+    waiting: () => `Começa em ${formatPlanDate(progress.startsOn)}`,
+    finished: () => 'Concluído ✓',
+    'today-done': () => 'Leitura de hoje feita ✓',
+    'welcome-back': () => `Você parou no Dia ${dayNumber}. Sem pressa, é só continuar.`,
+  };
+  elements.todayPlanTitle.textContent = plan.title;
+  elements.todayPlanText.textContent = texts[mood]?.() ?? `Dia ${dayNumber} · ${day.label} · ${day.minutes} min`;
+}
+
+/**
+ * Sincroniza os botões de favoritar da página "Hoje" com os favoritos guardados.
  * @returns {void}
  */
 function renderDailyFavorite() {
-  if (!state.dailyVerse) {
-    return;
-  }
-  const { bookId, chapter, number } = state.dailyVerse;
-  const saved = state.favorites.some((item) => item.key === makeVerseKey(bookId, chapter, number));
-  elements.dailyFavorite.textContent = saved ? '♥ Favoritado' : '♡ Favoritar';
-  elements.dailyFavorite.setAttribute('aria-pressed', String(saved));
-  elements.dailyFavorite.setAttribute('aria-label', saved ? 'Remover versículo do dia dos favoritos' : 'Adicionar versículo do dia aos favoritos');
+  if (state.dailyVerse) renderPassageFavorite(elements.dailyFavorite, state.dailyVerse, 'o versículo do dia');
+  if (state.word) renderPassageFavorite(elements.wordFavorite, state.word, 'a palavra do dia');
+}
+
+/**
+ * Botão de favoritar de um trecho.
+ * @param {HTMLButtonElement} button Botão.
+ * @param {object} passage Trecho.
+ * @param {string} name Como o leitor de tela chama o trecho.
+ * @returns {void}
+ */
+function renderPassageFavorite(button, passage, name) {
+  const saved = isPassageFavorite(state.favorites, passage);
+  button.textContent = saved ? '♥ Favoritado' : '♡ Favoritar';
+  button.setAttribute('aria-pressed', String(saved));
+  button.setAttribute('aria-label', saved ? `Remover ${name} dos favoritos` : `Adicionar ${name} aos favoritos`);
 }
 
 /**
@@ -1580,6 +2291,7 @@ async function initializeApp() {
       return;
     }
     renderFavorites();
+    renderTodayContinue();
     // A versão escolhida não abriu (ex.: sem internet e sem a cópia): avisa agora, com o capítulo na tela.
     if (state.versionNotice) {
       showStatus(state.versionNotice, true);
@@ -1601,6 +2313,8 @@ async function initializeApp() {
     renderEmptyVerses('Verifique sua conexão e atualize a página para tentar novamente.');
   } finally {
     setReaderLoading(false);
+    // Só depois do primeiro capítulo: um toque em "Ler o capítulo" antes disso seria trocado por ele.
+    prepareDailyWord();
   }
 }
 
@@ -2167,7 +2881,8 @@ async function loadChapter(bookId, chapter, options = {}) {
     state.currentChapter = Number(requestedChapter.chapter);
     state.currentVerses = data.verses.map((verse) => ({
       number: Number(verse.verse),
-      text: verse.text,
+      // Sem as sobras de tradução que vêm no texto da BPM (ver stripStrayText).
+      text: stripStrayText(verse.text),
       book: data.verses[0]?.book || getBookName(bookId),
       // Versão do texto (só quando não é a BPM): vai junto ao favoritar, marcar, compartilhar e estudar.
       ...versionField(state.version),
@@ -4170,7 +4885,27 @@ function toggleFavorite(verse, bookName, bookId = state.currentBookId, chapter =
     }
     renderFavorites();
     showStatus(existingIndex >= 0 ? 'Versículo removido dos favoritos.' : 'Versículo salvo nos favoritos.');
+    if (existingIndex < 0) learnFromFavorite(bookId, chapter, verse.number, verse.text);
   }
+}
+
+/**
+ * Favorita ou tira um trecho de um ou mais versículos (página "Hoje"). Cada versículo é guardado separado,
+ * como no leitor; os que já eram favoritos continuam como estavam.
+ * @param {{bookId: string, bookName: string, chapter: number, verses: Array<{number: number, text: string}>}} passage Trecho.
+ * @returns {void}
+ */
+function toggleFavoritePassage(passage) {
+  const nextFavorites = togglePassageFavorites(state.favorites, passage);
+  if (!persistValue(STORAGE_KEYS.favorites, nextFavorites)) return;
+  const added = nextFavorites.length > state.favorites.length;
+  state.favorites = nextFavorites;
+  if (state.currentVerses.length > 0 || state.globalSearch) renderChapter();
+  renderFavorites();
+  const [first, ...others] = passage.verses;
+  const name = others.length ? 'Versículos' : 'Versículo';
+  showStatus(added ? `${name} ${others.length ? 'salvos' : 'salvo'} nos favoritos.` : `${name} ${others.length ? 'removidos' : 'removido'} dos favoritos.`);
+  if (added) learnFromFavorite(passage.bookId, passage.chapter, first.number, first.text);
 }
 
 /**
@@ -5018,19 +5753,28 @@ function saveNote(value) {
     return;
   }
   const text = value.trim();
-  const nextNotes = { ...state.notes };
-  if (text) {
-    nextNotes[state.noteTarget.key] = text;
-  } else {
-    delete nextNotes[state.noteTarget.key];
-  }
-  if (persistValue(STORAGE_KEYS.notes, nextNotes)) {
-    state.notes = nextNotes;
+  if (storeNote(state.noteTarget.key, text)) {
     elements.noteDialog.close();
-    renderFavorites();
-    renderChapter();
     showStatus(text ? 'Anotação salva neste navegador.' : 'Anotação removida.');
   }
+}
+
+/**
+ * Guarda (ou apaga, com texto vazio) a anotação de um versículo e atualiza o leitor e os favoritos.
+ * @param {string} key Versículo ("PHP.4.13").
+ * @param {string} text Anotação, sem espaços sobrando nas pontas.
+ * @returns {boolean} true se o navegador guardou.
+ */
+function storeNote(key, text) {
+  const nextNotes = { ...state.notes };
+  if (text) nextNotes[key] = text;
+  else delete nextNotes[key];
+  if (!persistValue(STORAGE_KEYS.notes, nextNotes)) return false;
+  state.notes = nextNotes;
+  renderFavorites();
+  // Antes do primeiro capítulo carregar (momento feito logo ao abrir), não há o que redesenhar.
+  if (state.currentVerses.length > 0 || state.globalSearch) renderChapter();
+  return true;
 }
 
 /**
@@ -5729,6 +6473,7 @@ function selectBibleTopic(topic) {
   });
   state.selectedTopicId = topic.id;
   state.topicSearch = { topic, total: page.total, results: page.results };
+  learnFrom(TOPIC_SUBJECTS[topic.id], SIGNAL.topic);
   for (const button of elements.topicGrid.querySelectorAll('.topic-chip')) {
     const isSelected = button.dataset.topicId === topic.id;
     button.classList.toggle('is-selected', isSelected);
@@ -5873,6 +6618,7 @@ async function openMoodSheet(emotion) {
   const previous = state.moodHistory[emotion.id] ?? {};
   stopSpeaking();
   state.moodEmotion = emotion;
+  learnFrom(EMOTION_SUBJECTS[emotion.id], SIGNAL.emotion);
   elements.moodSheet.dataset.emotion = emotion.id;
   elements.moodSheetEmoji.textContent = emotion.emoji;
   elements.moodSheetLabel.textContent = emotion.label;
@@ -6137,11 +6883,14 @@ function closeMoodSheet() {
 
 /**
  * Alterna a seção visível e atualiza a navegação lateral.
- * @param {'reader' | 'topics' | 'favorites' | 'plan'} view Seção a mostrar (em "plan", catálogo ou página do plano).
+ * @param {'today' | 'reader' | 'topics' | 'favorites' | 'plan' | 'progress'} view Seção a mostrar (em "plan", catálogo ou página do plano).
  * @returns {void}
  */
 function activateView(view) {
   state.activeView = view;
+  // O CSS usa para esconder a busca do topo na página "Hoje".
+  document.documentElement.dataset.view = view;
+  if (view === 'today') renderTodayContinue();
   for (const section of document.querySelectorAll('.view')) {
     const isActive = section.id === `${view}-view`;
     section.classList.toggle('is-visible', isActive);
@@ -6263,6 +7012,7 @@ async function runSearch(query, searchRequestVersion) {
   state.searchTerm = '';
   state.globalSearch = { term: query, total: page.total, results: page.results, version: state.version };
   activateView('reader');
+  learnFromSearch(query);
   renderGlobalSearchResults();
   // A busca fica no alto da página; a lista aparece lá embaixo. A tela desce até ela.
   showSearchResult({ scroll: true });
@@ -6368,9 +7118,10 @@ function refreshStreak({ announce = false } = {}) {
 
 /**
  * Conta a leitura de hoje na ofensiva (contar de novo no mesmo dia não faz nada).
+ * @param {{quiet?: boolean}} [options] quiet: sem o aviso embaixo (o momento de hoje já mostra os dias).
  * @returns {void}
  */
-function registerStreakReading() {
+function registerStreakReading({ quiet = false } = {}) {
   refreshStreak();
   const result = registerReading(state.streak, state.streakDay);
   if (!result.counted) {
@@ -6379,6 +7130,8 @@ function registerStreakReading() {
   state.streak = result.state;
   saveStreak();
   renderStreak();
+  // O congelamento ganho é sempre avisado: a tela do momento não fala dele.
+  if (quiet && !result.earnedFreeze) return;
   const { current } = summarizeStreak(state.streak, state.streakDay);
   const days = `${current} ${current === 1 ? 'dia' : 'dias'}`;
   if (result.earnedFreeze) {
@@ -6401,13 +7154,37 @@ function streakMessage(summary) {
   }
   if (summary.current > 0) {
     return summary.freezes > 0
-      ? 'Ainda dá tempo hoje: um capítulo já mantém sua ofensiva. E, se não der, um congelamento cobre o dia.'
-      : 'Ainda dá tempo hoje: um capítulo já mantém sua ofensiva.';
+      ? 'Ainda dá tempo hoje: o seu momento ou um capítulo já mantém a ofensiva. E, se não der, um congelamento cobre o dia.'
+      : 'Ainda dá tempo hoje: o seu momento ou um capítulo já mantém a ofensiva.';
   }
   if (summary.best > 0) {
-    return 'Recomeçar faz parte. Leia um capítulo hoje e a ofensiva volta a contar.';
+    return 'Recomeçar faz parte. Faça o seu momento ou leia um capítulo hoje, e a ofensiva volta a contar.';
   }
-  return 'Leia um capítulo até o fim ou conclua um dia do plano para começar sua ofensiva.';
+  return 'Faça o seu momento de hoje, leia um capítulo até o fim ou conclua um dia do plano para começar sua ofensiva.';
+}
+
+/**
+ * Última semana da ofensiva: um item de lista por dia (janela da ofensiva e fim do momento).
+ * Os ícones (chama e floco) vêm do CSS pelas classes.
+ * @param {ReturnType<typeof summarizeStreak>} summary Resumo da ofensiva.
+ * @returns {HTMLLIElement[]} Dias.
+ */
+function createStreakWeek(summary) {
+  const statusText = { read: 'leitura feita', frozen: 'protegido por congelamento', today: 'ainda sem leitura', none: 'sem leitura' };
+  return summary.week.map((item) => {
+    const day = document.createElement('li');
+    day.className = `streak-day is-${item.status}${item.isToday ? ' is-current' : ''}`;
+    day.setAttribute('aria-label', `${item.name}${item.isToday ? ' (hoje)' : ''}: ${statusText[item.status]}`);
+    const mark = document.createElement('span');
+    mark.className = 'streak-day-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    const initial = document.createElement('span');
+    initial.className = 'streak-day-initial';
+    initial.setAttribute('aria-hidden', 'true');
+    initial.textContent = item.initial;
+    day.append(mark, initial);
+    return day;
+  });
 }
 
 /**
@@ -6433,21 +7210,7 @@ function renderStreak() {
   elements.streakDialogUnit.textContent = current === 1 ? 'dia seguido' : 'dias seguidos';
   elements.streakMessage.textContent = streakMessage(summary);
 
-  const statusText = { read: 'leitura feita', frozen: 'protegido por congelamento', today: 'ainda sem leitura', none: 'sem leitura' };
-  elements.streakWeek.replaceChildren(...summary.week.map((item) => {
-    const day = document.createElement('li');
-    day.className = `streak-day is-${item.status}${item.isToday ? ' is-current' : ''}`;
-    day.setAttribute('aria-label', `${item.name}${item.isToday ? ' (hoje)' : ''}: ${statusText[item.status]}`);
-    const mark = document.createElement('span');
-    mark.className = 'streak-day-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    const initial = document.createElement('span');
-    initial.className = 'streak-day-initial';
-    initial.setAttribute('aria-hidden', 'true');
-    initial.textContent = item.initial;
-    day.append(mark, initial);
-    return day;
-  }));
+  elements.streakWeek.replaceChildren(...createStreakWeek(summary));
 
   // Congelamentos: um floco por vaga (cheio = guardado).
   elements.streakFreezeSlots.replaceChildren(...Array.from({ length: MAX_FREEZES }, (_, index) => {
@@ -9488,9 +10251,7 @@ function bindEvents() {
     });
   });
   elements.dailyStudy.addEventListener('click', () => {
-    if (!state.dailyVerse) return;
-    const { bookId, bookName, chapter, number, text } = state.dailyVerse;
-    openStudy({ bookId, bookName, chapter, verse: { number, text } });
+    if (state.dailyVerse) openPassageStudy(state.dailyVerse);
   });
   elements.studyConsent.addEventListener('change', () => {
     elements.generateStudy.disabled = !elements.studyConsent.checked;
@@ -9553,19 +10314,10 @@ function bindEvents() {
     closeStudy();
   });
   elements.dailyRead.addEventListener('click', () => {
-    if (!state.dailyVerse) {
-      return;
-    }
-    if (!state.books.some(({ id }) => id === state.dailyVerse.bookId)) {
-      showStatus('Não foi possível abrir o capítulo. Verifique sua conexão e atualize a página.', true);
-      return;
-    }
-    openVerse(state.dailyVerse.bookId, state.dailyVerse.chapter, state.dailyVerse.number);
+    if (state.dailyVerse) openDailyChapter(state.dailyVerse);
   });
   elements.dailyFavorite.addEventListener('click', () => {
-    if (state.dailyVerse) {
-      toggleFavorite(state.dailyVerse, state.dailyVerse.bookName, state.dailyVerse.bookId, state.dailyVerse.chapter);
-    }
+    if (state.dailyVerse) toggleFavoritePassage(state.dailyVerse);
   });
   elements.dailyShare.addEventListener('click', () => {
     if (state.dailyVerse) {
@@ -9574,16 +10326,17 @@ function bindEvents() {
     }
   });
   window.addEventListener('storage', (event) => {
-    if (event.key === DAILY_STORAGE_KEY || event.key === null) {
-      if (event.newValue === null) {
-        state.dailyStorageRemoved = true;
-      }
-      updateDailyVerse();
-    }
+    // Momento feito em outra aba: o cartão acompanha.
+    if (event.key === MOMENT_STORAGE_KEY || event.key === null) renderMomentCard();
   });
-  window.addEventListener('focus', updateDailyVerse);
+  window.addEventListener('focus', () => {
+    updateDailyVerse();
+    loadDailyVerses();
+  });
   window.addEventListener('pageshow', updateDailyVerse);
   document.addEventListener('visibilitychange', () => {
+    // Trocou de aplicativo no meio da anotação: guarda o que já foi escrito.
+    if (document.hidden && elements.momentDialog.open) saveMomentNote();
     if (!document.hidden) {
       updateDailyVerse();
       refreshStreak({ announce: true });
@@ -9591,7 +10344,7 @@ function bindEvents() {
     }
   });
   for (const button of document.querySelectorAll('.nav-item')) {
-    button.addEventListener('click', () => activateView(button.dataset.view));
+    button.addEventListener('click', () => openViewFromMenu(button.dataset.view));
   }
   elements.topicLoadMore.addEventListener('click', loadMoreTopicResults);
 
@@ -9900,6 +10653,8 @@ function initializeInstall() {
       // Sem armazenamento: segue assim mesmo.
     }
     renderInstallOffer();
+    // O cartão fica no fim da página "Hoje".
+    activateView('today');
     // 'auto' respeita quem pediu menos movimento no sistema.
     elements.installCard.scrollIntoView({ behavior: 'auto', block: 'center' });
   });
@@ -10116,7 +10871,8 @@ function renderNotify() {
     settings,
     support,
     dismissedAt,
-    hasRead: Object.keys(getReadingLog().chapters ?? {}).length > 0,
+    // Já leu um capítulo ou terminou o momento de hoje.
+    hasRead: Object.keys(getReadingLog().chapters ?? {}).length > 0 || getMomentProgress().done,
     installCardVisible: !elements.installCard.hidden,
   });
 
@@ -10549,24 +11305,21 @@ async function savePlans(next) {
  * @returns {void}
  */
 function renderPlansEverywhere() {
-  renderPlanStatusCard(elements.planHome, 'home');
+  renderTodayPlan();
   if (state.activeView === 'plan') renderPlansView();
   renderPlanReading();
   renderNotifyContent();
 }
 
 /**
- * Cartão do plano em andamento (tela inicial e topo do catálogo). Nunca fala em atraso.
+ * Cartão do plano em andamento, no topo do catálogo. Nunca fala em atraso.
  * @param {HTMLElement} container Onde desenhar.
- * @param {'home'|'catalog'} place Lugar do cartão.
  * @returns {void}
  */
-function renderPlanStatusCard(container, place) {
+function renderPlanStatusCard(container) {
   const status = state.plans.loaded ? planStatus(state.plans.data, state.plans.list, planToday()) : null;
   container.replaceChildren();
-  // Na tela inicial, o plano terminado some quando outro dia começa (o catálogo continua mostrando).
-  const finishedLongAgo = status?.finished && status.progress.lastDoneDate !== planToday();
-  if (!status || (place === 'home' && finishedLongAgo)) {
+  if (!status) {
     container.hidden = true;
     return;
   }
@@ -10575,13 +11328,13 @@ function renderPlanStatusCard(container, place) {
   const total = plan.days.length;
 
   const top = planElement('div', 'plan-status-top');
-  top.append(planElement('p', 'plan-status-eyebrow', place === 'home' && mood === 'welcome-back' ? 'BOM TE VER DE VOLTA' : 'SEU PLANO'));
+  top.append(planElement('p', 'plan-status-eyebrow', 'SEU PLANO'));
   const dayText = mood === 'waiting' ? `Começa em ${formatPlanDate(progress.startsOn)}`
     : mood === 'finished' ? 'Concluído ✓'
       : `Dia ${dayNumber} de ${total}`;
   top.append(planElement('p', 'plan-status-day', dayText));
 
-  const title = planElement('h2', 'plan-status-title', place === 'home' && mood === 'welcome-back' ? 'Seu plano está esperando você' : plan.title);
+  const title = planElement('h2', 'plan-status-title', plan.title);
   const texts = [];
   if (mood === 'waiting') {
     texts.push(`Faltam ${status.daysUntilStart} ${status.daysUntilStart === 1 ? 'dia' : 'dias'}. No dia, a primeira leitura já estará aqui.`);
@@ -10589,8 +11342,6 @@ function renderPlanStatusCard(container, place) {
     texts.push(`Você leu os ${total} dias. Que tal escolher o próximo plano?`);
   } else if (mood === 'today-done') {
     texts.push(`Leitura de hoje feita ✓ Amanhã: ${day.label} · ${day.minutes} min.`);
-  } else if (mood === 'welcome-back' && place === 'home') {
-    texts.push(`Você parou no Dia ${dayNumber} de ${plan.title}. Sem pressa: é só continuar de onde parou.`);
   } else {
     texts.push(`Hoje: ${day.label} · cerca de ${day.minutes} min${day.about ? `. ${day.about}` : ''}.`);
   }
@@ -10618,7 +11369,7 @@ function renderPlanStatusCard(container, place) {
     next.addEventListener('click', () => showPlansCatalog());
     actions.append(next);
   }
-  const more = planElement('button', 'text-button', place === 'home' ? 'Ver o plano' : 'Ver os dias');
+  const more = planElement('button', 'text-button', 'Ver os dias');
   more.type = 'button';
   more.addEventListener('click', () => showPlanDetail(plan.id));
   actions.append(more);
@@ -10651,7 +11402,7 @@ function renderPlansCatalog() {
   const { list, data, loaded } = state.plans;
   elements.plansLoading.hidden = loaded && list.length > 0;
   elements.plansLoading.textContent = loaded ? 'Não foi possível carregar os planos agora. Confira a conexão e abra esta página de novo.' : 'Preparando os planos...';
-  renderPlanStatusCard(elements.plansCurrent, 'catalog');
+  renderPlanStatusCard(elements.plansCurrent);
   renderYearHighlight();
 
   elements.plansGroups.replaceChildren();
@@ -12171,16 +12922,28 @@ function renderGroupInvite(data, now, plan, total) {
 }
 
 /**
+ * Grupo que está lendo um plano: o nome e quantos já leram hoje.
+ * @param {object} plan Plano.
+ * @returns {{name: string, today: string}|null} Dados (today vazio quando não dá para saber), ou null
+ *   quando o plano não é o do grupo.
+ */
+function planGroupInfo(plan) {
+  const data = state.group.data;
+  if (!state.group.enabled || !isInGroup(data) || data.grupo.plano !== plan.id) return null;
+  const now = groupNow(data);
+  const view = currentGroupView(data, now);
+  return { name: data.grupo.nome, today: view && now.fase === 'lendo' ? groupTodaySummary(view).text : '' };
+}
+
+/**
  * Faixa do grupo no cartão do plano ("Grupo Célula da quinta · 3 de 5 já leram hoje").
  * @param {object} plan Plano do cartão.
  * @returns {HTMLElement|null} Botão, ou null quando o plano não é o do grupo.
  */
 function createPlanGroupStrip(plan) {
-  const data = state.group.data;
-  if (!state.group.enabled || !isInGroup(data) || data.grupo.plano !== plan.id) return null;
-  const now = groupNow(data);
-  const view = currentGroupView(data, now);
-  const text = `Grupo ${data.grupo.nome}${view && now.fase === 'lendo' ? ` · ${groupTodaySummary(view).text}` : ''}`;
+  const group = planGroupInfo(plan);
+  if (!group) return null;
+  const text = `Grupo ${group.name}${group.today ? ` · ${group.today}` : ''}`;
   const button = planElement('button', 'plan-status-group');
   button.type = 'button';
   button.append(groupIcon('people'), planElement('span', '', text));
@@ -13612,6 +14375,9 @@ bindPlanEvents();
 bindGroupEvents();
 bindMapEvents();
 bindHighlightEvents();
+bindTodayEvents();
+// Aberto por um link de versículo ou pela leitura do plano na notificação: vai direto para o leitor.
+if (/[?&](versiculo|leitura)=/.test(globalThis.location?.search ?? '')) activateView('reader');
 initializeDailyVerse();
 // Estudos guardados: leitura rápida do aparelho, sem segurar a abertura do app.
 refreshStudies();

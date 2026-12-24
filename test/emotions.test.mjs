@@ -281,10 +281,10 @@ test('compartilha trechos curtos com referência 6-7 e recusa fim de trecho inv�
 });
 
 test('mostra a seção na tela inicial e a janela de acolhimento com textos seguros', () => {
-  // A seção fica na tela de leitura, depois do versículo do dia e antes do leitor.
-  const reader = html.match(/<section id="reader-view"[\s\S]*?<section class="reader-card"/)?.[0] ?? '';
-  assert.match(reader, /class="daily-verse"[\s\S]*class="mood-check"/);
-  assert.match(reader, /id="mood-grid"[^>]*role="group"/);
+  // As carinhas ficam na página "Hoje", depois do momento, e abrem pela linha "Como você está se sentindo?".
+  const today = html.match(/<section id="today-view"[\s\S]*?<section id="reader-view"/)?.[0] ?? '';
+  assert.match(today, /id="moment-card"[\s\S]*id="today-mood"[^>]*aria-controls="mood-check"[\s\S]*id="mood-check"[^>]*hidden/);
+  assert.match(today, /id="mood-grid"[^>]*role="group"/);
 
   // A janela tem acolhimento, lista, botão de outros versículos e oração.
   const sheet = html.match(/<dialog id="mood-sheet"[\s\S]*?<\/dialog>/)?.[0] ?? '';

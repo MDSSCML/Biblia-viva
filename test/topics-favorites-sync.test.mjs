@@ -57,6 +57,8 @@ function setup(persistSuccess = true) {
     'renderFavorites', 'showStatus', 'openNoteDialog', 'shareVerse', 'openStudy',
     `function makeVerseKey(bookId, chapter, number) { return \`\${bookId}.\${chapter}.\${number}\`; }
      function highlightLabel(id) { return id; }
+     // O momento aprende com os favoritos (testes em momento-aprende.test.mjs): aqui, nada a fazer.
+     function learnFromFavorite() {}
      // Versão do texto (src/bible-versions.mjs): na BPM, nada a mais no registro.
      function versionField(id) { return id && id !== 'BPM' ? { version: id } : {}; }
      // Palavras difíceis (src/glossary.mjs): nos temas, o texto vem sem palavras sublinhadas.

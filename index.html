@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-view="today">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,7 +30,7 @@
   <body>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Navegação principal">
-        <a class="brand" href="#" aria-label="Bíblia Viva, início">
+        <a id="brand-link" class="brand" href="#" aria-label="Bíblia Viva, início">
           <span class="brand-mark" aria-hidden="true">✳</span>
           <span>Bíblia<span class="brand-light">Viva</span></span>
         </a>
@@ -47,8 +47,11 @@
 
         <p class="nav-label">SUA JORNADA</p>
         <nav class="primary-nav">
-          <button class="nav-item is-active" type="button" data-view="reader">
-            <span aria-hidden="true">⌂</span> Ler a Bíblia
+          <button class="nav-item is-active" type="button" data-view="today">
+            <span aria-hidden="true">⌂</span> Hoje
+          </button>
+          <button class="nav-item" type="button" data-view="reader">
+            <span aria-hidden="true"><svg class="nav-book" viewBox="0 0 24 24" focusable="false"><path d="M12 6.5C10 5 7 4.5 3.5 4.8V18c3.5-.3 6.5.2 8.5 1.7 2-1.5 5-2 8.5-1.7V4.8C17 4.5 14 5 12 6.5zM12 6.5v13.200"/></svg></span> Ler a Bíblia
           </button>
           <button class="nav-item" type="button" data-view="topics">
             <span aria-hidden="true">✦</span> Temas bíblicos
@@ -95,40 +98,11 @@
         <p id="live-announcer" class="sr-only" role="status" aria-live="polite"></p>
         <!-- Sem internet (ou Bíblia online fora do ar): a leitura segue com o arquivo BPM do aparelho. -->
         <p id="connection-banner" class="connection-banner" role="status" aria-live="polite" hidden></p>
-        <!-- Instalar como aplicativo (PWA): aparece quando o navegador permite ou no iPhone; app.mjs decide. -->
-        <section id="install-card" class="install-card" aria-labelledby="install-title" hidden>
-          <img class="install-icon" src="./assets/icons/icon-192.png" alt="" width="52" height="52">
-          <div class="install-copy">
-            <h2 id="install-title">Tenha a Bíblia Viva na tela inicial</h2>
-            <p id="install-text">Abra como aplicativo, com um toque, e leia mesmo sem internet.</p>
-          </div>
-          <div class="install-actions">
-            <button id="install-accept" class="primary-button" type="button">Instalar</button>
-            <button id="install-dismiss" class="text-button" type="button">Agora não</button>
-          </div>
-        </section>
-
-        <!-- Cópia na nuvem: "Já usava? Recuperar" (app ainda vazio) ou "Proteja seus dados" (já tem o que
-             perder). Só aparece com o servidor configurado; app.mjs escolhe o texto. -->
-        <section id="cloud-card" class="install-card cloud-card" aria-labelledby="cloud-card-title" hidden>
-          <span class="cloud-card-icon" aria-hidden="true"></span>
-          <div class="install-copy">
-            <h2 id="cloud-card-title">Proteja seus dados</h2>
-            <p id="cloud-card-text"></p>
-          </div>
-          <div class="install-actions">
-            <button id="cloud-card-accept" class="primary-button" type="button">Proteger</button>
-            <button id="cloud-card-dismiss" class="text-button" type="button">Agora não</button>
-          </div>
-        </section>
-
-        <section id="reader-view" class="view is-visible" aria-labelledby="reader-heading">
-          <div class="welcome-row">
-            <div>
-              <p class="eyebrow">UM TEMPO PARA A PALAVRA</p>
-              <h1 id="reader-heading">Leia com calma.</h1>
-              <p class="intro-copy">Encontre um lugar tranquilo e siga no seu ritmo.</p>
-            </div>
+        <!-- Página "Hoje": a primeira que aparece. Um convite só ("Seu momento de hoje") e, embaixo, os
+             atalhos para quem quer ir direto a outra parte. A busca do topo não aparece aqui (styles.css). -->
+        <section id="today-view" class="view is-visible" aria-labelledby="today-heading">
+          <div class="welcome-row today-heading-row">
+            <h1 id="today-heading">Que bom ver você.</h1>
             <!-- Ofensiva de leitura (dias seguidos): textos e estado preenchidos por app.mjs.
                  data-advanced: some no modo simples (a contagem continua guardada). -->
             <button id="streak-button" class="streak-badge is-empty" data-advanced type="button" aria-haspopup="dialog" aria-label="Ofensiva de leitura: 0 dias. Ver detalhes">
@@ -139,6 +113,99 @@
                 <strong id="streak-count" class="streak-count">0</strong>
                 <span id="streak-unit" class="streak-unit">dias</span>
               </span>
+            </button>
+          </div>
+
+          <!-- "Seu momento de hoje" (src/moment.mjs). Antes: o convite. Depois do "Amém": o versículo do dia
+               com os botões de ler, favoritar, compartilhar e estudar. app.mjs troca (renderMomentCard). -->
+          <section id="moment-card" class="daily-verse moment-card" aria-labelledby="daily-verse-title">
+            <div class="daily-verse-content">
+              <div class="daily-verse-heading">
+                <time id="daily-verse-date"></time>
+                <time id="daily-verse-clock" aria-label="Hora local"></time>
+              </div>
+              <h2 id="daily-verse-title" class="moment-card-title">Seu momento de hoje</h2>
+              <p id="moment-intro" class="moment-card-intro">Um versículo, uma palavra para você e uma oração. Leva 5&nbsp;minutos.</p>
+              <button id="moment-start" class="moment-start" type="button" aria-haspopup="dialog" aria-controls="moment-dialog" disabled>Começar</button>
+              <div id="moment-done" hidden>
+                <p id="daily-verse-text" class="daily-verse-text"></p>
+                <p id="daily-verse-reference" class="daily-verse-reference"></p>
+                <div id="daily-verse-actions" class="daily-verse-actions">
+                  <button id="daily-read" class="daily-verse-button daily-verse-button-primary" type="button">Ler capítulo →</button>
+                  <button id="daily-favorite" class="daily-verse-button" type="button" aria-pressed="false">♡ Favoritar</button>
+                  <button id="daily-share" class="daily-verse-button" type="button">↗ Compartilhar</button>
+                  <button id="daily-study" class="daily-verse-button" data-advanced type="button">✦ Estudar com IA</button>
+                  <button id="moment-again" class="daily-verse-button" type="button" aria-haspopup="dialog" aria-controls="moment-dialog">↻ Rever o momento</button>
+                </div>
+              </div>
+              <!-- Transparência: por que veio este versículo, com a chave de desligar (src/moment-learning.mjs). -->
+              <button id="moment-why" class="moment-why" type="button" aria-haspopup="dialog" aria-controls="learn-dialog" hidden>Como o momento é escolhido</button>
+            </div>
+          </section>
+
+          <h2 class="today-links-title">Ou vá direto</h2>
+          <div class="today-links">
+            <!-- Palavra do dia: sorteio na Bíblia inteira, com a frase completa (src/daily-word.mjs). Liga
+                 quando a Bíblia do aparelho termina de carregar; o toque abre o trecho logo abaixo. -->
+            <button id="today-word" class="today-link" type="button" aria-expanded="false" aria-controls="word-panel" disabled>
+              <span class="today-link-copy">
+                <strong id="today-word-title">Palavra do dia</strong>
+                <span id="today-word-text">Preparando a passagem de hoje...</span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
+            </button>
+            <section id="word-panel" class="word-panel" aria-labelledby="today-word-title" hidden>
+              <p id="word-text" class="word-text"></p>
+              <p id="word-reference" class="word-reference"></p>
+              <div class="word-actions">
+                <button id="word-read" class="word-button" type="button">Ler o capítulo</button>
+                <button id="word-favorite" class="word-button" type="button" aria-pressed="false">♡ Favoritar</button>
+                <button id="word-share" class="word-button" type="button">↗ Compartilhar</button>
+                <button id="word-study" class="word-button" data-advanced type="button">✦ Estudar com IA</button>
+              </div>
+            </section>
+            <button id="today-continue" class="today-link" type="button">
+              <span class="today-link-copy">
+                <strong id="today-continue-title">Ler a Bíblia</strong>
+                <span id="today-continue-text">Preparando a Bíblia...</span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
+            </button>
+            <!-- Plano em andamento: só aparece quando há um (renderTodayPlan, em app.mjs). -->
+            <button id="today-plan" class="today-link" type="button" hidden>
+              <span class="today-link-copy">
+                <strong id="today-plan-title"></strong>
+                <span id="today-plan-text"></span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
+            </button>
+            <!-- Grupo de leitura do plano: quantos já leram hoje. -->
+            <button id="today-group" class="today-link" type="button" hidden>
+              <span class="today-link-copy">
+                <strong id="today-group-title"></strong>
+                <span id="today-group-text"></span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
+            </button>
+            <!-- Emoções: abre as carinhas logo abaixo. Some no modo simples, como antes. -->
+            <button id="today-mood" class="today-link" type="button" aria-expanded="false" aria-controls="mood-check" data-advanced>
+              <span class="today-link-copy">
+                <strong id="today-mood-title">Como você está se sentindo?</strong>
+                <span id="today-mood-text">Versículos e uma oração para o seu momento</span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
+            </button>
+            <!-- Os botões de emoção são criados por app.mjs a partir de src/emotions.mjs. -->
+            <section id="mood-check" class="mood-check" data-advanced aria-labelledby="today-mood-title" hidden>
+              <p class="mood-check-intro">Toque no que mais combina com você agora.</p>
+              <div id="mood-grid" class="mood-grid" role="group" aria-labelledby="today-mood-title"></div>
+            </section>
+            <button id="today-search" class="today-link" type="button">
+              <span class="today-link-copy">
+                <strong id="today-search-title">Procurar um versículo</strong>
+                <span id="today-search-text">Por palavra ou por referência, como João 3:16</span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
             </button>
           </div>
 
@@ -155,40 +222,36 @@
             </div>
           </section>
 
-          <!-- Plano em andamento: leitura de hoje, já lida ou "seu plano está esperando" (app.mjs). -->
-          <section id="plan-home" class="plan-status-card plan-home" aria-label="Seu plano de leitura" hidden></section>
-
-          <section class="daily-verse" aria-labelledby="daily-verse-title">
-            <div class="daily-verse-content">
-              <div class="daily-verse-heading">
-                <h2 id="daily-verse-title">✦ Versículo do dia</h2>
-                <div class="daily-verse-datetime">
-                  <time id="daily-verse-clock" aria-label="Hora local"></time>
-                  <time id="daily-verse-date"></time>
-                </div>
-              </div>
-              <p id="daily-verse-text" class="daily-verse-text" role="status" aria-live="polite">Preparando o versículo do dia...</p>
-              <p id="daily-verse-reference" class="daily-verse-reference"></p>
-              <div id="daily-verse-actions" class="daily-verse-actions" hidden>
-                <button id="daily-read" class="daily-verse-button daily-verse-button-primary" type="button">Ler capítulo →</button>
-                <button id="daily-favorite" class="daily-verse-button" type="button" aria-pressed="false">♡ Favoritar</button>
-                <button id="daily-share" class="daily-verse-button" type="button">↗ Compartilhar</button>
-                <button id="daily-study" class="daily-verse-button" data-advanced type="button">✦ Estudar com IA</button>
-              </div>
+          <!-- Instalar como aplicativo (PWA): aparece quando o navegador permite ou no iPhone; app.mjs decide. -->
+          <section id="install-card" class="install-card" aria-labelledby="install-title" hidden>
+            <img class="install-icon" src="./assets/icons/icon-192.png" alt="" width="52" height="52">
+            <div class="install-copy">
+              <h2 id="install-title">Tenha a Bíblia Viva na tela inicial</h2>
+              <p id="install-text">Abra como aplicativo, com um toque, e leia mesmo sem internet.</p>
+            </div>
+            <div class="install-actions">
+              <button id="install-accept" class="primary-button" type="button">Instalar</button>
+              <button id="install-dismiss" class="text-button" type="button">Agora não</button>
             </div>
           </section>
 
-          <!-- "Como você está hoje?": os botões de emoção são criados por app.mjs a partir de src/emotions.mjs.
-               Some no modo simples (data-advanced), para a leitura ficar logo depois do versículo do dia. -->
-          <section class="mood-check" data-advanced aria-labelledby="mood-check-title">
-            <div class="mood-check-heading">
-              <p class="eyebrow">UMA PALAVRA PARA O SEU MOMENTO</p>
-              <h2 id="mood-check-title">Como você está se sentindo hoje?</h2>
-              <p class="mood-check-intro">Toque no que mais combina com você agora e receba versículos escolhidos para esse momento.</p>
+          <!-- Cópia na nuvem: "Já usava? Recuperar" (app ainda vazio) ou "Proteja seus dados" (já tem o que
+               perder). Só aparece com o servidor configurado; app.mjs escolhe o texto. -->
+          <section id="cloud-card" class="install-card cloud-card" aria-labelledby="cloud-card-title" hidden>
+            <span class="cloud-card-icon" aria-hidden="true"></span>
+            <div class="install-copy">
+              <h2 id="cloud-card-title">Proteja seus dados</h2>
+              <p id="cloud-card-text"></p>
             </div>
-            <div id="mood-grid" class="mood-grid" role="group" aria-labelledby="mood-check-title"></div>
+            <div class="install-actions">
+              <button id="cloud-card-accept" class="primary-button" type="button">Proteger</button>
+              <button id="cloud-card-dismiss" class="text-button" type="button">Agora não</button>
+            </div>
           </section>
+        </section>
 
+        <section id="reader-view" class="view" aria-labelledby="reader-heading" hidden>
+          <h1 id="reader-heading" class="sr-only">Ler a Bíblia</h1>
           <section class="reader-card" aria-label="Leitor bíblico">
             <div class="reader-toolbar">
               <div class="select-group">
@@ -1474,6 +1537,94 @@
         <p id="mood-prayer-text" class="mood-prayer-text"></p>
         <button id="mood-prayer-listen" class="mood-action" type="button" hidden>▶ Ouvir oração</button>
       </section>
+    </dialog>
+
+    <!-- "Seu momento de hoje": tela cheia, um passo por vez. Os textos entram por app.mjs (openMoment). -->
+    <dialog id="moment-dialog" class="moment-dialog" aria-label="Seu momento de hoje" data-step="respire">
+      <div class="moment-top">
+        <button id="moment-back" class="moment-icon-button" type="button" aria-label="Voltar ao passo anterior"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M12 4l-6 6 6 6"/></svg></button>
+        <div id="moment-progress" class="moment-progress" role="img" aria-label="Passo 1 de 5"><span></span><span></span><span></span><span></span><span></span></div>
+        <button id="moment-close" class="moment-icon-button" type="button" aria-label="Sair do momento"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+      </div>
+      <div id="moment-body" class="moment-body">
+        <section class="moment-step" data-step="respire">
+          <h2 id="moment-breath" class="moment-lead" tabindex="-1">Respire fundo e leia devagar.</h2>
+          <p id="moment-verse" class="moment-verse"></p>
+          <p id="moment-reference" class="moment-reference"></p>
+        </section>
+        <section class="moment-step" data-step="leia" hidden>
+          <div class="moment-passage-heading">
+            <h2 id="moment-passage-title" tabindex="-1"></h2>
+            <button id="moment-passage-listen" class="moment-listen" type="button" aria-pressed="false">▶ Ouvir</button>
+          </div>
+          <p id="moment-context" class="moment-context"></p>
+          <div id="moment-passage" class="moment-passage"></div>
+          <p class="moment-version">Bíblia Portuguesa Mundial (BPM)</p>
+        </section>
+        <section class="moment-step" data-step="pense" hidden>
+          <!-- A palavra foi escrita para este versículo (tools/versiculos-do-momento.mjs); a pergunta é do tema. -->
+          <div class="moment-passage-heading">
+            <h2 class="moment-lead" tabindex="-1">Uma palavra para você</h2>
+            <button id="moment-word-listen" class="moment-listen" type="button" aria-pressed="false">▶ Ouvir</button>
+          </div>
+          <p id="moment-word" class="moment-word"></p>
+          <h3 id="moment-question" class="moment-question"></h3>
+          <p id="moment-hint" class="moment-hint"></p>
+          <label class="moment-note-field" for="moment-note">Sua anotação (opcional)</label>
+          <textarea id="moment-note" class="moment-note" rows="6" maxlength="2000" placeholder="Hoje eu aprendi que…"></textarea>
+          <p id="moment-note-info" class="moment-note-info" role="status" aria-live="polite"></p>
+        </section>
+        <section class="moment-step" data-step="ore" hidden>
+          <h2 class="moment-lead" tabindex="-1">Ore com estas palavras, ou com as suas.</h2>
+          <div id="moment-prayer" class="moment-prayer"></div>
+          <button id="moment-prayer-listen" class="moment-listen" type="button" aria-pressed="false">▶ Ouvir a oração</button>
+        </section>
+        <section class="moment-step" data-step="amem" hidden>
+          <div class="moment-photo">
+            <h2 tabindex="-1">Você esteve com a Palavra hoje.</h2>
+            <p id="moment-blessing" class="moment-blessing"></p>
+          </div>
+          <div class="moment-end">
+            <!-- Dias seguidos: some no modo simples, como na página Hoje. -->
+            <div class="moment-streak" data-advanced>
+              <h3 id="moment-streak-title"></h3>
+              <ol id="moment-streak-week" class="streak-week" aria-label="Últimos sete dias"></ol>
+            </div>
+            <div class="moment-share">
+              <h3>Conhece alguém que precisa ler isto?</h3>
+              <p id="moment-share-verse"></p>
+              <button id="moment-share" class="secondary-button" type="button">Enviar o versículo</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="moment-footer">
+        <button id="moment-next" class="moment-next" type="button">Continuar</button>
+        <button id="moment-more" class="moment-more" type="button" hidden>Quero ler mais</button>
+      </div>
+    </dialog>
+
+    <!-- Como o momento é escolhido: o que o app percebeu, com os botões de tirar, apagar e desligar. -->
+    <dialog id="learn-dialog" class="note-dialog mood-sheet learn-sheet" aria-labelledby="learn-title">
+      <span class="mood-sheet-handle" aria-hidden="true"></span>
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">SEU MOMENTO DE HOJE</p>
+          <h2 id="learn-title">O momento aprende com você</h2>
+        </div>
+        <button id="learn-close" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <p class="learn-intro">Quando você busca um assunto, abre um tema, toca numa carinha ou favorita um versículo, o app percebe o assunto. A partir do dia seguinte, o momento traz mais palavras sobre ele.</p>
+      <button id="learn-switch" class="ask-switch learn-switch" type="button" role="switch" aria-checked="true" aria-describedby="learn-privacy">
+        <span class="ask-switch-text">Aprender com o que eu procuro</span>
+        <span class="ask-switch-track" aria-hidden="true"><span class="ask-switch-thumb"></span></span>
+        <span id="learn-state" class="ask-switch-state" aria-hidden="true">Ligado</span>
+      </button>
+      <h3 class="learn-subtitle">O que ele percebeu</h3>
+      <p id="learn-empty" class="learn-empty">Nada ainda. Por enquanto, os versículos seguem a mesma lista para todos.</p>
+      <ul id="learn-list" class="learn-list"></ul>
+      <p id="learn-privacy" class="learn-privacy">Fica só neste aparelho, e só o assunto: o que você digita não é guardado. Nada disso vai para a internet, para a IA ou para a cópia dos seus dados.</p>
+      <button id="learn-clear" class="text-button learn-clear" type="button" hidden>Apagar o que ele aprendeu</button>
     </dialog>
 
     <dialog id="note-dialog" class="note-dialog" aria-labelledby="note-dialog-title">

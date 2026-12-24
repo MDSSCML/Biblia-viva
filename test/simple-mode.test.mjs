@@ -72,7 +72,7 @@ test('aplica o modo antes do CSS (sem piscar) e não quebra com armazenamento bl
 test('o que some no modo simples está marcado no HTML e o CSS esconde', () => {
   assert.match(styles, /:root\[data-simple="on"\] \[data-advanced\],\s*:root\[data-simple="on"\] \.is-advanced \{\s*display: none !important;/);
   for (const pattern of [
-    /<button id="streak-button"/, /<button id="daily-study"/, /<section class="mood-check"/, /<div class="ai-tools"/,
+    /<button id="streak-button"/, /<button id="daily-study"/, /<section id="mood-check"/, /<button id="today-mood"/, /<div class="ai-tools"/,
     /<div id="ask-dock"/, /<div id="reading-mode"/, /<p id="plan-day-end-deep"/, /<div id="streak-toast"/,
     /<button class="nav-item" type="button" data-view="progress"/,
   ]) {

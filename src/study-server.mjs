@@ -43,6 +43,11 @@ const PUBLIC_FILES = new Map([
   ['/src/offline-bible.mjs', ['./offline-bible.mjs', 'text/javascript; charset=utf-8']],
   ['/src/install.mjs', ['./install.mjs', 'text/javascript; charset=utf-8']],
   // Notificação diária (o servidor de notificações fica na Cloudflare; veja notificacoes/).
+  // "Seu momento de hoje": passos, perguntas e orações.
+  ['/src/moment.mjs', ['./moment.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/moment-texts.mjs', ['./moment-texts.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/moment-learning.mjs', ['./moment-learning.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/daily-word.mjs', ['./daily-word.mjs', 'text/javascript; charset=utf-8']],
   ['/src/notify.mjs', ['./notify.mjs', 'text/javascript; charset=utf-8']],
   ['/src/notify-config.mjs', ['./notify-config.mjs', 'text/javascript; charset=utf-8']],
   ['/data/versiculos-notificacao.json', ['../data/versiculos-notificacao.json', 'application/json; charset=utf-8']],

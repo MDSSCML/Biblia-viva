@@ -22,6 +22,7 @@ import {
 } from '../src/notify.mjs';
 import { notifyConfig } from '../src/notify-config.mjs';
 import { checkRequest } from '../src/study-server.mjs';
+import { endsSentence } from '../src/daily-word.mjs';
 import { readBpmCorpus } from './usfx-corpus.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -105,18 +106,29 @@ test('link da notificação: ?versiculo=LIVRO.CAP.VERS', () => {
   assert.equal(parseVerseLink(''), null);
 });
 
-test('versículos da notificação: texto exato da BPM, curtos e sem repetir', () => {
+test('versículos do dia: texto exato da BPM, com o trecho em volta, curtos e sem repetir', () => {
   const corpus = readBpmCorpus();
-  assert.ok(verses.length >= 60, `${verses.length} versículos`);
+  assert.ok(verses.length >= 365, `${verses.length} versículos: pelo menos um ano sem repetir`);
   assert.equal(new Set(verses.map((verse) => verse.code)).size, verses.length);
   for (const verse of verses) {
     const link = parseVerseLink(`?versiculo=${verse.code}`);
     assert.ok(link, verse.code);
     const original = corpus.get(link.bookId)?.get(link.chapter)?.find((item) => item.number === link.verse);
     assert.ok(original, `${verse.code} existe na BPM`);
-    assert.equal(verse.text, original.text, verse.code);
-    assert.ok(verse.text.length <= 170, `${verse.code} cabe na notificação`);
-    assert.match(verse.reference, new RegExp(` ${link.chapter}:${link.verse}$`));
+    // Frase completa: um versículo ou alguns seguidos, até a frase fechar.
+    const chapter = corpus.get(link.bookId).get(link.chapter);
+    const end = verse.end ?? link.verse;
+    assert.equal(verse.text, chapter.filter(({ number }) => number >= link.verse && number <= end).map(({ text }) => text).join(' '), verse.code);
+    assert.ok(endsSentence(verse.text), `${verse.code}: a frase termina`);
+    assert.ok(endsSentence(verse.passage.at(-1).text), `${verse.code}: o trecho termina`);
+    assert.ok(verse.text.length <= 330, `${verse.code} cabe na notificação`);
+    // Trecho do momento: versículos seguidos do mesmo capítulo, com o do dia entre eles.
+    assert.ok(verse.passage.some((item) => item.number === link.verse), `${verse.code} está no trecho`);
+    verse.passage.forEach((item, index) => {
+      assert.equal(item.number, verse.passage[0].number + index, `${verse.code}: versículos seguidos`);
+      assert.equal(item.text, chapter.find((line) => line.number === item.number)?.text, `${verse.code}: ${item.number}`);
+    });
+    assert.match(verse.reference, new RegExp(` ${link.chapter}:${link.verse}${verse.end ? `–${verse.end}` : ''}$`));
   }
 });
 

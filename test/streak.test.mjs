@@ -204,8 +204,8 @@ test('mostra o contador na tela inicial e a janela de detalhes com textos seguro
   const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   const server = readFileSync(new URL('../src/study-server.mjs', import.meta.url), 'utf8');
 
-  // Contador ao lado de "Leia com calma." (no lugar do antigo ✦) e janela com semana e congelamentos.
-  const welcome = html.match(/<div class="welcome-row">[\s\S]*?<\/button>/)?.[0] ?? '';
+  // Contador ao lado do cumprimento, na página "Hoje", e janela com semana e congelamentos.
+  const welcome = html.match(/<div class="welcome-row today-heading-row">[\s\S]*?<\/button>/)?.[0] ?? '';
   assert.match(welcome, /id="streak-button"[^>]*aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /daily-mark/);
   const dialog = html.match(/<dialog id="streak-dialog"[\s\S]*?<\/dialog>/)?.[0] ?? '';

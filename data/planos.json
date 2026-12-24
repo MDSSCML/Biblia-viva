@@ -822,7 +822,7 @@
    "description": "O livro de orações da Bíblia: louvor, lamento, confiança e gratidão. Os 150 salmos em 30 dias, em porções de tamanho parecido.",
    "chapters": 150,
    "minutesPerDay": 7,
-   "totalMinutes": 199,
+   "totalMinutes": 198,
    "days": [
     {
      "readings": [
@@ -1097,7 +1097,7 @@
       "PSA.119"
      ],
      "label": "Salmos 119",
-     "minutes": 12
+     "minutes": 11
     },
     {
      "readings": [
@@ -2439,7 +2439,7 @@
    "description": "De Gênesis a Apocalipse, na ordem da Bíblia: os 1.189 capítulos em 365 dias.",
    "chapters": 1189,
    "minutesPerDay": 10,
-   "totalMinutes": 3594,
+   "totalMinutes": 3592,
    "days": [
     {
      "readings": [
@@ -2870,7 +2870,7 @@
       "NUM.14"
      ],
      "label": "Números 13–14",
-     "minutes": 9
+     "minutes": 8
     },
     {
      "readings": [
@@ -4190,7 +4190,7 @@
       "PSA.121"
      ],
      "label": "Salmos 119–121",
-     "minutes": 13
+     "minutes": 12
     },
     {
      "readings": [
