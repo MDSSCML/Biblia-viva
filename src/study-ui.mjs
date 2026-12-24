@@ -329,3 +329,36 @@ export function restoreVerseSections(sections, verseText) {
     return before ? [{ ...section, text: before, subsections: [] }, pieces] : [pieces];
   });
 }
+
+/**
+ * Separa o "Frase por frase" em parágrafos: por linha em branco ou por linha que começa com um trecho.
+ * @param {string} text Texto da parte.
+ * @returns {string[]} Parágrafos.
+ */
+export function splitPhraseParagraphs(text) {
+  return String(text ?? '').split(/\n\s*\n|\n(?=\s*[“"”])/).map((part) => part.trim()).filter(Boolean);
+}
+
+/**
+ * Lê a resposta de um versículo a fundo já arrumada: recria a parte "Frase por frase" sem título e tira
+ * das Ligações o que já foi citado. A tela e o texto para enviar usam a mesma leitura.
+ * @param {string} study Texto da IA.
+ * @param {string} verseText Versículo estudado.
+ * @returns {Array<{title: string, text: string, subsections: Array<object>}>} Partes na ordem de leitura.
+ */
+export function readVerseStudy(study, verseText) {
+  const sections = restoreVerseSections(splitStudySections(study), verseText);
+  const phraseText = sections.find((section) => section.title === 'Frase por frase')?.text ?? '';
+  return sections.map((section) => (section.title === 'Ligações na Bíblia'
+    ? { ...section, text: dropRepeatedLinks(section.text, phraseText) }
+    : section));
+}
+
+/**
+ * Põe o versículo entre aspas, com as falas dentro dele em aspas simples.
+ * @param {string} text Versículo.
+ * @returns {string} Versículo entre aspas.
+ */
+export function quoteVerse(text) {
+  return tidyExcerpt(String(text ?? '').trim());
+}

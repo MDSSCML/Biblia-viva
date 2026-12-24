@@ -152,6 +152,17 @@ No estudo de um versículo, o app busca na Wikipédia em português resumos de a
 - **Pedaços do "Frase por frase":** quem corta o versículo é o app (`src/verse-pieces.mjs`), pela pontuação e pelo tamanho, e a IA só explica cada pedaço. Assim nenhum começo é pulado e nenhuma frase é picada demais.
 - **Ligações sem repetição:** passagem já citada no "Frase por frase" não aparece de novo nas "Ligações na Bíblia".
 
+## Estudos guardados
+
+Cada **versículo a fundo** pronto fica guardado sozinho no aparelho. Não há botão de salvar.
+
+- **Abrir de novo:** toque no ✦ do mesmo versículo ou no cartão da aba **Estudos**, na página Favoritos. Abre na hora, sem internet e sem gastar a cota do Gemini.
+- **Gerar uma explicação nova:** volta ao formulário, porque cada envio ao Google pede autorização. A explicação guardada só é trocada quando a nova fica pronta; se der erro ou a pessoa desistir, a antiga continua.
+- **Enviar:** só o resumo (versículo, Sentido e Para hoje), o estudo inteiro ou uma imagem com o versículo e o Para hoje. Abre o menu do aparelho (WhatsApp e outros). Sem esse menu, copia o texto ou baixa a imagem. Todo texto leva a versão da Bíblia, o aviso de que a explicação é da IA e um link que abre o app no versículo (`?versiculo=JON.3.3`). Anotações nunca vão junto.
+- **Lista:** procura por palavras sem acento, na referência, no versículo e na explicação. A lixeira apaga, com "Desfazer" até sair da aba.
+- **Onde fica:** no IndexedDB (banco `biblia-viva`, tabela `estado`, chave `estudos`), até 100 estudos, um por versículo e versão; os mais antigos saem primeiro. Não vai no backup, na troca de aparelho nem na cópia na nuvem. Limpar os dados do navegador apaga os estudos.
+- **Fora disso:** o estudo do capítulo não é guardado. No modo simples, a aba some e os estudos continuam no aparelho.
+
 ## Marca-texto
 
 Cada versículo tem um botão de **caneta** (depois do coração). Ele abre uma paleta com cinco cores: **amarelo, verde, azul, rosa e lilás**. O texto marcado fica com fundo de caneta, no modo texto e nos balões do modo conversa, e o botão fica da cor escolhida.

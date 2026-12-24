@@ -174,6 +174,44 @@ export async function readDbKey(key, { indexedDBImpl = globalThis.indexedDB } = 
 }
 
 /**
+ * Lê e grava uma chave na mesma transação: nenhuma outra aba consegue gravar no meio, então duas
+ * mudanças ao mesmo tempo não se apagam (os estudos guardados usam assim).
+ * @param {string} key Chave.
+ * @param {(current: unknown) => object} change Recebe o valor atual (undefined se não há) e devolve o novo.
+ * @param {{indexedDBImpl?: IDBFactory}} [options] Dependências.
+ * @returns {Promise<boolean>} true se gravou.
+ */
+export async function updateDbKey(key, change, { indexedDBImpl = globalThis.indexedDB } = {}) {
+  const db = await openPlanDb(indexedDBImpl);
+  if (!db) return false;
+  try {
+    return await new Promise((resolve) => {
+      const transaction = db.transaction(PLAN_DB_STORE, 'readwrite');
+      const store = transaction.objectStore(PLAN_DB_STORE);
+      let written = false;
+      transaction.oncomplete = () => resolve(written);
+      transaction.onerror = () => resolve(false);
+      // Sem espaço no aparelho, o navegador cancela a transação: nada muda.
+      transaction.onabort = () => resolve(false);
+      const request = store.get(key);
+      request.onsuccess = () => {
+        try {
+          store.put(JSON.parse(JSON.stringify(change(request.result))), key);
+          written = true;
+        } catch (error) {
+          console.warn('[dados] Não foi possível atualizar o que está guardado.', error);
+          resolve(false);
+        }
+      };
+    });
+  } catch {
+    return false;
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Grava (ou apaga, com value null) outra chave do mesmo banco.
  * @param {string} key Chave.
  * @param {object|null} value Valor (cópia simples) ou null para apagar.

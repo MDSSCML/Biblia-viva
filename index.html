@@ -440,15 +440,19 @@
           <div class="page-heading">
             <p class="eyebrow">GUARDADOS PARA VOCÊ</p>
             <h1 id="favorites-heading">Seus favoritos</h1>
-            <p class="intro-copy">Versículos que você guardou com o coração ou marcou com cor neste aparelho.</p>
+            <p class="intro-copy">Versículos que você guardou com o coração ou marcou com cor neste aparelho<span data-advanced>, e os estudos que a IA já fez para você</span>.</p>
           </div>
-          <!-- Duas listas: favoritos (coração) e marcados (marca-texto). app.mjs troca e conta. -->
+          <!-- Três listas: favoritos (coração), marcados (marca-texto) e estudos do versículo a fundo.
+               app.mjs troca e conta. No modo simples, que não tem IA, a aba Estudos some. -->
           <div class="saved-tabs" role="group" aria-label="Mostrar">
             <button id="saved-tab-favorites" class="saved-tab" type="button" aria-pressed="true" aria-controls="favorites-panel">
               <span aria-hidden="true">♡</span> Favoritos <span id="saved-tab-favorites-count" class="saved-tab-count">0</span>
             </button>
             <button id="saved-tab-highlights" class="saved-tab" type="button" aria-pressed="false" aria-controls="highlights-panel">
               <span class="saved-tab-mark" aria-hidden="true"></span> Marcados <span id="saved-tab-highlights-count" class="saved-tab-count">0</span>
+            </button>
+            <button id="saved-tab-studies" class="saved-tab" type="button" aria-pressed="false" aria-controls="studies-panel" data-advanced>
+              <span aria-hidden="true">✦</span> Estudos <span id="saved-tab-studies-count" class="saved-tab-count">0</span>
             </button>
           </div>
           <div id="favorites-panel">
@@ -470,6 +474,17 @@
             <p id="highlights-summary" class="highlights-summary" tabindex="-1" role="status" aria-live="polite"></p>
             <div id="highlights-list" class="saved-list"></div>
             <button id="highlights-more" class="secondary-button highlights-more" type="button" hidden></button>
+          </div>
+          <!-- Estudos do versículo a fundo, guardados sozinhos neste aparelho (src/saved-studies.mjs).
+               Os cartões são criados por app.mjs (renderStudies). -->
+          <div id="studies-panel" hidden>
+            <label id="studies-search-field" class="studies-search" hidden>
+              <span>Procurar nos estudos</span>
+              <input id="studies-search" type="search" placeholder="Jonas, batismo, Nínive…" autocomplete="off" enterkeyhint="search">
+            </label>
+            <p id="studies-summary" class="highlights-summary" role="status" aria-live="polite"></p>
+            <div id="studies-list" class="saved-list"></div>
+            <p id="studies-note" class="studies-note" hidden>Ficam só neste aparelho e abrem sem internet. O app guarda os 100 mais recentes. Eles não vão no backup, na troca de aparelho nem na cópia na nuvem.</p>
           </div>
         </section>
 
@@ -778,6 +793,7 @@
           <p>Somente a referência e o texto bíblico serão enviados ao Google Gemini (no estudo de um versículo, também até 5 versículos antes e depois dele, para situá-lo, o texto das passagens bíblicas ligadas a ele, uma nota sobre alguma palavra dele, quando há, e resumos da Wikipédia sobre o livro, os lugares e as pessoas do trecho). Suas anotações, seus favoritos e seus dados pessoais não são enviados.</p>
           <p>Para buscar esses resumos, o app pede os artigos à Wikipédia: ela recebe só os títulos (por exemplo, “Jafa”) e, como todo site, o endereço de internet do aparelho. Nada do que você escreveu vai para ela.</p>
           <p>No site publicado, o Firebase e o reCAPTCHA verificam se o pedido vem deste aplicativo.</p>
+          <p>A explicação de um versículo fica guardada só neste aparelho, em Favoritos, na aba Estudos. Você pode apagar quando quiser.</p>
         </section>
         <section class="study-info-card study-care-card" aria-labelledby="study-care-title">
           <h3 id="study-care-title"><span aria-hidden="true">✦</span> Uma leitura com discernimento</h3>
@@ -800,10 +816,53 @@
 
       <p id="study-status" class="study-status" role="status" aria-live="polite"></p>
       <div id="study-result" class="study-result" role="region" aria-label="Estudo gerado" aria-live="polite"></div>
-      <div class="dialog-actions">
+      <div class="dialog-actions study-form-actions">
         <button id="cancel-study" class="secondary-button" type="button">Cancelar</button>
         <button id="generate-study" class="primary-button" type="button" disabled>Gerar estudo</button>
       </div>
+      <!-- Versículo a fundo pronto (feito agora ou aberto de novo): enviar e copiar, presos embaixo. -->
+      <div id="study-bar" class="study-bar" hidden>
+        <p id="study-bar-status" class="study-bar-status" role="status" aria-live="polite"></p>
+        <div class="study-bar-actions">
+          <button id="send-study" class="primary-button" type="button">
+            <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M9 11.5V2.5M5.5 5.5L9 2l3.5 3.5M3 10v5.5h12V10"/></svg>
+            Enviar
+          </button>
+          <button id="copy-study" class="secondary-button" type="button">Copiar texto</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Enviar um estudo: o que vai (resumo, tudo ou imagem) e o botão que abre o menu do aparelho. -->
+    <dialog id="study-share-dialog" class="note-dialog study-share-dialog" aria-labelledby="study-share-title">
+      <div class="dialog-heading">
+        <h2 id="study-share-title">Enviar o estudo</h2>
+        <button id="close-study-share" class="icon-button" type="button" aria-label="Fechar">×</button>
+      </div>
+      <fieldset id="study-share-options" class="study-share-options">
+        <legend class="sr-only">O que enviar</legend>
+        <label class="study-share-option">
+          <input type="radio" name="study-share-kind" value="resumo" checked>
+          <span><strong>Só o resumo</strong><span>O versículo, o sentido e o “Para hoje”. Bom para mandar num grupo.</span></span>
+        </label>
+        <label class="study-share-option">
+          <input type="radio" name="study-share-kind" value="inteiro">
+          <span><strong>O estudo inteiro</strong><span>Todas as partes, em texto. Mensagem longa.</span></span>
+        </label>
+        <label id="study-share-image-option" class="study-share-option">
+          <input type="radio" name="study-share-kind" value="imagem">
+          <span><strong>Uma imagem</strong><span id="study-share-image-text">O versículo com o “Para hoje”, para status e stories.</span></span>
+        </label>
+      </fieldset>
+      <img id="study-share-preview" class="share-preview" alt="" hidden>
+      <button id="study-share-send" class="primary-button study-share-send" type="button">Escolher para quem enviar</button>
+      <p id="study-share-status" class="study-share-status" role="status" aria-live="polite"></p>
+      <p id="study-share-hint" class="study-share-hint"></p>
+      <!-- Só aparece quando o navegador não deixa copiar sozinho: a pessoa seleciona e copia. -->
+      <label id="study-share-manual" class="study-share-manual" hidden>
+        <span>Texto do estudo</span>
+        <textarea id="study-share-text" rows="6" readonly></textarea>
+      </label>
     </dialog>
 
     <!-- Passagens ligadas a um versículo (referências cruzadas da OpenBible.info, com o texto da BPM).

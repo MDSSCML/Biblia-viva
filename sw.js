@@ -35,6 +35,7 @@ const APP_FILES = [
   './src/study-prompt.mjs',
   './src/devtools-guard.mjs',
   './src/study-ui.mjs',
+  './src/saved-studies.mjs',
   './src/theme.mjs',
   './src/theme-boot.js',
   './src/text-size.mjs',

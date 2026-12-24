@@ -225,3 +225,115 @@ export async function createVerseShareCard(
   );
   return { blob, file };
 }
+
+/** Limites do texto no cartão do estudo: letra grande para textos curtos, menor para os longos. */
+const STUDY_CARD_VERSE = { max: 54, min: 34, lines: 8, line: 1.42 };
+const STUDY_CARD_NOTE = { max: 38, min: 28, lines: 9, line: 1.5 };
+
+/**
+ * Escolhe o maior tamanho de letra em que o texto cabe no número de linhas pedido.
+ * @param {CanvasRenderingContext2D} context Contexto que mede o texto.
+ * @param {string} text Texto.
+ * @param {string} family Fonte.
+ * @param {{max: number, min: number, lines: number, line: number}} limits Tamanhos, linhas e entrelinha.
+ * @returns {{font: string, lines: string[], lineHeight: number, height: number}} Texto quebrado em linhas.
+ */
+function fitText(context, text, family, limits) {
+  for (let size = limits.max; ; size -= 2) {
+    const font = `${size}px ${family}`;
+    context.font = font;
+    const lines = wrapText(context, text, BODY_WIDTH);
+    // No menor tamanho, o texto passa do limite de linhas e o cartão cresce: nada é cortado.
+    if (lines.length <= limits.lines || size <= limits.min) {
+      const lineHeight = Math.round(size * limits.line);
+      return { font, lines, lineHeight, height: lines.length * lineHeight };
+    }
+  }
+}
+
+/**
+ * Desenha o cartão de um estudo do versículo a fundo: o versículo e, embaixo, o "Para hoje".
+ * @param {{bookName: string, chapter: number, number: number, text: string, version?: string, section: {title: string, text: string}}} study
+ *   Versículo estudado e a parte da explicação que vai no cartão.
+ * @param {{documentObject?: Document, fileConstructor?: typeof File}} [options] Dependências do navegador, substituíveis em testes.
+ * @returns {Promise<{blob: Blob, file: File}>} Imagem PNG e arquivo nomeado.
+ */
+export async function createStudyShareCard(
+  study,
+  { documentObject = globalThis.document, fileConstructor = globalThis.File } = {},
+) {
+  // Confere os dados do versículo com a mesma regra do cartão comum.
+  formatVerseForSharing(study);
+  if (!study.section?.title?.trim() || !study.section?.text?.trim()) {
+    throw new TypeError('O estudo não tem uma parte para o cartão.');
+  }
+  const canvas = documentObject?.createElement?.('canvas');
+  let context = canvas?.getContext('2d');
+  if (!context || typeof fileConstructor !== 'function') {
+    throw new Error('Este navegador não permite criar a imagem do estudo.');
+  }
+
+  // Mede tudo antes, porque mudar a altura do canvas apaga o desenho.
+  canvas.width = CARD_WIDTH;
+  canvas.height = 1;
+  const verse = fitText(context, study.text.trim(), 'Georgia, "Times New Roman", serif', STUDY_CARD_VERSE);
+  const note = fitText(context, study.section.text.trim(), 'system-ui, sans-serif', STUDY_CARD_NOTE);
+  const verseTop = 400;
+  const noteHeading = verseTop + verse.height + 70;
+  const noteTop = noteHeading + 66;
+  const contentEnd = noteTop + note.height;
+  const cardHeight = Math.max(MIN_CARD_HEIGHT, contentEnd + 230);
+  const footerTop = cardHeight - 190;
+  canvas.height = cardHeight;
+  context = canvas.getContext('2d');
+
+  context.fillStyle = '#f2efe6';
+  context.fillRect(0, 0, CARD_WIDTH, cardHeight);
+  context.fillStyle = '#fffefa';
+  context.fillRect(52, 52, CARD_WIDTH - 104, cardHeight - 104);
+  context.fillStyle = '#355d4b';
+  context.fillRect(52, 52, CARD_WIDTH - 104, 18);
+
+  context.textAlign = 'left';
+  context.fillStyle = '#294b3b';
+  context.font = '700 42px Georgia, "Times New Roman", serif';
+  context.fillText('Bíblia Viva', CARD_PADDING, 175);
+  context.fillStyle = '#dfd7c6';
+  context.fillRect(CARD_PADDING, 214, BODY_WIDTH, 2);
+  context.fillStyle = '#355d4b';
+  context.font = '700 40px system-ui, sans-serif';
+  context.fillText(`${study.bookName.trim()} ${study.chapter}:${study.number}`, CARD_PADDING, 300);
+
+  /** Escreve as linhas de um texto já medido, de cima para baixo. */
+  const drawLines = ({ font, lines, lineHeight }, top, color) => {
+    context.font = font;
+    context.fillStyle = color;
+    lines.forEach((line, index) => context.fillText(line, CARD_PADDING, top + index * lineHeight));
+  };
+  drawLines(verse, verseTop, '#25342d');
+  context.fillStyle = '#7d5a20';
+  context.font = '700 30px system-ui, sans-serif';
+  context.fillText(study.section.title.trim(), CARD_PADDING, noteHeading);
+  drawLines(note, noteTop, '#46524a');
+
+  context.fillStyle = '#dfd7c6';
+  context.fillRect(CARD_PADDING, footerTop, BODY_WIDTH, 2);
+  context.fillStyle = '#5f695f';
+  context.font = '600 21px system-ui, sans-serif';
+  // Nome da versão do texto (com a licença, quando ela pede) e o aviso sobre a explicação.
+  context.fillText(versionOf(study.version).cartao, CARD_PADDING, footerTop + 50);
+  context.font = '21px system-ui, sans-serif';
+  context.fillText('Explicação feita com IA; confira na sua Bíblia.', CARD_PADDING, footerTop + 86);
+
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((image) => (image ? resolve(image) : reject(new Error('Não foi possível gerar a imagem do estudo.'))), 'image/png');
+  });
+  const bookSlug = study.bookName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const file = new fileConstructor([blob], `biblia-viva-estudo-${bookSlug}-${study.chapter}-${study.number}.png`, { type: 'image/png' });
+  return { blob, file };
+}

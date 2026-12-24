@@ -9105,9 +9105,9 @@ body.is-listening .streak-toast {
 /* ---------- Página "Favoritos": abas, filtros e cartões de "Marcados" ---------- */
 .saved-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  max-width: 420px;
+  max-width: 540px;
   margin: 0 0 20px;
   padding: 4px;
   border-radius: 999px;
@@ -9169,6 +9169,7 @@ body.is-listening .streak-toast {
 
 .highlight-tools[hidden],
 #highlights-panel[hidden],
+#studies-panel[hidden],
 #favorites-panel[hidden] {
   display: none;
 }
@@ -11644,4 +11645,447 @@ button.verse-number:focus-visible {
 
 :root[data-theme="dark"] .glossary-item:hover {
   background: var(--night-hover);
+}
+
+/* ==========================================================================
+   Estudos guardados: versículo a fundo pronto para ler, enviar e reabrir
+   (regras em src/saved-studies.mjs).
+   ========================================================================== */
+
+/* Leitura: some o formulário (avisos, passagem e consentimento) e fica só o estudo. */
+.study-dialog.is-reading .study-intro,
+.study-dialog.is-reading .study-info-grid,
+.study-dialog.is-reading .study-passage-card,
+.study-dialog.is-reading .study-consent-card,
+.study-dialog.is-reading .study-form-actions {
+  display: none;
+}
+
+/* A barra encosta no fim da janela: o espaço de baixo passa a ser dela. */
+.study-dialog.is-reading {
+  padding-bottom: 0;
+}
+
+.study-renew {
+  min-height: 44px;
+  margin-top: 13px;
+  background: var(--paper);
+}
+
+.study-care-note {
+  margin: 2px 2px 0;
+  color: #5b655c;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Barra "Enviar" e "Copiar texto": presa embaixo enquanto a pessoa rola o estudo. */
+.study-bar {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 18px calc(-1 * clamp(24px, 4vw, 36px)) 0;
+  padding: 12px clamp(24px, 4vw, 36px) calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #e3e5dc;
+  background: #f5f2e9;
+}
+
+.study-bar[hidden] {
+  display: none;
+}
+
+.study-bar-status {
+  margin: 0 0 9px;
+  color: #3b5a49;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.study-bar-status:empty {
+  display: none;
+}
+
+.study-bar-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.study-bar-actions button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 16px;
+}
+
+.study-bar-actions svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+/* Janela "Enviar o estudo". */
+.study-share-dialog {
+  width: min(480px, calc(100% - 32px));
+}
+
+.study-share-options {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.study-share-option {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #d5d9cd;
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.study-share-option[hidden] {
+  display: none;
+}
+
+.study-share-option:has(input:checked) {
+  border-color: var(--green);
+  background: #f1f6f0;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.study-share-option:has(input:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.study-share-option input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin: 1px 0 0;
+  accent-color: var(--green);
+}
+
+.study-share-option input:focus-visible {
+  outline: none;
+}
+
+.study-share-option > span {
+  display: grid;
+  gap: 2px;
+}
+
+.study-share-option strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.study-share-option span span {
+  color: #536354;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.study-share-dialog .share-preview {
+  width: auto;
+  max-width: 100%;
+  max-height: 34vh;
+}
+
+.study-share-send {
+  width: 100%;
+  min-height: 50px;
+  font-size: 16px;
+}
+
+.study-share-send:disabled {
+  opacity: 0.6;
+}
+
+.study-share-status,
+.study-share-hint {
+  margin: 12px 0 0;
+  color: #5b655c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.study-share-status {
+  color: #3b5a49;
+  font-weight: 600;
+}
+
+.study-share-status:empty,
+.study-share-hint:empty,
+.study-share-manual[hidden] {
+  display: none;
+}
+
+.study-share-manual {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  color: #46524a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.study-share-manual textarea {
+  font-weight: 400;
+}
+
+/* Aba "Estudos" da página Favoritos. */
+.studies-search {
+  display: grid;
+  gap: 6px;
+  max-width: 540px;
+  margin: 0 0 14px;
+  color: #46524a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.studies-search[hidden] {
+  display: none;
+}
+
+.studies-search input {
+  min-height: 46px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid #c9ccbf;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.studies-search input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+#studies-summary:empty {
+  display: none;
+}
+
+.saved-card.study-card {
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+}
+
+.study-card-open {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 5px;
+  padding: 16px 4px 16px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.study-card-title {
+  color: var(--green);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.study-card-open:hover .study-card-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Só o começo do versículo: duas linhas bastam para reconhecer. */
+.study-card-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: #4d574f;
+  font-size: calc(15px * var(--reading-scale));
+  line-height: 1.5;
+}
+
+.study-card-info {
+  color: #646d64;
+  font-size: 13px;
+}
+
+.study-card-remove {
+  display: grid;
+  width: 52px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #646d64;
+  cursor: pointer;
+}
+
+.study-card-remove:hover {
+  color: var(--rose);
+}
+
+.study-card-open:focus-visible,
+.study-card-remove:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.study-card-remove svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.study-removed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  padding: 8px 20px;
+  border: 1px dashed #cdd1c4;
+  border-radius: 10px;
+  color: #4d574f;
+  font-size: 15px;
+}
+
+.study-removed p {
+  margin: 0;
+}
+
+.study-removed .text-button {
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 650;
+}
+
+.studies-note {
+  max-width: 60ch;
+  margin: 16px 2px 0;
+  color: #5b655c;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.studies-note[hidden] {
+  display: none;
+}
+
+/* Sem a aba Estudos (modo simples), as outras duas voltam a dividir a faixa. */
+:root[data-simple="on"] .saved-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  /* Mesma margem lateral da janela neste tamanho (.note-dialog). */
+  .study-bar {
+    margin-right: -18px;
+    margin-left: -18px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .study-bar {
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .study-dialog.is-reading {
+    padding-bottom: 0;
+  }
+
+  /* Três abas no celular: só o nome e a contagem. */
+  :root:not([data-simple="on"]) .saved-tab > [aria-hidden="true"] {
+    display: none;
+  }
+
+  :root:not([data-simple="on"]) .saved-tab {
+    gap: 5px;
+    font-size: 14px;
+  }
+
+  .study-card-open {
+    padding-left: 16px;
+  }
+}
+
+:root[data-theme="dark"] .study-care-note,
+:root[data-theme="dark"] .study-share-hint,
+:root[data-theme="dark"] .study-share-option span span,
+:root[data-theme="dark"] .study-share-manual,
+:root[data-theme="dark"] .studies-search,
+:root[data-theme="dark"] .studies-note,
+:root[data-theme="dark"] .study-card-info,
+:root[data-theme="dark"] .study-card-remove {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .study-bar {
+  border-top-color: var(--night-border);
+  background: #181d1a;
+}
+
+:root[data-theme="dark"] .study-removed .text-button,
+:root[data-theme="dark"] .study-bar-status,
+:root[data-theme="dark"] .study-share-status,
+:root[data-theme="dark"] .study-card-title {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-share-option,
+:root[data-theme="dark"] .studies-search input {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .study-share-option strong {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .study-share-option:has(input:checked) {
+  border-color: var(--night-green-text);
+  background: #1f2b24;
+  box-shadow: inset 0 0 0 1px var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-card-text,
+:root[data-theme="dark"] .study-removed {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .study-removed {
+  border-color: var(--night-border);
 }

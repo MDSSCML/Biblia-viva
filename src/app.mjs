@@ -18,11 +18,25 @@ import {
   validateBackup,
   wordForms,
 } from './bible-core.mjs';
-import { createVerseShareCard, validateVersePhoto } from './share-card.mjs';
+import { createStudyShareCard, createVerseShareCard, validateVersePhoto } from './share-card.mjs';
 import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
-import { dropRepeatedLinks, readStudyPiece, restoreVerseSections, runStudy, splitStudySections } from './study-ui.mjs';
+import { readStudyPiece, readVerseStudy, runStudy, splitPhraseParagraphs, splitStudySections } from './study-ui.mjs';
+// Estudos do versículo a fundo guardados no aparelho (aba "Estudos") e o texto para enviar.
+import {
+  createStudy,
+  deleteStudy,
+  findStudy,
+  formatStudyText,
+  loadStudies,
+  saveStudy,
+  searchStudies,
+  studyCardSection,
+  studyDateLabel,
+  studyReference,
+  studyTarget,
+} from './saved-studies.mjs';
 import { MAX_VERSE_LINKS_LENGTH, VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
 // Passagens ligadas (referências cruzadas da OpenBible.info, filtradas e conferidas com a BPM).
 import {
@@ -471,6 +485,24 @@ const elements = {
   studyStatus: document.querySelector('#study-status'),
   studyResult: document.querySelector('#study-result'),
   generateStudy: document.querySelector('#generate-study'),
+  cancelStudy: document.querySelector('#cancel-study'),
+  // Estudo pronto: barra de enviar e copiar.
+  studyBar: document.querySelector('#study-bar'),
+  studyBarStatus: document.querySelector('#study-bar-status'),
+  sendStudy: document.querySelector('#send-study'),
+  copyStudy: document.querySelector('#copy-study'),
+  // Janela "Enviar o estudo".
+  studyShareDialog: document.querySelector('#study-share-dialog'),
+  studyShareTitle: document.querySelector('#study-share-title'),
+  studyShareOptions: document.querySelector('#study-share-options'),
+  studyShareImageOption: document.querySelector('#study-share-image-option'),
+  studyShareImageText: document.querySelector('#study-share-image-text'),
+  studySharePreview: document.querySelector('#study-share-preview'),
+  studyShareSend: document.querySelector('#study-share-send'),
+  studyShareStatus: document.querySelector('#study-share-status'),
+  studyShareHint: document.querySelector('#study-share-hint'),
+  studyShareManual: document.querySelector('#study-share-manual'),
+  studyShareText: document.querySelector('#study-share-text'),
   // Passagens ligadas: painel, barra de volta no leitor e seus controles.
   linksDialog: document.querySelector('#links-dialog'),
   linksReference: document.querySelector('#links-reference'),
@@ -497,6 +529,15 @@ const elements = {
   savedTabHighlights: document.querySelector('#saved-tab-highlights'),
   savedTabFavoritesCount: document.querySelector('#saved-tab-favorites-count'),
   savedTabHighlightsCount: document.querySelector('#saved-tab-highlights-count'),
+  // Aba "Estudos" (versículo a fundo guardado no aparelho).
+  savedTabStudies: document.querySelector('#saved-tab-studies'),
+  savedTabStudiesCount: document.querySelector('#saved-tab-studies-count'),
+  studiesPanel: document.querySelector('#studies-panel'),
+  studiesSearchField: document.querySelector('#studies-search-field'),
+  studiesSearch: document.querySelector('#studies-search'),
+  studiesSummary: document.querySelector('#studies-summary'),
+  studiesList: document.querySelector('#studies-list'),
+  studiesNote: document.querySelector('#studies-note'),
   favoritesPanel: document.querySelector('#favorites-panel'),
   highlightsPanel: document.querySelector('#highlights-panel'),
   highlightTools: document.querySelector('#highlight-tools'),
@@ -988,6 +1029,16 @@ const state = {
   studyLinks: null,
   // Artigos da Wikipédia que foram junto no último estudo de versículo: { target, articles }.
   studyWiki: null,
+  // Estudos guardados no aparelho (o mais recente primeiro) e o que acabou de ser apagado, para desfazer.
+  studies: [],
+  removedStudy: null,
+  // Estudo na tela: { item, reopened }. reopened: veio do aparelho, não foi feito agora.
+  studyOpen: null,
+  // Cartão de imagem do estudo: { item, file, url }; version descarta um cartão pedido antes.
+  studyImage: null,
+  studyImageVersion: 0,
+  // Estudo que está na janela "Enviar o estudo".
+  studyShare: null,
   // Leitura única do corpus local, compartilhada pelo versículo do dia e pelas emoções.
   localCorpusPromise: null,
   // true depois que o arquivo BPM do aparelho foi lido (as passagens ligadas só aparecem com ele).
@@ -3308,6 +3359,8 @@ function openStudy(target) {
     ? 'A IA explica este versículo parte por parte, sem inventar. Os versículos ao redor vão junto só para ela saber quem fala e o que está acontecendo; as passagens ligadas a ele, para ela escolher as ligações na Bíblia.'
     : 'Prepare um estudo com apoio da inteligência artificial. Leia as informações abaixo antes de continuar.';
   elements.generateStudy.textContent = isVerse ? 'Explicar versículo' : 'Gerar estudo';
+  elements.cancelStudy.textContent = 'Cancelar';
+  leaveStudyReading();
   elements.studyReference.textContent = target.verse
     ? `${target.bookName} ${target.chapter}:${target.verse.number}`
     : `${target.bookName} ${target.chapter}`;
@@ -3324,7 +3377,18 @@ function openStudy(target) {
     elements.studyConsent.disabled = true;
     elements.studyStatus.textContent = 'O estudo por IA não está configurado neste site.';
   }
+  // Versículo já estudado: abre o que está guardado, sem internet e sem pedir à IA.
+  const saved = findStudy(state.studies, target);
+  if (saved) showSavedStudy(saved);
   elements.studyDialog.showModal();
+  if (saved || !isVerse) return;
+  // Outra aba pode ter guardado este versículo agora há pouco: confere o aparelho, sem atrasar a janela.
+  refreshStudies().then(() => {
+    const found = findStudy(state.studies, target);
+    const untouched = state.studyTarget === target && !state.studyController && !state.studyOpen
+      && !elements.studyConsent.checked;
+    if (found && untouched) showSavedStudy(found);
+  });
 }
 
 function closeStudy() {
@@ -3333,7 +3397,320 @@ function closeStudy() {
   state.studyController?.abort();
   state.studyController = null;
   state.studyTarget = null;
+  state.studyOpen = null;
+  if (elements.studyShareDialog.open) elements.studyShareDialog.close();
   if (elements.studyDialog.open) elements.studyDialog.close();
+}
+
+/* ---------- Estudo guardado: abrir de novo, copiar e enviar ---------- */
+
+/**
+ * Lê de novo os estudos do aparelho (outra aba pode ter mudado) e atualiza a contagem e a lista.
+ * @returns {Promise<void>}
+ */
+async function refreshStudies() {
+  setStudies(await loadStudies());
+}
+
+/**
+ * Troca a lista de estudos na memória e redesenha o que depende dela.
+ * @param {Array<object>} studies Estudos.
+ * @returns {void}
+ */
+function setStudies(studies) {
+  state.studies = studies;
+  renderSavedTabs();
+  if (state.activeView === 'favorites' && state.savedTab === 'estudos') renderStudies();
+}
+
+/**
+ * Volta a janela do estudo para o formulário (avisos, passagem e consentimento).
+ * @returns {void}
+ */
+function leaveStudyReading() {
+  state.studyOpen = null;
+  elements.studyDialog.classList.remove('is-reading');
+  elements.studyBar.hidden = true;
+  elements.studyBarStatus.textContent = '';
+}
+
+/**
+ * Mostra um versículo a fundo pronto para ler: some o formulário e aparece a barra de enviar e copiar.
+ * @param {object} item Estudo (src/saved-studies.mjs).
+ * @param {{reopened: boolean}} options reopened: veio do aparelho (não foi feito agora).
+ * @returns {void}
+ */
+function enterStudyReading(item, { reopened }) {
+  state.studyOpen = { item, reopened };
+  renderStudyResult(item.study);
+  elements.studyDialog.classList.add('is-reading');
+  elements.studyBar.hidden = false;
+  elements.studyBarStatus.textContent = '';
+  elements.studyDialog.scrollTop = 0;
+}
+
+/**
+ * Abre um estudo guardado na janela, com as passagens ligadas e os artigos da época em que foi feito.
+ * @param {object} item Estudo guardado.
+ * @returns {void}
+ */
+function showSavedStudy(item) {
+  const target = state.studyTarget;
+  state.studyLinks = item.refs.length ? { target, refs: item.refs } : null;
+  state.studyWiki = { target, articles: item.articles };
+  elements.studyStatus.textContent = '';
+  enterStudyReading(item, { reopened: true });
+}
+
+/**
+ * "Gerar uma explicação nova": volta ao formulário, porque cada envio ao Google pede autorização.
+ * O estudo guardado só é trocado quando o novo fica pronto; o botão da esquerda volta para ele.
+ * @returns {void}
+ */
+function startNewStudy() {
+  leaveStudyReading();
+  elements.studyResult.replaceChildren();
+  elements.studyConsent.checked = false;
+  elements.generateStudy.disabled = true;
+  elements.cancelStudy.textContent = 'Voltar ao estudo';
+  elements.studyStatus.textContent = 'A explicação nova vai ficar no lugar da que está guardada.';
+  elements.studyDialog.scrollTop = 0;
+  elements.studyConsent.focus();
+}
+
+/**
+ * Botão da esquerda do formulário: volta ao estudo guardado, quando há um, ou fecha a janela.
+ * @returns {void}
+ */
+function cancelStudy() {
+  const saved = findStudy(state.studies, state.studyTarget);
+  if (!saved) {
+    closeStudy();
+    return;
+  }
+  // Pedido em andamento: descarta a resposta e solta o formulário.
+  state.studyVersion += 1;
+  state.studyController?.abort();
+  state.studyController = null;
+  elements.studyConsent.disabled = false;
+  showSavedStudy(saved);
+  elements.sendStudy.focus();
+}
+
+/**
+ * Guarda no aparelho o estudo que acabou de sair e avisa na barra se deu certo.
+ * @param {object} item Estudo.
+ * @returns {Promise<void>}
+ */
+async function keepStudy(item) {
+  const studies = await saveStudy(item);
+  if (studies) {
+    // Um estudo novo do mesmo versículo dispensa o "Desfazer" do antigo.
+    if (state.removedStudy?.item.id === item.id) state.removedStudy = null;
+    setStudies(studies);
+  } else {
+    console.warn('[study] Não foi possível guardar o estudo neste navegador.');
+  }
+  if (state.studyOpen?.item !== item) return;
+  elements.studyBarStatus.textContent = studies
+    ? '✓ Guardado em Favoritos, na aba Estudos'
+    : 'Este navegador não deixou guardar o estudo. Copie o texto para não perder.';
+}
+
+/**
+ * Endereço que abre o app direto no versículo do estudo.
+ * @param {object} item Estudo.
+ * @returns {string} Endereço.
+ */
+function studyLink(item) {
+  return `${appBaseUrl()}?versiculo=${item.bookId}.${item.chapter}.${item.number}`;
+}
+
+/**
+ * Copia um texto.
+ * @param {string} text Texto.
+ * @returns {Promise<boolean>} true se copiou.
+ */
+async function copyStudyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (error) {
+    console.warn('[study] O navegador não deixou copiar o texto.', error);
+    return false;
+  }
+}
+
+/**
+ * "Copiar texto" da barra: o estudo inteiro. Se o navegador não deixar, abre a janela de envio com o
+ * texto pronto para selecionar.
+ * @returns {Promise<void>}
+ */
+async function copyOpenStudy() {
+  const item = state.studyOpen?.item;
+  if (!item) return;
+  const text = formatStudyText(item, { link: studyLink(item) });
+  if (await copyStudyText(text)) {
+    if (state.studyOpen?.item === item) elements.studyBarStatus.textContent = '✓ Texto do estudo copiado';
+    return;
+  }
+  if (state.studyOpen?.item !== item) return;
+  openStudyShare(item);
+  elements.studyShareOptions.querySelector('[value="inteiro"]').checked = true;
+  renderStudyShare();
+  showManualStudyText(text);
+}
+
+/**
+ * Abre a janela "Enviar o estudo".
+ * @param {object} item Estudo.
+ * @returns {void}
+ */
+function openStudyShare(item) {
+  state.studyShare = item;
+  // Espaço que não quebra: a referência não fica partida em duas linhas.
+  elements.studyShareTitle.textContent = `Enviar o estudo de ${studyReference(item).replace(/ /g, '\u00a0')}`;
+  elements.studyShareOptions.querySelector('[value="resumo"]').checked = true;
+  // Cartão de imagem: o versículo e o "Para hoje" (ou o sentido, se a IA não deu a aplicação).
+  const section = studyCardSection(item);
+  elements.studyShareImageOption.hidden = !section;
+  elements.studyShareImageText.textContent = section?.title === 'Para hoje'
+    ? 'O versículo com o “Para hoje”, para status e stories.'
+    : 'O versículo com o sentido dele, para status e stories.';
+  renderStudyShare();
+  elements.studyShareDialog.showModal();
+}
+
+/**
+ * O que está escolhido na janela de envio.
+ * @returns {'resumo'|'inteiro'|'imagem'} Opção.
+ */
+function studyShareKind() {
+  return elements.studyShareOptions.querySelector('input:checked')?.value ?? 'resumo';
+}
+
+/**
+ * Ajusta o botão, a dica e a prévia à opção escolhida e ao que o navegador sabe fazer.
+ * @returns {void}
+ */
+function renderStudyShare() {
+  const item = state.studyShare;
+  if (!item) return;
+  const image = studyShareKind() === 'imagem';
+  const canSendText = typeof navigator.share === 'function';
+  elements.studyShareStatus.textContent = '';
+  elements.studyShareManual.hidden = true;
+  elements.studySharePreview.hidden = true;
+  elements.studyShareSend.disabled = false;
+  if (!image) {
+    elements.studyShareSend.textContent = canSendText ? 'Escolher para quem enviar' : 'Copiar para enviar';
+    elements.studyShareHint.textContent = canSendText
+      ? 'Abre a lista de aplicativos do aparelho, como o WhatsApp. Suas anotações nunca vão junto.'
+      : 'Depois é só colar na conversa ou no e-mail. Suas anotações nunca vão junto.';
+    return;
+  }
+  elements.studyShareHint.textContent = 'Suas anotações nunca vão junto.';
+  const ready = state.studyImage?.item === item ? state.studyImage : null;
+  if (!ready) {
+    // O menu de envio só abre logo depois do toque: a imagem fica pronta antes, e o botão espera por ela.
+    elements.studyShareSend.disabled = true;
+    elements.studyShareSend.textContent = 'Preparando a imagem...';
+    prepareStudyImage(item);
+    return;
+  }
+  elements.studySharePreview.src = ready.url;
+  elements.studySharePreview.alt = `Prévia da imagem de ${studyReference(item)}`;
+  elements.studySharePreview.hidden = false;
+  elements.studyShareSend.textContent = canShareImage(ready.file) ? 'Escolher para quem enviar' : 'Baixar a imagem';
+}
+
+/**
+ * Desenha o cartão de imagem do estudo.
+ * @param {object} item Estudo.
+ * @returns {Promise<void>}
+ */
+async function prepareStudyImage(item) {
+  const version = ++state.studyImageVersion;
+  try {
+    const { blob, file } = await createStudyShareCard({ ...item, section: studyCardSection(item) });
+    if (version !== state.studyImageVersion || state.studyShare !== item) return;
+    releaseStudyImage();
+    state.studyImage = { item, file, url: URL.createObjectURL(blob) };
+    if (studyShareKind() === 'imagem') renderStudyShare();
+  } catch (error) {
+    console.error('[study] Não foi possível preparar a imagem do estudo.', error);
+    if (version !== state.studyImageVersion || studyShareKind() !== 'imagem') return;
+    elements.studyShareSend.textContent = 'Imagem indisponível';
+    elements.studyShareStatus.textContent = 'Não foi possível preparar a imagem. Envie o resumo em texto.';
+  }
+}
+
+/**
+ * Solta a imagem da memória.
+ * @returns {void}
+ */
+function releaseStudyImage() {
+  if (state.studyImage) URL.revokeObjectURL(state.studyImage.url);
+  state.studyImage = null;
+}
+
+/**
+ * Mostra o texto numa caixa para a pessoa selecionar e copiar.
+ * @param {string} text Texto.
+ * @returns {void}
+ */
+function showManualStudyText(text) {
+  elements.studyShareText.value = text;
+  elements.studyShareManual.hidden = false;
+  elements.studyShareHint.textContent = '';
+  elements.studyShareStatus.textContent = 'Este navegador não deixou copiar sozinho. Selecione o texto abaixo e copie.';
+  elements.studyShareText.focus();
+  elements.studyShareText.select();
+}
+
+/**
+ * Botão principal da janela de envio: abre o menu do aparelho; sem ele, copia o texto ou baixa a imagem.
+ * @returns {Promise<void>}
+ */
+async function sendStudy() {
+  const item = state.studyShare;
+  if (!item) return;
+  const kind = studyShareKind();
+  try {
+    if (kind === 'imagem') {
+      const image = state.studyImage?.item === item ? state.studyImage : null;
+      if (!image) return;
+      if (canShareImage(image.file)) {
+        await navigator.share({ files: [image.file] });
+        elements.studyShareDialog.close();
+      } else {
+        downloadFile(image.file);
+        elements.studyShareStatus.textContent = 'Imagem baixada. Anexe à sua mensagem.';
+      }
+      return;
+    }
+    const canSend = typeof navigator.share === 'function';
+    // Asteriscos viram negrito no WhatsApp; no texto copiado, ficam de fora.
+    const text = formatStudyText(item, { kind, link: studyLink(item), bold: canSend });
+    if (canSend) {
+      await navigator.share({ text });
+      elements.studyShareDialog.close();
+    } else if (await copyStudyText(text)) {
+      elements.studyShareStatus.textContent = '✓ Texto copiado. Cole na conversa.';
+    } else {
+      showManualStudyText(text);
+    }
+  } catch (error) {
+    // Fechou o menu do aparelho sem escolher ninguém: não é erro.
+    if (error?.name === 'AbortError') return;
+    console.error('[study] Não foi possível abrir o menu de envio.', error);
+    if (kind === 'imagem') {
+      elements.studyShareStatus.textContent = 'Não foi possível abrir o menu de envio. Tente de novo ou envie o resumo em texto.';
+    } else {
+      showManualStudyText(formatStudyText(item, { kind, link: studyLink(item) }));
+      elements.studyShareStatus.textContent = 'Não foi possível abrir o menu de envio. Selecione o texto abaixo e copie.';
+    }
+  }
 }
 
 /**
@@ -3359,8 +3736,10 @@ function requestStudy(data, signal) {
 function appendStudyParagraphs(container, text, { quotes = false, references = null, verseText = '' } = {}) {
   // Parágrafos separados por linha em branco; em "Frase por frase", cada linha também é um trecho.
   // Em "Ligações na Bíblia", cada linha que começa com uma referência também é uma ligação.
-  const separator = quotes ? /\n\s*\n|\n(?=\s*[“"”])/ : (references ? /\n\s*\n|\n/ : /\n\s*\n/);
-  for (const paragraphText of text.split(separator).map((part) => part.trim()).filter(Boolean)) {
+  const paragraphs = quotes
+    ? splitPhraseParagraphs(text)
+    : text.split(references ? /\n\s*\n|\n/ : /\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+  for (const paragraphText of paragraphs) {
     const paragraph = document.createElement('p');
     // “trecho” — explicação: o trecho vira uma linha de destaque e a explicação segue abaixo.
     // As aspas de falas dentro do versículo são tratadas em readStudyPiece (src/study-ui.mjs).
@@ -3497,18 +3876,29 @@ function renderStudyResult(study) {
     : 'Seu estudo bíblico';
   const summary = document.createElement('p');
   summary.className = 'study-result-summary';
-  summary.textContent = target?.verse
-    ? 'Cada trecho do versículo explicado, com o que vem antes e depois.'
-    : 'Organizado em partes para facilitar a leitura e a reflexão.';
+  const reopened = target?.verse && state.studyOpen?.reopened ? state.studyOpen.item : null;
+  if (reopened) {
+    const date = studyDateLabel(reopened.createdAt);
+    summary.textContent = `Você estudou este versículo ${/^\d/.test(date) ? `em ${date}` : date}.`;
+  } else {
+    summary.textContent = target?.verse
+      ? 'Cada trecho do versículo explicado, com o que vem antes e depois.'
+      : 'Organizado em partes para facilitar a leitura e a reflexão.';
+  }
   heading.append(kicker, title, summary);
+  if (reopened && STUDY_MODE !== 'unavailable') {
+    const renew = document.createElement('button');
+    renew.type = 'button';
+    renew.className = 'secondary-button study-renew';
+    renew.textContent = 'Gerar uma explicação nova';
+    renew.addEventListener('click', startNewStudy);
+    heading.append(renew);
+  }
   fragment.append(heading);
 
-  // Versículo a fundo: recria a parte "Frase por frase" se a IA esqueceu o título.
-  const sections = target?.verse
-    ? restoreVerseSections(splitStudySections(study), target.verse.text)
-    : splitStudySections(study);
-  // Passagem já citada no Frase por frase não volta nas Ligações.
-  const phraseText = sections.find((section) => section.title === 'Frase por frase')?.text ?? '';
+  // Versículo a fundo: recria a parte "Frase por frase" se a IA esqueceu o título, e passagem já citada
+  // nela não volta nas Ligações.
+  const sections = target?.verse ? readVerseStudy(study, target.verse.text) : splitStudySections(study);
   for (const [index, section] of sections.entries()) {
     const card = document.createElement('article');
     card.className = section.title === 'Oração'
@@ -3531,7 +3921,7 @@ function renderStudyResult(study) {
       copy.className = 'study-section-copy';
       // Em "Frase por frase", o trecho citado no começo de cada parágrafo ganha destaque.
       // Em "Ligações na Bíblia", a referência do começo de cada ligação abre a passagem no leitor.
-      appendStudyParagraphs(copy, isLinks ? dropRepeatedLinks(section.text, phraseText) : section.text, {
+      appendStudyParagraphs(copy, section.text, {
         quotes: section.title === 'Frase por frase',
         references: isLinks ? studyRefs : null,
         verseText: target?.verse?.text ?? '',
@@ -3556,6 +3946,13 @@ function renderStudyResult(study) {
 
   const sources = createStudySources();
   if (sources) fragment.append(sources);
+  if (target?.verse) {
+    // Na leitura, os avisos do formulário somem: este fica no fim do estudo.
+    const care = document.createElement('p');
+    care.className = 'study-care-note';
+    care.textContent = 'Explicação feita com IA, que pode errar. Confira com a Bíblia.';
+    fragment.append(care);
+  }
   elements.studyResult.replaceChildren(fragment);
 }
 
@@ -3677,8 +4074,23 @@ async function generateStudy() {
     const result = await runStudy({ ...target, surrounding, links, wiki, note, consent: true },
       (data) => requestStudy(data, controller.signal));
     if (version !== state.studyVersion) return;
-    renderStudyResult(result.study);
-    elements.studyStatus.textContent = 'Estudo gerado. Confira as informações.';
+    const item = target.verse ? createStudy({
+      target,
+      study: result.study,
+      refs: state.studyLinks?.refs,
+      articles: state.studyWiki?.articles,
+    }) : null;
+    if (item) {
+      // Versículo a fundo: abre para ler e fica guardado sozinho.
+      elements.studyStatus.textContent = '';
+      enterStudyReading(item, { reopened: false });
+      // O botão "Explicar versículo" sumiu: o foco do teclado vai para "Enviar".
+      elements.sendStudy.focus({ preventScroll: true });
+      keepStudy(item);
+    } else {
+      renderStudyResult(result.study);
+      elements.studyStatus.textContent = 'Estudo gerado. Confira as informações.';
+    }
   } catch (error) {
     if (version !== state.studyVersion) return;
     elements.studyStatus.textContent = error.name === 'AbortError' ? 'Estudo cancelado.' : error.message;
@@ -3821,34 +4233,165 @@ function renderFavorites() {
 }
 
 /**
- * Abas da página "Favoritos": contagem de favoritos e de marcados e qual está aberta.
+ * Abas da página "Favoritos": contagem de favoritos, de marcados e de estudos e qual está aberta.
  * @returns {void}
  */
 function renderSavedTabs() {
   const showHighlights = state.savedTab === 'marcados';
+  const showStudies = state.savedTab === 'estudos';
   elements.savedTabFavoritesCount.textContent = String(state.favorites.length);
   elements.savedTabHighlightsCount.textContent = String(Object.keys(state.highlights).length);
-  elements.savedTabFavorites.setAttribute('aria-pressed', String(!showHighlights));
+  elements.savedTabStudiesCount.textContent = String(state.studies.length);
+  elements.savedTabFavorites.setAttribute('aria-pressed', String(!showHighlights && !showStudies));
   elements.savedTabHighlights.setAttribute('aria-pressed', String(showHighlights));
-  elements.favoritesPanel.hidden = showHighlights;
+  elements.savedTabStudies.setAttribute('aria-pressed', String(showStudies));
+  elements.favoritesPanel.hidden = showHighlights || showStudies;
   elements.highlightsPanel.hidden = !showHighlights;
+  elements.studiesPanel.hidden = !showStudies;
 }
 
 /**
- * Troca a aba da página "Favoritos" (favoritos com coração ou versículos marcados com cor).
- * @param {'favoritos'|'marcados'} tab Aba.
+ * Troca a aba da página "Favoritos" (favoritos com coração, versículos marcados com cor ou estudos).
+ * @param {'favoritos'|'marcados'|'estudos'} tab Aba.
  * @returns {void}
  */
 function setSavedTab(tab) {
   closeHighlightPalette();
-  state.savedTab = tab === 'marcados' ? 'marcados' : 'favoritos';
+  state.savedTab = ['marcados', 'estudos'].includes(tab) ? tab : 'favoritos';
+  state.removedStudy = null;
   state.highlightLimit = HIGHLIGHTS_PAGE_SIZE;
   renderSavedTabs();
   if (state.savedTab === 'marcados') {
     renderHighlights();
+  } else if (state.savedTab === 'estudos') {
+    renderStudies();
+    refreshStudies();
   } else {
     renderFavorites();
   }
+}
+
+/**
+ * Lista "Estudos": procura, cartões (o mais recente primeiro) e a linha "Desfazer" de um estudo apagado.
+ * @returns {void}
+ */
+function renderStudies() {
+  renderSavedTabs();
+  const removed = state.removedStudy;
+  const total = state.studies.length;
+  const query = elements.studiesSearch.value.trim();
+  elements.studiesSearchField.hidden = total === 0;
+  elements.studiesNote.hidden = total === 0;
+  const found = total ? searchStudies(state.studies, query) : [];
+  elements.studiesSummary.textContent = total && query
+    ? `${found.length} ${found.length === 1 ? 'estudo encontrado' : 'estudos encontrados'}.`
+    : '';
+  const rows = found.map(createStudyCard);
+  // O estudo apagado deixa a linha "Desfazer" no lugar em que estava.
+  if (removed) rows.splice(Math.min(removed.position, rows.length), 0, createRemovedStudyRow(removed.item));
+  if (rows.length === 0) {
+    rows.push(createEmptyState(total
+      ? `Nenhum estudo com “${query}”. Tente outra palavra.`
+      : 'Seus estudos aparecerão aqui. Durante a leitura, toque no ✦ de um versículo e peça a explicação: ela fica guardada sozinha neste aparelho.'));
+  }
+  elements.studiesList.replaceChildren(...rows);
+}
+
+/**
+ * Cartão de um estudo: tocar nele abre o estudo; a lixeira apaga.
+ * @param {object} item Estudo.
+ * @returns {HTMLElement} Cartão.
+ */
+function createStudyCard(item) {
+  const reference = studyReference(item);
+  const card = document.createElement('article');
+  card.className = 'saved-card study-card';
+  card.dataset.study = item.id;
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'study-card-open';
+  const title = document.createElement('span');
+  title.className = 'study-card-title';
+  title.textContent = reference;
+  const text = document.createElement('span');
+  text.className = 'study-card-text';
+  text.textContent = item.text;
+  const info = document.createElement('span');
+  info.className = 'study-card-info';
+  const date = studyDateLabel(item.createdAt);
+  info.textContent = `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${versionOf(item.version).sigla}`;
+  open.append(title, text, info);
+  open.addEventListener('click', () => openStudy(studyTarget(item)));
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'study-card-remove';
+  remove.setAttribute('aria-label', `Apagar o estudo de ${reference}`);
+  // Desenho fixo da lixeira (nenhum texto da IA passa por aqui).
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 18 18');
+  icon.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M3 5h12M7 5V3h4v2M4.5 5l.7 10h7.6l.7-10M7.5 8v4.5M10.5 8v4.5');
+  icon.append(path);
+  remove.append(icon);
+  remove.addEventListener('click', () => removeStudy(item, card));
+  card.append(open, remove);
+  return card;
+}
+
+/**
+ * Linha que fica no lugar de um estudo apagado, com "Desfazer".
+ * @param {object} item Estudo apagado.
+ * @returns {HTMLElement} Linha.
+ */
+function createRemovedStudyRow(item) {
+  const row = document.createElement('div');
+  row.className = 'study-removed';
+  const text = document.createElement('p');
+  text.textContent = `Estudo de ${studyReference(item)} apagado.`;
+  const undo = createTextButton('Desfazer', () => restoreStudy(item));
+  undo.setAttribute('aria-label', `Desfazer: trazer de volta o estudo de ${studyReference(item)}`);
+  row.append(text, undo);
+  return row;
+}
+
+/**
+ * Apaga um estudo do aparelho e deixa o "Desfazer" no lugar até trocar de aba ou apagar outro.
+ * @param {object} item Estudo.
+ * @param {HTMLElement} card Cartão tocado (para saber a posição).
+ * @returns {Promise<void>}
+ */
+async function removeStudy(item, card) {
+  const position = [...elements.studiesList.querySelectorAll('.study-card')].indexOf(card);
+  const studies = await deleteStudy(item.id);
+  if (!studies) {
+    showStatus('Não foi possível apagar o estudo. Tente de novo.', true);
+    return;
+  }
+  state.removedStudy = { item, position: Math.max(0, position) };
+  setStudies(studies);
+  elements.studiesList.querySelector('.study-removed button')?.focus({ preventScroll: true });
+  announce(`Estudo de ${studyReference(item)} apagado.`);
+}
+
+/**
+ * Traz de volta o estudo apagado.
+ * @param {object} item Estudo.
+ * @returns {Promise<void>}
+ */
+async function restoreStudy(item) {
+  const studies = await saveStudy(item);
+  if (!studies) {
+    showStatus('Não foi possível trazer o estudo de volta. Tente de novo.', true);
+    return;
+  }
+  state.removedStudy = null;
+  setStudies(studies);
+  // O foco volta para o cartão que reapareceu.
+  [...elements.studiesList.querySelectorAll('.study-card')]
+    .find((card) => card.dataset.study === item.id)
+    ?.querySelector('.study-card-open')?.focus({ preventScroll: true });
+  announce(`Estudo de ${studyReference(item)} de volta.`);
 }
 
 /**
@@ -4424,10 +4967,20 @@ function downloadPreparedImage() {
   if (!state.shareFile) {
     return;
   }
-  const url = URL.createObjectURL(state.shareFile);
+  downloadFile(state.shareFile);
+  elements.shareInstructions.textContent = 'Cartão PNG baixado. Anexe a imagem à sua mensagem.';
+}
+
+/**
+ * Baixa um arquivo criado pelo app.
+ * @param {File} file Arquivo.
+ * @returns {void}
+ */
+function downloadFile(file) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = state.shareFile.name;
+  link.download = file.name;
   link.hidden = true;
   document.body.append(link);
   link.click();
@@ -4435,7 +4988,6 @@ function downloadPreparedImage() {
     link.remove();
     URL.revokeObjectURL(url);
   }, 1000);
-  elements.shareInstructions.textContent = 'Cartão PNG baixado. Anexe a imagem à sua mensagem.';
 }
 
 /**
@@ -5599,8 +6151,11 @@ function activateView(view) {
     button.classList.toggle('is-active', button.dataset.view === view);
   }
   if (view === 'favorites') {
+    state.removedStudy = null;
     renderFavorites();
     renderHighlights();
+    renderStudies();
+    refreshStudies();
   }
   if (view === 'plan') {
     renderPlansView();
@@ -8695,6 +9250,8 @@ function setSimpleMode(enabled, { save = true } = {}) {
   if (enabled) {
     // O caminho das passagens ligadas e o mapa da leitura não existem no modo simples.
     state.crossRefTrail = null;
+    // Os estudos são da IA, que some no modo simples: a página volta para a aba dos favoritos.
+    if (state.savedTab === 'estudos') setSavedTab('favoritos');
     if (state.activeView === 'progress') {
       activateView('reader');
     }
@@ -8746,6 +9303,11 @@ function initializeSimpleMode() {
 function bindHighlightEvents() {
   elements.savedTabFavorites.addEventListener('click', () => setSavedTab('favoritos'));
   elements.savedTabHighlights.addEventListener('click', () => setSavedTab('marcados'));
+  elements.savedTabStudies.addEventListener('click', () => setSavedTab('estudos'));
+  elements.studiesSearch.addEventListener('input', () => {
+    state.removedStudy = null;
+    renderStudies();
+  });
   elements.highlightFilters.addEventListener('click', (event) => {
     const chip = event.target.closest('.highlight-filter');
     if (!chip || chip.dataset.filter === state.highlightFilter) return;
@@ -8935,7 +9497,22 @@ function bindEvents() {
   });
   elements.generateStudy.addEventListener('click', generateStudy);
   document.querySelector('#close-study').addEventListener('click', closeStudy);
-  document.querySelector('#cancel-study').addEventListener('click', closeStudy);
+  elements.cancelStudy.addEventListener('click', cancelStudy);
+  // Estudo pronto: enviar, copiar e a janela de envio.
+  elements.sendStudy.addEventListener('click', () => {
+    if (state.studyOpen) openStudyShare(state.studyOpen.item);
+  });
+  elements.copyStudy.addEventListener('click', copyOpenStudy);
+  elements.studyShareOptions.addEventListener('change', renderStudyShare);
+  elements.studyShareSend.addEventListener('click', sendStudy);
+  document.querySelector('#close-study-share').addEventListener('click', () => elements.studyShareDialog.close());
+  elements.studyShareDialog.addEventListener('close', () => {
+    // Descarta a imagem e um cartão que ainda esteja sendo desenhado.
+    state.studyImageVersion += 1;
+    state.studyShare = null;
+    elements.studySharePreview.removeAttribute('src');
+    releaseStudyImage();
+  });
   // Passagens ligadas: painel (×, Esc e toque fora), "Ver mais", estudo e barra de volta.
   elements.closeLinks.addEventListener('click', closeCrossRefs);
   elements.linksDialog.addEventListener('close', () => {
@@ -13036,6 +13613,8 @@ bindGroupEvents();
 bindMapEvents();
 bindHighlightEvents();
 initializeDailyVerse();
+// Estudos guardados: leitura rápida do aparelho, sem segurar a abertura do app.
+refreshStudies();
 // O aviso de "importado"/"chegou do outro aparelho" vem depois do capítulo carregar, para nenhum
 // aviso da carga (como "usando o texto no aparelho") passar por cima dele. A cópia na nuvem também
 // só começa depois da primeira carga (com a Bíblia, os planos e o grupo já lidos).

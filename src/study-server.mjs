@@ -20,6 +20,8 @@ const PUBLIC_FILES = new Map([
   ['/src/study-prompt.mjs', ['./study-prompt.mjs', 'text/javascript; charset=utf-8']],
   ['/src/devtools-guard.mjs', ['./devtools-guard.mjs', 'text/javascript; charset=utf-8']],
   ['/src/study-ui.mjs', ['./study-ui.mjs', 'text/javascript; charset=utf-8']],
+  // Estudos do versículo a fundo guardados no aparelho.
+  ['/src/saved-studies.mjs', ['./saved-studies.mjs', 'text/javascript; charset=utf-8']],
   // Modo noturno: regras do tema e script que aplica o tema antes do CSS.
   ['/src/theme.mjs', ['./theme.mjs', 'text/javascript; charset=utf-8']],
   ['/src/theme-boot.js', ['./theme-boot.js', 'text/javascript; charset=utf-8']],
