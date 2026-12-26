@@ -113,10 +113,10 @@ export function findWikiTopics(text, place) {
  * três). Só quando ele não tem nenhum entra o artigo do livro, que fala mais de autoria e data do que do
  * versículo. Se ainda houver só um, completa com uma pessoa do versículo ou com um lugar, povo ou
  * costume do trecho ao redor, do mais perto para o mais longe. Nomes muito conhecidos (peso 1) por último.
- * @param {{bookId?: string, chapter: number, verse: number, text: string, bpm?: string, surrounding?: Array<{number: number, text: string}>}} input Versículo, o mesmo na BPM e trecho.
+ * @param {{bookId?: string, chapter: number, verse: number, text: string, bpm?: string, surrounding?: Array<{number: number, text: string}>, withBook?: boolean}} input Versículo, o mesmo na BPM e trecho. withBook: false deixa o artigo do livro de fora (mini pregação: "primeiro livro do Novo Testamento, muito ligado ao judaísmo" foi parar na abertura de uma).
  * @returns {Array<{titles: string[]}>} Até WIKI_MAX_ARTICLES assuntos (cada um com os títulos a tentar).
  */
-export function chooseWikiTopics({ bookId, chapter, verse, text, bpm = '', surrounding = [] }) {
+export function chooseWikiTopics({ bookId, chapter, verse, text, bpm = '', surrounding = [], withBook = true }) {
   if (!bookId) return [];
   const place = { bookId, chapter, verse };
   // Também os nomes do versículo na BPM: a ONBV troca alguns e a Almeida de 1911 usa outra grafia.
@@ -124,7 +124,7 @@ export function chooseWikiTopics({ bookId, chapter, verse, text, bpm = '', surro
   const nearby = surrounding.filter((item) => item.number !== verse)
     .sort((a, b) => Math.abs(a.number - verse) - Math.abs(b.number - verse))
     .flatMap((item) => findWikiTopics(item.text, { ...place, verse: item.number }));
-  const book = WIKI_BOOKS[bookId] ? [{ titles: WIKI_BOOKS[bookId].split('|'), weight: 2 }] : [];
+  const book = withBook && WIKI_BOOKS[bookId] ? [{ titles: WIKI_BOOKS[bookId].split('|'), weight: 2 }] : [];
   const strong = own.filter((item) => item.weight === 3);
   const ordered = [
     ...strong,

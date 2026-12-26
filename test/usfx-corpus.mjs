@@ -43,7 +43,11 @@ export function readBpmCorpus(source = readFileSync(new URL('../corpus/por-bpm.u
       const parts = normalizeParts(verse.rawParts);
       const text = parts.map((part) => part.text).join('');
       if (text) {
-        verses.push({ number: verse.number, text, parts });
+        // Palavras do jeito que os planos de leitura sempre contaram: a vírgula ou a aspa solta que a nota de
+        // rodapé deixava (" ,") valia uma. Mudar a conta mudaria os dias dos planos de quem já começou.
+        const raw = verse.rawParts.map((part) => part.text).join('').replace(/\s+/g, ' ');
+        const loose = (raw.match(/(?<=\S) (?:[,.;:!?](?!\.)|(?<![”’] )[”’](?=\s*$|[,.;:!?”’]))/g) ?? []).length;
+        verses.push({ number: verse.number, text, parts, words: text.split(/\s+/).filter(Boolean).length + loose });
       }
     }
     verse = null;

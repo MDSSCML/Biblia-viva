@@ -111,6 +111,9 @@ test('escolha: o que está no versículo primeiro; o livro só quando não há n
   });
   assert.equal(nearby[0].titles[0], 'Livro de Jonas');
   assert.equal(nearby.length, WIKI_USUAL_ARTICLES);
+  // Mini pregação: sem o artigo do livro, que fala de autoria e data. Os lugares e costumes continuam.
+  assert.deepEqual(chooseWikiTopics({ bookId: 'PSA', chapter: 23, verse: 1, text: 'Nada me faltará.', withBook: false }), []);
+  assert.deepEqual(chooseWikiTopics({ ...jonah, withBook: false }), chooseWikiTopics(jonah));
   assert.deepEqual(chooseWikiTopics({ chapter: 1, verse: 1, text: 'Nínive' }), []);
 });
 
@@ -266,7 +269,7 @@ test('caminho até a IA: tela, servidor local e Firebase', async () => {
     { reference: 'Jonas 1', text: '1 a', wiki }, { ...verse, kind: 'chapter', wiki }]) assert.equal(await call(wrong), 400);
 
   assert.equal(typeof createFirebaseStudy, 'function');
-  assert.match(readFileSync(new URL('../src/study-firebase.mjs', import.meta.url), 'utf8'), /buildStudyPrompt\(\{ reference, text, kind, context, links, wiki, note, version \}\)/);
+  assert.match(readFileSync(new URL('../src/study-firebase.mjs', import.meta.url), 'utf8'), /buildPassagePrompt\(\{\s*reference, text, kind, context, links, wiki, note, version, /);
   // Três resumos no tamanho máximo cabem no limite do servidor.
   const biggest = formatWikiArticles(Array.from({ length: WIKI_MAX_ARTICLES }, () => ({ title: 'T'.repeat(60), extract: 'x'.repeat(WIKI_MAX_EXTRACT + 1) })));
   assert.ok(biggest.length <= MAX_VERSE_WIKI_LENGTH);

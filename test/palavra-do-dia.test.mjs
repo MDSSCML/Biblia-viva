@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import {
   MAX_VERSES, dailyWordWithoutStorage, drawDailyWord, endsSentence, migrateOldDraw, sentencePassages, shuffledDeck, wordVerse,
 } from '../src/daily-word.mjs';
-import { normalizeParts, stripStrayText } from '../src/conversation.mjs';
+import { normalizeParts, stripStrayText, tidySpaces } from '../src/conversation.mjs';
 import { formatVerseForSharing } from '../src/bible-core.mjs';
 import { readBpmCorpus } from './usfx-corpus.mjs';
 
@@ -39,6 +39,25 @@ test('texto da BPM: nenhuma sobra de tradução em versículo nenhum', () => {
   assert.deepEqual(normalizeParts([{ text: '“Vá em paz.”', jesus: true }, { text: ' ```usfm ' }]), [{ text: '“Vá em paz.”', jesus: true }]);
   // O leitor aplica a mesma limpeza no texto que vem da internet.
   assert.match(app, /text: stripStrayText\(verse\.text\),/);
+});
+
+test('espaço antes da vírgula e da aspa: some no arquivo do aparelho e no texto da Bíblia online', () => {
+  const clean = 'o seu Filho unigênito, para que todo aquele que nele crê não pereça';
+  // O que a bible-api devolve em João 3:16 traz uma quebra de linha antes da vírgula, e não um espaço comum.
+  for (const gap of [' ', '\n', '\u00a0', ' \n ']) {
+    assert.equal(stripStrayText(`o seu Filho unigênito${gap}, para que todo aquele que nele crê não pereça`), clean, JSON.stringify(gap));
+  }
+  assert.equal(tidySpaces('isto ,a casa'), 'isto, a casa');
+  assert.equal(tidySpaces('o último centavo. ”'), 'o último centavo.”');
+  assert.equal(tidySpaces('‘Sou eu ’, e, ‘O tempo está próximo.’'), '‘Sou eu’, e, ‘O tempo está próximo.’');
+  // Ficam: a quebra de linha da poesia, as reticências, a aspa que abre e o espaço entre duas aspas de fechar.
+  for (const text of ['O SENHOR é o meu pastor;\n\nnada me faltará.', 'e disse ... nada', 'Ele disse: ‘Vá.’', 'é a minha irmã’ ”.']) assert.equal(tidySpaces(text), text);
+  // Nenhum versículo do aparelho sobra com o espaço solto.
+  for (const [bookId, chapters] of corpus) {
+    for (const [chapter, verses] of chapters) {
+      for (const { number, text } of verses) assert.doesNotMatch(text, /\s[,.;:!?](?!\.)|(?<![”’])\s[”’](?=$|[,.;:!?])/, `${bookId} ${chapter}:${number}`);
+    }
+  }
 });
 
 test('passagens: frase sempre completa, do mesmo capítulo e com no máximo quatro versículos', () => {

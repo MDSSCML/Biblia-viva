@@ -19,6 +19,8 @@
 // menção da obra; a Biblica® Open Nova Bíblia Viva (CC BY-SA) pede o aviso de copyright, a
 // licença, de onde vem o original e o aviso de que o texto foi adaptado (sem notas e títulos).
 
+import { tidySpaces } from './conversation.mjs';
+
 /** Versão usada quando nada foi escolhido (e para versículo do dia, emoções, temas e notificação). */
 export const DEFAULT_VERSION = 'BPM';
 
@@ -284,7 +286,8 @@ export function readVersionFile(data, id, bookList = null) {
         }
         return {
           chapter: index + 1,
-          verses: verses.flatMap((text, position) => (text ? [{ number: position + 1, text }] : [])),
+          // O arquivo guarda o texto como veio; o espaço que sobra antes da vírgula sai aqui, na leitura.
+          verses: verses.flatMap((text, position) => (text ? [{ number: position + 1, text: tidySpaces(text) }] : [])),
         };
       }),
     };

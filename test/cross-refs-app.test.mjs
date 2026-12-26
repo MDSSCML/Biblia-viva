@@ -50,7 +50,7 @@ test('app: elo só no leitor e na conversa; buscas, temas e favoritos sem elo', 
   assert.match(app, /const CROSS_REF_HINT_KEY = 'biblia-viva:ligacoes-dica-v1';/);
   // O estudo leva a lista e o cartão diz de onde vieram as passagens.
   assert.match(app, /const \[links, wiki\] = target\.verse\s+\? await Promise\.all\(\[findStudyLinks\(target\), findStudyWiki\(target, surrounding, bpm, controller\.signal\)\]\)/);
-  assert.match(app, /runStudy\(\{ \.\.\.target, surrounding, links, wiki, note, consent: true \}/);
+  assert.match(app, /runStudy\(\{ \.\.\.target, surrounding, links, wiki, note, sermon, consent: true \}/);
   assert.match(app, /Escolhidas entre as \$\{total\} passagens ligadas/);
   assert.match(app, /Com apoio das \$\{total\} passagens ligadas/);
 });

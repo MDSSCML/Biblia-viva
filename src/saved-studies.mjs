@@ -1,5 +1,9 @@
 import { versionField, versionOf } from './bible-versions.mjs';
 import { readDbKey, updateDbKey } from './plan-store.mjs';
+import {
+  cleanSermonChoice, countWords, mistakeLead, readSermonText, renewLead, sermonKind, sermonLabel, spokenMinutes, SERMON_LIMITS,
+} from './sermon.mjs';
+import { breakParagraphs, quoteVerseWords } from './sermon-speech.mjs';
 import { quoteVerse, readStudyPiece, readVerseStudy, splitPhraseParagraphs } from './study-ui.mjs';
 
 /**
@@ -9,6 +13,8 @@ import { quoteVerse, readStudyPiece, readVerseStudy, splitPhraseParagraphs } fro
  * - Ficam no IndexedDB (banco "biblia-viva", tabela "estado", chave "estudos"), e não no localStorage:
  *   100 textos longos encheriam o espaço dos favoritos e anotações.
  * - Um estudo por versículo e versão: gerar de novo troca o anterior.
+ * - A mini pregação (src/sermon.mjs) entra na mesma lista, com o campo `sermon`: uma por versículo, versão,
+ *   culto e minutos. Ela nunca toma o lugar do estudo.
  * - Guarda o texto da IA como veio. A tela é montada na hora de abrir, então uma melhoria no jeito de
  *   mostrar vale também para os estudos antigos.
  * - Não vão para servidor nenhum: ficam fora do backup, da troca de aparelho e da cópia na nuvem.
@@ -31,13 +37,15 @@ const isCount = (value) => Number.isInteger(value) && value >= 1;
 const isText = (value, limit) => typeof value === 'string' && value.trim() !== '' && value.length <= limit;
 
 /**
- * Identificação de um estudo: o versículo e a versão do texto ("JON.3.3:BPM").
- * @param {{bookId?: string, chapter: number, verse?: {number: number}, version?: string}} target Versículo escolhido.
+ * Identificação de um estudo: o versículo e a versão do texto ("JON.3.3:BPM"); na mini pregação, também o
+ * culto e os minutos ("JON.3.3:BPM+jovens-10").
+ * @param {{bookId?: string, chapter: number, verse?: {number: number}, version?: string, sermon?: {kind: string, minutes: number}}} target Versículo escolhido.
  * @returns {string|null} Identificação, ou null quando não é um versículo (capítulo inteiro).
  */
 export function studyId(target) {
   if (!target?.bookId || !target.verse) return null;
-  return `${target.bookId}.${target.chapter}.${target.verse.number}:${versionOf(target.version).id}`;
+  const choice = cleanSermonChoice(target.sermon);
+  return `${target.bookId}.${target.chapter}.${target.verse.number}:${versionOf(target.version).id}${choice ? `+${choice.kind}-${choice.minutes}` : ''}`;
 }
 
 /**
@@ -56,6 +64,22 @@ function cleanRef(ref) {
 }
 
 /**
+ * Dados da mini pregação: culto, minutos, título e a verdade em uma frase.
+ * @param {unknown} value Dado guardado.
+ * @returns {{kind: string, minutes: number, title: string, truth: string}|null} Dados limpos, ou null.
+ */
+function cleanSermon(value) {
+  const choice = cleanSermonChoice(value);
+  if (!choice) return null;
+  const text = (field, limit) => (isText(field, limit) ? field.trim() : '');
+  return {
+    ...choice,
+    title: text(value.title, SERMON_LIMITS.field),
+    truth: text(value.truth, SERMON_LIMITS.field),
+  };
+}
+
+/**
  * Confere um estudo lido do aparelho (ou recém-criado) e monta uma cópia limpa.
  * @param {object} value Dado guardado.
  * @returns {object|null} Estudo pronto para usar, ou null quando falta algo essencial.
@@ -67,11 +91,16 @@ function cleanStudy(value) {
   if (!isText(text, MAX_VERSE_LENGTH) || !isText(study, MAX_STUDY_LENGTH)) return null;
   if (!Number.isFinite(createdAt) || createdAt <= 0) return null;
   const version = versionOf(value.version).id;
+  const sermon = cleanSermon(value.sermon);
+  // Pregação com culto ou tempo que o app não conhece: não vira estudo por engano.
+  if (value.sermon && !sermon) return null;
   return {
     // A identificação é sempre recalculada: não depende do que estava gravado.
-    id: studyId({ bookId, chapter, verse: { number }, version }),
+    id: studyId({ bookId, chapter, verse: { number }, version, sermon }),
     bookId, bookName, chapter, number, text,
     version, study, createdAt,
+    // Só na mini pregação.
+    ...(sermon ? { sermon } : {}),
     refs: Array.isArray(value.refs) ? value.refs.map(cleanRef).filter(Boolean) : [],
     articles: Array.isArray(value.articles)
       ? value.articles
@@ -88,10 +117,11 @@ function cleanStudy(value) {
  * @param {string} data.study Texto da IA, como veio.
  * @param {Array<object>} [data.refs] Passagens ligadas que foram no pedido (para o cartão das Ligações).
  * @param {Array<{title: string, url: string}>} [data.articles] Artigos da Wikipédia consultados.
+ * @param {{kind: string, minutes: number, title: string, truth: string}} [data.sermon] Dados da mini pregação.
  * @param {number} [data.now] Agora, em milissegundos (trocável nos testes).
  * @returns {object|null} Estudo, ou null quando o versículo veio incompleto.
  */
-export function createStudy({ target, study, refs = [], articles = [], now = Date.now() }) {
+export function createStudy({ target, study, refs = [], articles = [], sermon, now = Date.now() }) {
   return cleanStudy({
     bookId: target?.bookId,
     bookName: target?.bookName,
@@ -99,7 +129,7 @@ export function createStudy({ target, study, refs = [], articles = [], now = Dat
     number: target?.verse?.number,
     text: target?.verse?.text,
     version: target?.version,
-    study, refs, articles,
+    study, refs, articles, sermon,
     createdAt: now,
   });
 }
@@ -144,7 +174,19 @@ export function studyTarget(item) {
     chapter: item.chapter,
     verse: { number: item.number, text: item.text },
     ...versionField(item.version),
+    ...(item.sermon ? { sermon: { kind: item.sermon.kind, minutes: item.sermon.minutes } } : {}),
   };
+}
+
+/**
+ * Mini pregações guardadas de um versículo, na versão lida, da mais nova para a mais antiga.
+ * @param {Array<object>} studies Estudos.
+ * @param {object} target Versículo escolhido.
+ * @returns {Array<object>} Pregações.
+ */
+export function findSermons(studies, target) {
+  const id = studyId({ ...target, sermon: null });
+  return id ? studies.filter((item) => item.sermon && item.id.startsWith(`${id}+`)) : [];
 }
 
 /** Referência de um estudo: "Jonas 3:3". */
@@ -169,7 +211,9 @@ export function searchStudies(studies, query) {
   const words = plain(query).split(' ').filter(Boolean);
   if (!words.length) return studies;
   return studies.filter((item) => {
-    const content = plain(`${studyReference(item)} ${item.text} ${item.study}`);
+    // Na pregação, também o culto e o título: "jovens" acha todas as de jovens.
+    const sermon = item.sermon ? `pregação ${sermonKind(item.sermon.kind).label} ${item.sermon.title} ${item.sermon.truth}` : '';
+    const content = plain(`${studyReference(item)} ${item.text} ${item.study} ${sermon}`);
     return words.every((word) => content.includes(word));
   });
 }
@@ -195,6 +239,29 @@ export function studyDateLabel(createdAt, now = new Date()) {
 }
 
 /* ---------- Texto para copiar e enviar ---------- */
+
+/**
+ * Lê uma mini pregação guardada, pronta para a tela e para enviar. A que foi guardada quando a IA mandava cada parte num
+ * bloco só também sai em parágrafos curtos, com aspas nas palavras do versículo e com a ponte de agora antes do engano. Do
+ * que a IA escreveu, só mudam os tropeços conhecidos (SLIPS, em sermon.mjs).
+ * @param {object} item Pregação.
+ * @returns {{title: string, truth: string, label: string, paragraphs: string[], questions: string[], words: number, minutes: number}}
+ *   Título (o da IA, ou o versículo), verdade, culto, texto, perguntas, palavras e minutos de fala de verdade.
+ */
+export function readSermon(item) {
+  const { paragraphs: saved, questions } = readSermonText(item.study);
+  const bridge = mistakeLead(studyReference(item), item.sermon.kind);
+  const paragraphs = [...breakParagraphs(saved.slice(0, -1)), ...breakParagraphs(saved.slice(-1), { prayer: true })]
+    .map((paragraph) => quoteVerseWords(renewLead(paragraph, bridge), item.text));
+  const words = countWords(paragraphs.join(' '));
+  return {
+    title: item.sermon.title || `Mini pregação em ${studyReference(item)}`,
+    truth: item.sermon.truth,
+    label: sermonLabel(item.sermon),
+    paragraphs, questions, words,
+    minutes: spokenMinutes(words),
+  };
+}
 
 /** Partes que entram no resumo, nesta ordem. */
 const SUMMARY_TITLES = ['Sentido do versículo', 'Para hoje'];
@@ -222,9 +289,12 @@ function sectionText(section, verseText) {
 /**
  * Trecho "Para hoje" (ou, sem ele, o "Sentido do versículo") que vai no cartão de imagem.
  * @param {object} item Estudo.
+ * Na mini pregação, vai a verdade em uma frase.
  * @returns {{title: string, text: string}|null} Parte, ou null quando o estudo não tem nenhuma das duas.
  */
 export function studyCardSection(item) {
+  // Pregação: a verdade em uma frase cabe na imagem; o texto inteiro, não.
+  if (item.sermon) return item.sermon.truth ? { title: 'A mensagem', text: item.sermon.truth } : null;
   const sections = readVerseStudy(item.study, item.text);
   for (const title of [...SUMMARY_TITLES].reverse()) {
     const section = sections.find((part) => part.title === title);
@@ -232,6 +302,29 @@ export function studyCardSection(item) {
     if (text) return { title, text: text.replace(/\s*\n\s*/g, ' ') };
   }
   return null;
+}
+
+/**
+ * Texto da mini pregação para copiar ou enviar.
+ * @param {object} item Pregação.
+ * @param {{kind: 'resumo'|'inteiro', link: string, heading: (text: string) => string}} options Opções de formatStudyText.
+ * @returns {string} Texto pronto.
+ */
+function formatSermonText(item, { kind, link, heading }) {
+  const sermon = readSermon(item);
+  const parts = [heading(sermon.title), `${heading(studyReference(item))}\n${quoteVerse(item.text)}`];
+  if (kind === 'resumo' && sermon.truth) {
+    parts.push(sermon.truth);
+  } else {
+    parts.push(...sermon.paragraphs);
+    if (sermon.questions.length) parts.push(`${heading('Para conversar')}\n${sermon.questions.map((question, index) => `${index + 1}. ${question}`).join('\n')}`);
+    if (item.articles.length) {
+      parts.push(`${item.articles.length === 1 ? 'Artigo da Wikipédia consultado' : 'Artigos da Wikipédia consultados'}: ${item.articles.map(({ title }) => title).join(', ')}.`);
+    }
+  }
+  parts.push(`Texto bíblico: ${versionOf(item.version).compartilhar}.\nMini pregação feita com IA no Bíblia Viva; confira na sua Bíblia.`);
+  if (link) parts.push(link);
+  return parts.join('\n\n');
 }
 
 /**
@@ -244,6 +337,7 @@ export function studyCardSection(item) {
  */
 export function formatStudyText(item, { kind = 'inteiro', link = '', bold = false } = {}) {
   const heading = (text) => (bold ? `*${text}*` : text);
+  if (item.sermon) return formatSermonText(item, { kind, link, heading });
   const sections = readVerseStudy(item.study, item.text);
   // Resumo: só o sentido e a aplicação. Se a IA não deu nenhum dos dois, vai o estudo inteiro.
   const summary = SUMMARY_TITLES

@@ -59,7 +59,7 @@ test('planos: cada leitura existe na BPM, sem capítulo pulado ou repetido, e os
   const corpus = readBpmCorpus();
   const wordsOf = (reference) => {
     const [bookId, chapter] = reference.split('.');
-    return corpus.get(bookId).get(Number(chapter)).reduce((sum, verse) => sum + verse.text.split(/\s+/).filter(Boolean).length, 0);
+    return corpus.get(bookId).get(Number(chapter)).reduce((sum, verse) => sum + verse.words, 0);
   };
   const allChapters = (books) => books.flatMap((bookId) => [...corpus.get(bookId).keys()].sort((a, b) => a - b).map((chapter) => `${bookId}.${chapter}`));
   const ids = new Set();

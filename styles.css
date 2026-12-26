@@ -13005,3 +13005,435 @@ button.verse-number:focus-visible {
 :root[data-theme="dark"] .moment-more {
   color: var(--night-green-text);
 }
+
+/* ==========================================================================
+   Mini pregação: a linha "Ajustar" na janela do estudo, o andamento e a leitura
+   (regras em src/sermon.mjs).
+   ========================================================================== */
+
+/* Linha fechada: mostra o que vai ser escrito. O padrão é o estudo pessoal. */
+.study-adjust {
+  margin-top: 14px;
+  border: 1px solid #d5d9cd;
+  border-radius: 12px;
+  background: var(--paper);
+  scroll-margin-top: 14px;
+}
+
+.study-adjust[hidden] {
+  display: none;
+}
+
+.study-adjust summary {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.study-adjust summary::-webkit-details-marker {
+  display: none;
+}
+
+.study-adjust summary:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.study-adjust-now {
+  display: grid;
+  gap: 1px;
+}
+
+.study-adjust-label {
+  color: #5b655c;
+  font-size: 13px;
+}
+
+.study-adjust-now strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.study-adjust-action {
+  flex: 0 0 auto;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.study-adjust[open] .study-adjust-action {
+  display: none;
+}
+
+.study-adjust-body {
+  padding: 4px 18px 18px;
+  border-top: 1px solid #ecebe3;
+}
+
+.study-choices {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.study-choices[hidden] {
+  display: none;
+}
+
+.study-choices legend {
+  margin-bottom: 9px;
+  padding: 0;
+  color: #354b3a;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.study-choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Cada opção é um botão de escolha único: o círculo do navegador some, mas o teclado continua valendo. */
+.study-choice {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.study-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.study-choice span {
+  display: inline-flex;
+  min-width: 48px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 15px;
+  border: 1px solid #c9ccbf;
+  border-radius: 999px;
+  color: #354b3a;
+  font-size: 15px;
+}
+
+.study-choice:hover span {
+  background: #f1f6f0;
+}
+
+.study-choice input:checked + span {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fffefa;
+  font-weight: 650;
+}
+
+.study-choice input:focus-visible + span {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.study-adjust-hint {
+  margin: 11px 0 0;
+  color: #5b655c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Pregações já guardadas do versículo. */
+.study-sermons {
+  margin-top: 14px;
+}
+
+.study-sermons[hidden] {
+  display: none;
+}
+
+.study-sermons p {
+  margin: 0 0 8px;
+  color: #354b3a;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.study-sermons-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.study-sermons-list button {
+  min-height: 44px;
+}
+
+/* Escrita: some o formulário e ficam o andamento, o texto que já saiu e o botão de parar. */
+.study-dialog.is-writing .study-intro,
+.study-dialog.is-writing .study-info-grid,
+.study-dialog.is-writing .study-passage-card,
+.study-dialog.is-writing .study-adjust,
+.study-dialog.is-writing .study-sermons,
+.study-dialog.is-writing .study-consent-card,
+.study-dialog.is-writing #generate-study:disabled,
+.study-dialog.is-reading .study-adjust,
+.study-dialog.is-reading .study-sermons {
+  display: none;
+}
+
+/* "Parar" e "Continuar a pregação" ficam presos embaixo enquanto a pessoa rola o texto que já saiu. */
+.study-dialog.is-writing {
+  padding-bottom: 0;
+}
+
+.study-dialog.is-writing .dialog-actions {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 18px calc(-1 * clamp(24px, 4vw, 36px)) 0;
+  padding: 12px clamp(24px, 4vw, 36px) calc(14px + env(safe-area-inset-bottom, 0px));
+  background: #f5f2e9;
+}
+
+.study-dialog.is-writing .study-status {
+  color: #3b5a49;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.study-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #e3e8df;
+  accent-color: var(--green);
+}
+
+.study-progress[hidden] {
+  display: none;
+}
+
+.study-progress::-webkit-progress-bar {
+  background: #e3e8df;
+}
+
+.study-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 0.4s ease;
+}
+
+.study-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--green);
+}
+
+/* Leitura da pregação. */
+.study-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+
+.sermon-truth {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 16px 22px;
+  border: 1px solid #eadfc9;
+  border-radius: 12px;
+  background: #fcf9f2;
+  color: #3e4b40;
+  font-size: calc(17px * var(--reading-scale));
+  line-height: 1.6;
+}
+
+.sermon-truth strong {
+  color: #7d5a20;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Letra maior e linhas curtas: é um texto para ler enquanto se fala. */
+.sermon-copy {
+  max-width: 62ch;
+  color: #35413a;
+  font-size: calc(18px * var(--reading-scale));
+  line-height: 1.75;
+}
+
+.study-section-copy.sermon-copy p + p {
+  margin-top: 1.1em;
+}
+
+/* O que é lido da Bíblia, no meio do parágrafo. */
+.sermon-bible {
+  display: block;
+  margin: 0.5em 0;
+  padding: 0.1em 0 0.1em 0.9em;
+  border-left: 3px solid var(--gold);
+}
+
+.sermon-bible:last-child {
+  margin-bottom: 0;
+}
+
+.sermon-questions h4 {
+  margin: 0 0 10px;
+  color: #354b3a;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+}
+
+.sermon-questions ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 24px;
+  color: #35413a;
+  font-size: calc(17px * var(--reading-scale));
+  line-height: 1.6;
+}
+
+.study-card-kind {
+  color: #7d5a20;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+@media (max-width: 720px) {
+  /* Mesma margem lateral da janela neste tamanho (.note-dialog). */
+  .study-dialog.is-writing .dialog-actions {
+    margin-right: -18px;
+    margin-left: -18px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .study-dialog.is-writing {
+    padding-bottom: 0;
+  }
+
+  .study-dialog.is-writing .dialog-actions {
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .study-adjust summary,
+  .study-adjust-body {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .sermon-truth,
+  .sermon-card {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+:root[data-theme="dark"] .study-adjust {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .study-adjust-body {
+  border-top-color: var(--night-divider);
+}
+
+:root[data-theme="dark"] .study-dialog.is-writing .dialog-actions {
+  border-top-color: var(--night-border);
+  background: #181d1a;
+}
+
+:root[data-theme="dark"] .study-adjust-label,
+:root[data-theme="dark"] .study-adjust-hint {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .study-adjust-now strong,
+:root[data-theme="dark"] .study-choices legend,
+:root[data-theme="dark"] .study-sermons p,
+:root[data-theme="dark"] .sermon-questions h4 {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .study-adjust-action,
+:root[data-theme="dark"] .study-dialog.is-writing .study-status {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-choice span {
+  border-color: var(--night-border);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .study-choice:hover span {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .study-choice input:checked + span {
+  border-color: var(--night-fill);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .study-choice input:focus-visible + span,
+:root[data-theme="dark"] .study-adjust summary:focus-visible {
+  outline-color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .study-progress,
+:root[data-theme="dark"] .study-progress::-webkit-progress-bar {
+  background: var(--night-border);
+}
+
+:root[data-theme="dark"] .study-progress::-webkit-progress-value {
+  background: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .sermon-truth {
+  border-color: var(--night-border);
+  background: #26231b;
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .sermon-truth strong,
+:root[data-theme="dark"] .study-card-kind {
+  color: #d9b878;
+}
+
+:root[data-theme="dark"] .sermon-copy,
+:root[data-theme="dark"] .sermon-questions ol {
+  color: var(--night-text);
+}

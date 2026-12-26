@@ -22,6 +22,12 @@ const PUBLIC_FILES = new Map([
   ['/src/study-ui.mjs', ['./study-ui.mjs', 'text/javascript; charset=utf-8']],
   // Estudos do versículo a fundo guardados no aparelho.
   ['/src/saved-studies.mjs', ['./saved-studies.mjs', 'text/javascript; charset=utf-8']],
+  // Mini pregação: tipos de culto, minutos, montagem em partes e o pedido à IA.
+  ['/src/sermon.mjs', ['./sermon.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/sermon-models.mjs', ['./sermon-models.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/sermon-speech.mjs', ['./sermon-speech.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/voices.mjs', ['./voices.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/sermon-prompt.mjs', ['./sermon-prompt.mjs', 'text/javascript; charset=utf-8']],
   // Modo noturno: regras do tema e script que aplica o tema antes do CSS.
   ['/src/theme.mjs', ['./theme.mjs', 'text/javascript; charset=utf-8']],
   ['/src/theme-boot.js', ['./theme-boot.js', 'text/javascript; charset=utf-8']],

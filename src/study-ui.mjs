@@ -59,6 +59,10 @@ export async function runStudy(state, request) {
   if (typeof state.note === 'string' && state.note.trim()) {
     data.note = state.note;
   }
+  // Mini pregação (src/sermon.mjs): culto, minutos e a parte a escrever.
+  if (state.sermon) {
+    data.sermon = state.sermon;
+  }
   return request(data);
 }
 

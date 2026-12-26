@@ -131,6 +131,35 @@ export function introSectionAt(sections, chapter) {
 }
 
 /**
+ * Livros que contam uma história: quem fala é gente da história, e não quem escreveu o livro. Com o autor junto,
+ * a IA dizia que João 3:16 era "um discípulo que amava Jesus" escrevendo, e não Jesus falando.
+ */
+const NARRATIVE_GROUPS = new Set(['lei', 'historia', 'evangelhos', 'historiaIgreja']);
+
+/**
+ * O que o app sabe do livro, em poucas linhas, para a IA situar o versículo na mini pregação. Nas histórias, só a
+ * parte do livro; nos outros, também quem escreveu, para quem e em que situação (Paulo preso, em Filipenses).
+ * @param {{grupo: string, autor: string, destino: string, epoca: string, contexto: string, sections: Array<{range: object, title: string}>}|undefined} intro Introdução do livro (readBookIntros).
+ * @param {number} chapter Capítulo do versículo.
+ * @returns {string} Uma informação por linha, ou vazio sem a introdução.
+ */
+export function introFacts(intro, chapter) {
+  if (!intro) return '';
+  const chapterCount = intro.sections.at(-1)?.range.endChapter ?? 1;
+  const section = intro.sections[introSectionAt(intro.sections, chapter)];
+  return [
+    ...(NARRATIVE_GROUPS.has(intro.grupo) ? [] : [
+      `Quem escreveu: ${intro.autor}`,
+      `Para quem: ${intro.destino}`,
+      `Quando e de onde: ${intro.epoca}`,
+      `O que estava acontecendo: ${intro.contexto}`,
+    ]),
+    // Livro de um capítulo só: as partes são de versículos, e não dá para saber em qual está.
+    ...(section && chapterCount > 1 ? [`Esta parte do livro (${introRangeLabel(section.range, chapterCount).toLocaleLowerCase('pt-BR')}): ${section.title}`] : []),
+  ].join('\n');
+}
+
+/**
  * Tempo de leitura do livro inteiro, arredondado para não parecer mais exato do que é.
  * @param {number} words Palavras do livro.
  * @returns {string} "2 min", "45 min", "1 h 5 min", "3 h" ou "" (sem palavras).
@@ -197,7 +226,7 @@ export function splitIntroText(text, books) {
  * @param {Array<{id: string, chapters: Array<{chapter: number, verses: Array<{number: number, text: string}>}>}>} books Bíblia.
  * @param {{bookId: string, chapter: number, verse: number, endChapter?: number, endVerse?: number}} ref Referência.
  * @param {number} [limit] Quantos versículos, no máximo.
- * @returns {{verses: Array<{chapter: number, number: number, text: string}>, more: boolean}} Versículos e se ficaram outros de fora.
+ * @returns {{verses: Array<{chapter: number, number: number, text: string, parts?: Array<object>}>, more: boolean}} Versículos (com as falas de Jesus marcadas, quando há) e se ficaram outros de fora.
  */
 export function introPassage(books, ref, limit = INTRO_PREVIEW_VERSES) {
   const endChapter = ref.endChapter ?? ref.chapter;
@@ -211,7 +240,7 @@ export function introPassage(books, ref, limit = INTRO_PREVIEW_VERSES) {
       const position = Number(verse.number);
       if (number === ref.chapter && position < ref.verse) continue;
       if (number === endChapter && position > endVerse) continue;
-      found.push({ chapter: number, number: position, text: verse.text });
+      found.push({ chapter: number, number: position, text: verse.text, ...(verse.parts ? { parts: verse.parts } : {}) });
       // Um a mais que o limite basta para saber que há mais.
       if (found.length > limit) return { verses: found.slice(0, limit), more: true };
     }

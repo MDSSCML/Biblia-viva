@@ -289,7 +289,7 @@ function wordsOf(reference) {
   const [bookId, chapter] = reference.split('.');
   const verses = corpus.get(bookId)?.get(Number(chapter));
   if (!verses) throw new Error(`Capítulo não encontrado na BPM: ${reference}`);
-  return verses.reduce((total, verse) => total + verse.text.split(/\s+/).filter(Boolean).length, 0);
+  return verses.reduce((total, verse) => total + verse.words, 0);
 }
 
 /** Todos os capítulos dos livros dados, em ordem ("GEN.1", "GEN.2"...). */

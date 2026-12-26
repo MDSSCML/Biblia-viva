@@ -67,17 +67,41 @@ import { readStudyPiece, readVerseStudy, runStudy, splitPhraseParagraphs, splitS
 import {
   createStudy,
   deleteStudy,
+  findSermons,
   findStudy,
   formatStudyText,
   loadStudies,
+  readSermon,
   saveStudy,
   searchStudies,
   studyCardSection,
   studyDateLabel,
+  studyId,
   studyReference,
   studyTarget,
 } from './saved-studies.mjs';
-import { MAX_VERSE_LINKS_LENGTH, VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
+import { MAX_VERSE_CONTEXT_LENGTH, MAX_VERSE_LINKS_LENGTH, VERSE_CONTEXT_RADIUS } from './study-prompt.mjs';
+import {
+  cleanSermonChoice,
+  createDraft,
+  DEFAULT_MINUTES,
+  formatNumber,
+  joinSermonText,
+  PERSONAL_KIND,
+  SERMON_KINDS,
+  SERMON_MINUTES,
+  sermonErrorMessage,
+  planPassage,
+  sermonKind,
+  sermonLabel,
+  sermonParts,
+  sermonWords,
+  splitBibleReading,
+  stepsFor,
+  writeSermon,
+} from './sermon.mjs';
+// Quem fala com quem: o que o app já sabe, para a mini pregação não depender da IA nisso.
+import { readVoice } from './voices.mjs';
 // Passagens ligadas (referências cruzadas da OpenBible.info, filtradas e conferidas com a BPM).
 import {
   CROSS_REFS_PREVIEW,
@@ -257,6 +281,7 @@ import { createWikiStore, formatWikiArticles } from './wiki.mjs';
 import {
   INTRO_GROUPS,
   countBookWords,
+  introFacts,
   introNeighbors,
   introPassage,
   introRangeLabel,
@@ -591,6 +616,18 @@ const elements = {
   studyReference: document.querySelector('#study-reference'),
   studyPassage: document.querySelector('#study-passage'),
   studyConsent: document.querySelector('#study-consent'),
+  studyConsentText: document.querySelector('#study-consent-text'),
+  // Ajustar: tipo de culto e minutos da mini pregação.
+  studyAdjust: document.querySelector('#study-adjust'),
+  studyAdjustValue: document.querySelector('#study-adjust-value'),
+  studyKinds: document.querySelector('#study-kinds'),
+  studyKindHint: document.querySelector('#study-kind-hint'),
+  studyMinutesField: document.querySelector('#study-minutes-field'),
+  studyMinutes: document.querySelector('#study-minutes'),
+  studySizeHint: document.querySelector('#study-size-hint'),
+  studySermons: document.querySelector('#study-sermons'),
+  studySermonsList: document.querySelector('#study-sermons-list'),
+  studyProgress: document.querySelector('#study-progress'),
   studyStatus: document.querySelector('#study-status'),
   studyResult: document.querySelector('#study-result'),
   generateStudy: document.querySelector('#generate-study'),
@@ -604,6 +641,9 @@ const elements = {
   studyShareDialog: document.querySelector('#study-share-dialog'),
   studyShareTitle: document.querySelector('#study-share-title'),
   studyShareOptions: document.querySelector('#study-share-options'),
+  studyShareSummaryText: document.querySelector('#study-share-summary-text'),
+  studyShareFullTitle: document.querySelector('#study-share-full-title'),
+  studyShareFullText: document.querySelector('#study-share-full-text'),
   studyShareImageOption: document.querySelector('#study-share-image-option'),
   studyShareImageText: document.querySelector('#study-share-image-text'),
   studySharePreview: document.querySelector('#study-share-preview'),
@@ -1153,6 +1193,12 @@ const state = {
   requestVersion: 0,
   searchRequestVersion: 0,
   studyTarget: null,
+  // Estudo que estava aberto quando a pessoa pediu outro: o botão da esquerda volta para ele.
+  studyBack: null,
+  // Minutos da última pregação escolhida nesta visita (o tipo sempre começa em "Estudo pessoal").
+  sermonMinutes: DEFAULT_MINUTES,
+  // Pregações pela metade (erro ou cancelamento), para continuar de onde pararam: id -> rascunho.
+  sermonDrafts: new Map(),
   studyController: null,
   studyVersion: 0,
   // Passagens ligadas que foram junto no último estudo de versículo (para o cartão "Ligações na Bíblia").
@@ -4066,14 +4112,10 @@ function renderEmptyVerses(message) {
  */
 function openStudy(target) {
   state.studyTarget = target;
+  state.studyBack = null;
   state.studyLinks = null;
   // Versículo sozinho: "versículo a fundo" (frase por frase). Capítulo: o estudo de sempre.
   const isVerse = Boolean(target.verse);
-  elements.studyTitle.textContent = isVerse ? 'Versículo a fundo' : 'Estudar passagem';
-  elements.studyIntro.textContent = isVerse
-    ? 'A IA explica este versículo parte por parte, sem inventar. Os versículos ao redor vão junto só para ela saber quem fala e o que está acontecendo; as passagens ligadas a ele, para ela escolher as ligações na Bíblia.'
-    : 'Prepare um estudo com apoio da inteligência artificial. Leia as informações abaixo antes de continuar.';
-  elements.generateStudy.textContent = isVerse ? 'Explicar versículo' : 'Gerar estudo';
   elements.cancelStudy.textContent = 'Cancelar';
   leaveStudyReading();
   elements.studyReference.textContent = target.verse
@@ -4087,6 +4129,8 @@ function openStudy(target) {
   elements.generateStudy.disabled = true;
   elements.studyStatus.textContent = '';
   elements.studyResult.textContent = '';
+  elements.studyAdjust.open = false;
+  renderStudyChoice();
   if (STUDY_MODE === 'unavailable') {
     // Site publicado sem o Firebase configurado: explica e não deixa enviar.
     elements.studyConsent.disabled = true;
@@ -4113,8 +4157,148 @@ function closeStudy() {
   state.studyController = null;
   state.studyTarget = null;
   state.studyOpen = null;
+  state.studyBack = null;
+  setSermonWriting(false);
   if (elements.studyShareDialog.open) elements.studyShareDialog.close();
   if (elements.studyDialog.open) elements.studyDialog.close();
+}
+
+/* ---------- Ajustar: estudo pessoal (padrão) ou mini pregação ---------- */
+
+/**
+ * Cria os botões de escolha de culto e de minutos (uma vez, ao iniciar).
+ * @returns {void}
+ */
+function buildStudyChoices() {
+  const choice = (name, value, text) => {
+    const label = document.createElement('label');
+    label.className = 'study-choice';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = name;
+    input.value = value;
+    const caption = document.createElement('span');
+    caption.textContent = text;
+    label.append(input, caption);
+    return label;
+  };
+  elements.studyKinds.replaceChildren(
+    choice('study-kind', PERSONAL_KIND, 'Estudo pessoal'),
+    ...SERMON_KINDS.map(({ id, label }) => choice('study-kind', id, label)),
+  );
+  elements.studyMinutes.replaceChildren(
+    ...SERMON_MINUTES.map((minutes) => choice('study-minutes', String(minutes), String(minutes))),
+  );
+}
+
+/**
+ * Muda a escolha de culto e minutos do versículo aberto.
+ * @param {{kind: string, minutes: number}|null} choice Escolha, ou null para o estudo pessoal.
+ * @returns {void}
+ */
+function setStudyChoice(choice) {
+  const { sermon: _previous, ...target } = state.studyTarget;
+  const sermon = cleanSermonChoice(choice);
+  if (sermon) state.sermonMinutes = sermon.minutes;
+  state.studyTarget = { ...target, ...(sermon ? { sermon } : {}) };
+  renderStudyChoice();
+}
+
+/**
+ * Lê os botões marcados e aplica a escolha.
+ * @returns {void}
+ */
+function readStudyChoice() {
+  if (!state.studyTarget?.verse || state.studyController) return;
+  const kind = elements.studyKinds.querySelector('input:checked')?.value ?? PERSONAL_KIND;
+  const minutes = Number(elements.studyMinutes.querySelector('input:checked')?.value ?? state.sermonMinutes);
+  setStudyChoice(kind === PERSONAL_KIND ? null : { kind, minutes });
+}
+
+/**
+ * Ajusta os textos da janela à escolha: título, explicação, botão, tamanho e o que já está guardado.
+ * @returns {void}
+ */
+function renderStudyChoice() {
+  const target = state.studyTarget;
+  const isVerse = Boolean(target?.verse);
+  const sermon = target?.sermon ?? null;
+  elements.studyAdjust.hidden = !isVerse || STUDY_MODE === 'unavailable';
+  elements.studyTitle.textContent = sermon ? 'Mini pregação' : isVerse ? 'Versículo a fundo' : 'Estudar passagem';
+  if (sermon) {
+    elements.studyIntro.textContent = 'A IA escreve uma mini pregação sobre este versículo, em texto corrido, para falar em voz alta. Leia antes, confira na Bíblia e mude o que for preciso: a palavra final é sua.';
+  } else {
+    elements.studyIntro.textContent = isVerse
+      ? 'A IA explica este versículo parte por parte, sem inventar. Os versículos ao redor vão junto só para ela saber quem fala e o que está acontecendo; as passagens ligadas a ele, para ela escolher as ligações na Bíblia.'
+      : 'Prepare um estudo com apoio da inteligência artificial. Leia as informações abaixo antes de continuar.';
+  }
+  elements.studyConsentText.textContent = sermon
+    ? 'Concordo em enviar esta passagem ao Google para escrever a pregação.'
+    : 'Concordo em enviar esta passagem ao Google para gerar o estudo.';
+  // Pregação que parou no meio: o botão continua de onde ela estava.
+  const draft = sermon ? startedDraft(target) : null;
+  if (draft) elements.generateStudy.textContent = 'Continuar a pregação';
+  else if (sermon) elements.generateStudy.textContent = 'Escrever pregação';
+  else elements.generateStudy.textContent = isVerse ? 'Explicar versículo' : 'Gerar estudo';
+  if (!isVerse) {
+    elements.studySermons.hidden = true;
+    return;
+  }
+
+  elements.studyAdjustValue.textContent = sermon ? sermonLabel(sermon) : 'Estudo pessoal, tamanho padrão';
+  elements.studyKinds.querySelector(`[value="${sermon?.kind ?? PERSONAL_KIND}"]`).checked = true;
+  elements.studyMinutes.querySelector(`[value="${sermon?.minutes ?? state.sermonMinutes}"]`).checked = true;
+  elements.studyKindHint.textContent = sermon
+    ? sermonKind(sermon.kind).hint
+    : 'O estudo de sempre, em cinco partes, para ler com calma.';
+  elements.studyMinutesField.hidden = !sermon;
+  elements.studySizeHint.hidden = !sermon;
+  if (sermon) {
+    elements.studySizeHint.textContent = `Cerca de ${formatNumber(sermonWords(sermon.minutes))} palavras. Quanto maior, mais demora.`;
+  }
+
+  // Aviso: o que acontece com o que já está guardado.
+  if (draft) {
+    elements.studyStatus.textContent = `Esta pregação parou na parte ${draft.done} de ${sermonParts(draft.minutes)}. Ela continua daí.`;
+  } else if (findStudy(state.studies, target)) {
+    elements.studyStatus.textContent = sermon
+      ? 'A pregação nova vai ficar no lugar da que está guardada.'
+      : 'A explicação nova vai ficar no lugar da que está guardada.';
+  } else {
+    elements.studyStatus.textContent = '';
+  }
+  renderStudySermons();
+}
+
+/**
+ * Rascunho com alguma coisa escrita (só o plano ainda não é nada para mostrar).
+ * @param {object} target Versículo com o culto e os minutos.
+ * @returns {object|null} Rascunho, ou null.
+ */
+function startedDraft(target) {
+  const draft = state.sermonDrafts.get(studyId(target));
+  return draft?.done ? draft : null;
+}
+
+/**
+ * Botões das mini pregações já guardadas do versículo aberto.
+ * @returns {void}
+ */
+function renderStudySermons() {
+  const sermons = state.studyTarget?.verse ? findSermons(state.studies, state.studyTarget) : [];
+  elements.studySermons.hidden = !sermons.length;
+  elements.studySermonsList.replaceChildren(...sermons.map((item) => {
+    const button = createTextButton(sermonLabel(item.sermon), () => {
+      if (state.studyController) return;
+      state.studyTarget = studyTarget(item);
+      renderStudyChoice();
+      showSavedStudy(item);
+      elements.sendStudy.focus({ preventScroll: true });
+    });
+    button.className = 'secondary-button';
+    button.setAttribute('aria-label', `Abrir a pregação guardada: ${sermonLabel(item.sermon)}`);
+    return button;
+  }));
 }
 
 /* ---------- Estudo guardado: abrir de novo, copiar e enviar ---------- */
@@ -4157,7 +4341,8 @@ function leaveStudyReading() {
  */
 function enterStudyReading(item, { reopened }) {
   state.studyOpen = { item, reopened };
-  renderStudyResult(item.study);
+  if (item.sermon) renderSermonResult(readSermon(item), { reopened });
+  else renderStudyResult(item.study);
   elements.studyDialog.classList.add('is-reading');
   elements.studyBar.hidden = false;
   elements.studyBarStatus.textContent = '';
@@ -4183,14 +4368,28 @@ function showSavedStudy(item) {
  * @returns {void}
  */
 function startNewStudy() {
+  state.studyBack = state.studyOpen?.item ?? null;
   leaveStudyReading();
   elements.studyResult.replaceChildren();
   elements.studyConsent.checked = false;
   elements.generateStudy.disabled = true;
-  elements.cancelStudy.textContent = 'Voltar ao estudo';
-  elements.studyStatus.textContent = 'A explicação nova vai ficar no lugar da que está guardada.';
+  elements.cancelStudy.textContent = state.studyBack?.sermon ? 'Voltar à pregação' : 'Voltar ao estudo';
+  renderStudyChoice();
   elements.studyDialog.scrollTop = 0;
   elements.studyConsent.focus();
+}
+
+/**
+ * "Fazer uma mini pregação" (no estudo pronto) e "Mudar o culto ou o tempo" (na pregação pronta): volta
+ * ao formulário com "Ajustar" aberto. O que já está guardado continua guardado.
+ * @returns {void}
+ */
+function startNewSermon() {
+  startNewStudy();
+  if (!state.studyTarget.sermon) setStudyChoice({ kind: SERMON_KINDS[0].id, minutes: state.sermonMinutes });
+  elements.studyAdjust.open = true;
+  elements.studyAdjust.scrollIntoView({ block: 'start' });
+  elements.studyKinds.querySelector('input:checked').focus({ preventScroll: true });
 }
 
 /**
@@ -4198,7 +4397,22 @@ function startNewStudy() {
  * @returns {void}
  */
 function cancelStudy() {
-  const saved = findStudy(state.studies, state.studyTarget);
+  // Pregação sendo escrita, ou parada por um erro: volta ao formulário. O que já saiu fica no rascunho.
+  if (elements.studyDialog.classList.contains('is-writing')) {
+    state.studyVersion += 1;
+    state.studyController?.abort();
+    state.studyController = null;
+    setSermonWriting(false);
+    elements.studyResult.replaceChildren();
+    elements.studyConsent.disabled = false;
+    elements.generateStudy.disabled = !elements.studyConsent.checked;
+    renderStudyChoice();
+    elements.studyDialog.scrollTop = 0;
+    elements.generateStudy.focus();
+    return;
+  }
+  // O estudo de onde a pessoa veio (mesmo que o navegador não tenha deixado guardar), ou o guardado.
+  const saved = state.studyBack ?? findStudy(state.studies, state.studyTarget);
   if (!saved) {
     closeStudy();
     return;
@@ -4207,7 +4421,10 @@ function cancelStudy() {
   state.studyVersion += 1;
   state.studyController?.abort();
   state.studyController = null;
+  state.studyBack = null;
   elements.studyConsent.disabled = false;
+  state.studyTarget = studyTarget(saved);
+  renderStudyChoice();
   showSavedStudy(saved);
   elements.sendStudy.focus();
 }
@@ -4228,8 +4445,8 @@ async function keepStudy(item) {
   }
   if (state.studyOpen?.item !== item) return;
   elements.studyBarStatus.textContent = studies
-    ? '✓ Guardado em Favoritos, na aba Estudos'
-    : 'Este navegador não deixou guardar o estudo. Copie o texto para não perder.';
+    ? `✓ ${item.sermon ? 'Guardada' : 'Guardado'} em Favoritos, na aba Estudos`
+    : `Este navegador não deixou guardar ${item.sermon ? 'a pregação' : 'o estudo'}. Copie o texto para não perder.`;
 }
 
 /**
@@ -4266,7 +4483,7 @@ async function copyOpenStudy() {
   if (!item) return;
   const text = formatStudyText(item, { link: studyLink(item) });
   if (await copyStudyText(text)) {
-    if (state.studyOpen?.item === item) elements.studyBarStatus.textContent = '✓ Texto do estudo copiado';
+    if (state.studyOpen?.item === item) elements.studyBarStatus.textContent = `✓ Texto ${item.sermon ? 'da pregação' : 'do estudo'} copiado`;
     return;
   }
   if (state.studyOpen?.item !== item) return;
@@ -4284,14 +4501,24 @@ async function copyOpenStudy() {
 function openStudyShare(item) {
   state.studyShare = item;
   // Espaço que não quebra: a referência não fica partida em duas linhas.
-  elements.studyShareTitle.textContent = `Enviar o estudo de ${studyReference(item).replace(/ /g, '\u00a0')}`;
-  elements.studyShareOptions.querySelector('[value="resumo"]').checked = true;
+  elements.studyShareTitle.textContent = `Enviar ${item.sermon ? 'a pregação' : 'o estudo'} de ${studyReference(item).replace(/ /g, '\u00a0')}`;
+  // Pregação: o mais comum é mandar o texto inteiro. Sem a mensagem em uma frase, só existe ele.
+  const summaryOption = elements.studyShareOptions.querySelector('[value="resumo"]');
+  summaryOption.closest('.study-share-option').hidden = Boolean(item.sermon) && !item.sermon.truth;
+  elements.studyShareOptions.querySelector(`[value="${item.sermon ? 'inteiro' : 'resumo'}"]`).checked = true;
+  elements.studyShareSummaryText.textContent = item.sermon
+    ? 'O versículo e a mensagem em uma frase. Bom para mandar num grupo.'
+    : 'O versículo, o sentido e o “Para hoje”. Bom para mandar num grupo.';
+  elements.studyShareFullTitle.textContent = item.sermon ? 'A pregação inteira' : 'O estudo inteiro';
+  elements.studyShareFullText.textContent = item.sermon ? 'O texto todo, para falar ou guardar. Mensagem longa.' : 'Todas as partes, em texto. Mensagem longa.';
   // Cartão de imagem: o versículo e o "Para hoje" (ou o sentido, se a IA não deu a aplicação).
   const section = studyCardSection(item);
   elements.studyShareImageOption.hidden = !section;
-  elements.studyShareImageText.textContent = section?.title === 'Para hoje'
-    ? 'O versículo com o “Para hoje”, para status e stories.'
-    : 'O versículo com o sentido dele, para status e stories.';
+  elements.studyShareImageText.textContent = item.sermon
+    ? 'O versículo com a mensagem, para status e stories.'
+    : section?.title === 'Para hoje'
+      ? 'O versículo com o “Para hoje”, para status e stories.'
+      : 'O versículo com o sentido dele, para status e stories.';
   renderStudyShare();
   elements.studyShareDialog.showModal();
 }
@@ -4547,9 +4774,10 @@ function openStudyReference(found, index) {
  * Usa o capítulo da tela quando é o mesmo (mesmo texto e mesma versão que a pessoa leu); senão,
  * o texto da versão do versículo (BPM quando ele não diz).
  * @param {{bookId?: string, chapter: number, verse: {number: number}, version?: string}} target Versículo escolhido.
+ * @param {boolean} [forPlan] Trecho maior, para o plano da mini pregação (planPassage).
  * @returns {Promise<Array<{number: number, text: string}>>} Até 5 versículos antes e depois, ou [] se não achar.
  */
-async function findVerseSurroundings(target) {
+async function findVerseSurroundings(target, forPlan = false) {
   let verses = null;
   const version = target.version ?? DEFAULT_VERSION;
   if (target.bookId === state.currentBookId && target.chapter === state.currentChapter
@@ -4567,6 +4795,7 @@ async function findVerseSurroundings(target) {
   }
   const index = verses ? verses.findIndex((verse) => verse.number === target.verse.number) : -1;
   if (index < 0) return [];
+  if (forPlan) return planPassage(verses, target.verse.number, MAX_VERSE_CONTEXT_LENGTH);
   return verses
     .slice(Math.max(0, index - VERSE_CONTEXT_RADIUS), index + VERSE_CONTEXT_RADIUS + 1)
     .map(({ number, text }) => ({ number, text }));
@@ -4601,13 +4830,11 @@ function renderStudyResult(study) {
       : 'Organizado em partes para facilitar a leitura e a reflexão.';
   }
   heading.append(kicker, title, summary);
-  if (reopened && STUDY_MODE !== 'unavailable') {
-    const renew = document.createElement('button');
-    renew.type = 'button';
-    renew.className = 'secondary-button study-renew';
-    renew.textContent = 'Gerar uma explicação nova';
-    renew.addEventListener('click', startNewStudy);
-    heading.append(renew);
+  if (target?.verse && STUDY_MODE !== 'unavailable') {
+    heading.append(createStudyActions([
+      ...(reopened ? [['Gerar uma explicação nova', startNewStudy]] : []),
+      ['Fazer uma mini pregação', startNewSermon],
+    ]));
   }
   fragment.append(heading);
 
@@ -4672,6 +4899,97 @@ function renderStudyResult(study) {
 }
 
 /**
+ * Botões do cabeçalho de um estudo pronto.
+ * @param {Array<[string, () => void]>} actions Texto e ação de cada um.
+ * @returns {HTMLElement} Faixa de botões.
+ */
+function createStudyActions(actions) {
+  const box = document.createElement('div');
+  box.className = 'study-result-actions';
+  box.append(...actions.map(([text, action]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary-button study-renew';
+    button.textContent = text;
+    button.addEventListener('click', action);
+    return button;
+  }));
+  return box;
+}
+
+/**
+ * Mostra a mini pregação: título, mensagem em uma frase, texto corrido e, na célula, as perguntas.
+ * @param {object} sermon Pregação lida (readSermon), ou o que já saiu dela.
+ * @param {{reopened?: boolean, writing?: boolean}} options reopened: veio do aparelho; writing: ainda está sendo escrita.
+ * @returns {void}
+ */
+function renderSermonResult(sermon, { reopened = false, writing = false }) {
+  const fragment = document.createDocumentFragment();
+  const target = state.studyTarget;
+  const reference = `${target.bookName} ${target.chapter}:${target.verse.number}`;
+  const line = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    return element;
+  };
+  const heading = document.createElement('header');
+  heading.className = 'study-result-heading';
+  heading.append(
+    line('p', 'study-result-kicker', `MINI PREGAÇÃO · ${sermonKind(target.sermon.kind).label.toLocaleUpperCase('pt-BR')}`),
+    line('h3', '', sermon.title || `Mini pregação em ${reference}`),
+  );
+  if (writing) {
+    heading.append(line('p', 'study-result-summary', reference));
+  } else {
+    // O tempo mostrado é o do texto que saiu, e não o pedido: a IA pode escrever menos.
+    const size = `${reference} · cerca de ${sermon.minutes} ${sermon.minutes === 1 ? 'minuto' : 'minutos'} de fala (${formatNumber(sermon.words)} palavras)`;
+    heading.append(line('p', 'study-result-summary', size));
+    if (sermon.minutes < target.sermon.minutes * 0.8) {
+      heading.append(line('p', 'study-result-summary', `Saiu mais curta do que os ${target.sermon.minutes} minutos pedidos.`));
+    }
+    const date = reopened ? studyDateLabel(state.studyOpen.item.createdAt) : '';
+    if (date) heading.append(line('p', 'study-result-summary', `Escrita ${/^\d/.test(date) ? `em ${date}` : date}.`));
+    if (STUDY_MODE !== 'unavailable') heading.append(createStudyActions([['Mudar o culto ou o tempo', startNewSermon]]));
+  }
+  fragment.append(heading);
+
+  if (sermon.truth) {
+    const truth = document.createElement('p');
+    truth.className = 'sermon-truth';
+    truth.append(line('strong', '', 'A mensagem em uma frase'), line('span', '', sermon.truth));
+    fragment.append(truth);
+  }
+  const card = document.createElement('article');
+  card.className = 'study-section-card sermon-card';
+  const copy = document.createElement('div');
+  copy.className = 'study-section-copy sermon-copy';
+  copy.append(...sermon.paragraphs.map((paragraph) => {
+    const element = document.createElement('p');
+    // O que é lido da Bíblia ganha uma barra ao lado: quem prega vê onde a leitura começa e onde termina.
+    element.append(...splitBibleReading(paragraph).map(({ text, bible }) => (bible ? line('span', 'sermon-bible', text) : text)));
+    return element;
+  }));
+  card.append(copy);
+  fragment.append(card);
+
+  if (sermon.questions.length) {
+    const talk = document.createElement('article');
+    talk.className = 'study-section-card sermon-questions';
+    const list = document.createElement('ol');
+    list.append(...sermon.questions.map((question) => line('li', '', question)));
+    talk.append(line('h4', '', 'Para conversar'), list);
+    fragment.append(talk);
+  }
+  if (!writing) {
+    const sources = createStudySources();
+    if (sources) fragment.append(sources);
+    fragment.append(line('p', 'study-care-note', 'Pregação feita com IA, que pode errar. Leia antes e confira com a Bíblia.'));
+  }
+  elements.studyResult.replaceChildren(fragment);
+}
+
+/**
  * Crédito dos artigos da Wikipédia que foram junto no pedido (a licença CC BY-SA pede), com links.
  * Diz "consultados": a IA recebe os resumos e escolhe o que aproveitar.
  * @returns {HTMLElement|null} Bloco, ou null quando nenhum artigo foi junto.
@@ -4719,6 +5037,8 @@ function createStudySources() {
 async function findStudyWiki(target, surrounding, bpm, signal) {
   const articles = await wikiStore.forVerse({
     bookId: target.bookId, chapter: target.chapter, verse: target.verse.number, text: target.verse.text, bpm, surrounding,
+    // Na pregação, o artigo do livro só atrapalha: fala de autoria e data, e isso ia parar na abertura.
+    withBook: !target.sermon,
   }, signal);
   if (signal.aborted) return '';
   state.studyWiki = { target, articles };
@@ -4753,6 +5073,198 @@ async function findStudyBpm(target) {
   }
 }
 
+/**
+ * Liga ou desliga a tela de escrita da pregação: some o formulário e fica o andamento, com o texto
+ * aparecendo a cada parte.
+ * @param {boolean} on Ligar?
+ * @returns {void}
+ */
+function setSermonWriting(on) {
+  elements.studyDialog.classList.toggle('is-writing', on);
+  elements.studyProgress.hidden = true;
+  if (on) {
+    elements.cancelStudy.textContent = 'Parar';
+    elements.studyDialog.scrollTop = 0;
+    // O botão tocado some: o foco do teclado vai para "Parar".
+    elements.cancelStudy.focus({ preventScroll: true });
+  } else {
+    elements.cancelStudy.textContent = state.studyBack
+      ? (state.studyBack.sermon ? 'Voltar à pregação' : 'Voltar ao estudo')
+      : 'Cancelar';
+  }
+}
+
+/**
+ * Mostra o que já saiu da pregação e qual parte está sendo escrita.
+ * @param {object} draft Rascunho (src/sermon.mjs).
+ * @returns {void}
+ */
+function showSermonProgress(draft) {
+  const steps = stepsFor(draft.minutes);
+  // O primeiro pedaço da barra é o plano.
+  elements.studyProgress.hidden = false;
+  elements.studyProgress.max = steps.length + 1;
+  elements.studyProgress.value = draft.planned ? draft.done + 1 : 0;
+  if (draft.done >= steps.length) return;
+  const early = draft.done ? ' Você já pode ler o começo.' : '';
+  if (!draft.planned) elements.studyStatus.textContent = 'Montando o plano da pregação e conferindo com a Bíblia... Pode levar um ou dois minutos.';
+  // O texto veio, mas não soou como conversa: a IA diz de outro jeito, uma vez só.
+  else if (draft.tuning) elements.studyStatus.textContent = 'Acertando o jeito de falar... Pode levar mais um minuto.';
+  // Um modelo melhor escreve tudo de uma vez; sem ele, sai um trecho por pedido.
+  else if (draft.whole) elements.studyStatus.textContent = `Escrevendo ${draft.done ? 'o resto da pregação' : 'a pregação inteira'}...${early} Pode levar um ou dois minutos.`;
+  else elements.studyStatus.textContent = `Escrevendo ${steps[draft.done].name} (${draft.done + 1} de ${steps.length})...${early}`;
+  if (draft.done) renderSermonResult(draft, { writing: true });
+}
+
+/**
+ * Espera a cota por minuto da IA, com contagem na tela. Para na hora se a pessoa cancelar.
+ * @param {number} seconds Segundos.
+ * @param {AbortSignal} signal Cancelamento.
+ * @returns {Promise<void>}
+ */
+function waitForQuota(seconds, signal) {
+  return new Promise((resolve, reject) => {
+    let left = seconds;
+    const tick = () => { elements.studyStatus.textContent = `A IA pediu uma pausa. A pregação continua sozinha em ${left} segundos...`; };
+    const timer = window.setInterval(() => {
+      left -= 1;
+      if (left > 0) return tick();
+      window.clearInterval(timer);
+      signal.removeEventListener('abort', cancel);
+      return resolve();
+    }, 1000);
+    const cancel = () => {
+      window.clearInterval(timer);
+      reject(new DOMException('Pregação cancelada.', 'AbortError'));
+    };
+    if (signal.aborted) cancel();
+    else {
+      signal.addEventListener('abort', cancel, { once: true });
+      tick();
+    }
+  });
+}
+
+/**
+ * Segura a tela acesa enquanto a pregação é escrita: com ela apagada, o celular pode parar o pedido.
+ * @returns {Promise<() => void>} Função que solta a tela.
+ */
+async function holdScreen() {
+  try {
+    const lock = await navigator.wakeLock?.request('screen');
+    return () => lock?.release().catch(() => {});
+  } catch {
+    // Sem permissão ou bateria baixa: segue do mesmo jeito.
+    return () => {};
+  }
+}
+
+/** Versículos de cada passagem citada no plano que vão com a conferência. */
+const QUOTED_VERSES = 8;
+
+/**
+ * Passagens citadas numa linha do plano da pregação, com o texto da versão lida. A IA pode citar uma passagem
+ * que não existe ou que não diz aquilo: com o texto na mão, o app confere e lê a Bíblia de verdade.
+ * @param {string} text Linha do plano.
+ * @param {string|undefined} version Versão do versículo.
+ * @returns {Promise<Array<{reference: string, text: string}>>} Passagens que existem ("Mateus 5:14-16" e o texto).
+ */
+async function findQuotedPassages(text, version) {
+  const refs = splitIntroText(text, state.books).filter(({ type }) => type === 'ref');
+  if (!refs.length) return [];
+  const books = await getVersionBooks(version ?? DEFAULT_VERSION);
+  return refs.flatMap((ref) => {
+    const { verses } = introPassage(books, ref, QUOTED_VERSES);
+    if (!verses.length) return [];
+    // O nome do livro como no app ("Salmos"), e os versículos que vieram mesmo.
+    const [first, last] = [verses[0], verses.at(-1)];
+    const range = first.number === last.number || first.chapter !== last.chapter ? '' : `-${last.number}`;
+    return [{
+      reference: `${getBookName(ref.bookId)} ${first.chapter}:${first.number}${range}`,
+      text: verses.map((verse) => verse.text).join(' '),
+    }];
+  });
+}
+
+/**
+ * O que o app sabe sobre quem fala no versículo: a tabela de src/voices.mjs e a marcação das falas de Jesus, que
+ * só o arquivo da BPM traz (vale para as outras versões, que têm os mesmos versículos).
+ * @param {{bookId?: string, chapter: number, verse: {number: number}}} target Versículo.
+ * @returns {Promise<{line: string, jesus: boolean}>} Frase pronta (ou vazia) e se é Jesus quem fala.
+ */
+async function findVoice(target) {
+  const place = { bookId: target.bookId, chapter: target.chapter, verse: target.verse.number };
+  try {
+    const { verses } = introPassage(await getLocalCorpus(), place, 1);
+    return readVoice({ ...place, jesus: Boolean(verses[0]?.parts?.some((part) => part.jesus)) });
+  } catch (error) {
+    console.info('[pregação] Sem a marcação das falas de Jesus.', error.message);
+    return readVoice(place);
+  }
+}
+
+/**
+ * O que a introdução do livro já diz sobre quem escreveu, para quem e em que situação. Vai com o plano da
+ * pregação. Sem ela, a pregação sai do mesmo jeito.
+ * @param {{bookId?: string, chapter: number}} target Versículo.
+ * @returns {Promise<string>} Texto curto, ou vazio.
+ */
+async function findBookFacts(target) {
+  try {
+    return introFacts((await loadIntros()).get(target.bookId), target.chapter);
+  } catch (error) {
+    console.info('[pregação] Sem a introdução do livro.', error.message);
+    return '';
+  }
+}
+
+/**
+ * Escreve a mini pregação, uma parte por pedido, e guarda o rascunho a cada parte pronta.
+ * @param {object} target Versículo com o culto e os minutos.
+ * @param {(sermon: object) => Promise<{study: string}>} send Envia uma parte à IA.
+ * @param {() => boolean} isCurrent A janela ainda espera por esta pregação?
+ * @param {AbortSignal} signal Cancelamento.
+ * @param {Array<{number: number, text: string}>} surrounding Trecho do capítulo, de onde o app lê o antes e o depois.
+ * @returns {Promise<object|null>} Pregação pronta para guardar, ou null se o versículo veio incompleto.
+ */
+async function writeTargetSermon(target, send, isCurrent, signal, surrounding) {
+  const id = studyId(target);
+  const reference = `${target.bookName} ${target.chapter}:${target.verse.number}`;
+  const draft = state.sermonDrafts.get(id) ?? createDraft(target.sermon);
+  if (isCurrent()) showSermonProgress(draft);
+  const releaseScreen = await holdScreen();
+  try {
+    const done = await writeSermon({
+      draft,
+      request: send,
+      verseText: target.verse.text,
+      reference,
+      verses: surrounding,
+      voice: await findVoice(target),
+      book: await findBookFacts(target),
+      lookup: (text) => findQuotedPassages(text, target.version),
+      wait: async (seconds) => {
+        await waitForQuota(seconds, signal);
+        if (isCurrent()) showSermonProgress(state.sermonDrafts.get(id) ?? draft);
+      },
+      onPart: (current) => {
+        // Mesmo com a janela fechada, o que já saiu não se perde.
+        state.sermonDrafts.set(id, current);
+        if (isCurrent()) showSermonProgress(current);
+      },
+    });
+    state.sermonDrafts.delete(id);
+    return createStudy({
+      target,
+      study: joinSermonText(done),
+      articles: state.studyWiki?.articles,
+      sermon: { ...target.sermon, title: done.title, truth: done.truth },
+    });
+  } finally {
+    releaseScreen();
+  }
+}
+
 async function generateStudy() {
   if (STUDY_MODE === 'unavailable') return;
   if (!state.studyTarget || elements.studyConsent.checked !== true || state.studyController) return;
@@ -4766,6 +5278,7 @@ async function generateStudy() {
   elements.generateStudy.disabled = true;
   elements.studyConsent.disabled = true;
   const target = state.studyTarget;
+  if (target.sermon) setSermonWriting(true);
   elements.studyStatus.textContent = target.verse ? 'Lendo o versículo e o que vem ao redor...' : 'Gerando estudo...';
   elements.studyResult.replaceChildren();
   try {
@@ -4786,8 +5299,25 @@ async function generateStudy() {
     const note = target.verse
       ? formatVerseNote(findVerseNote({ bookId: target.bookId, chapter: target.chapter, verse: target.verse.number, text: target.verse.text, bpm }))
       : '';
-    const result = await runStudy({ ...target, surrounding, links, wiki, note, consent: true },
+    // Só o plano da pregação lê mais do capítulo: ele precisa saber quem fala com quem.
+    const planSurrounding = target.sermon ? await findVerseSurroundings(target, true) : [];
+    if (version !== state.studyVersion) return;
+    const sendWith = (surrounding, sermon) => runStudy({ ...target, surrounding, links, wiki, note, sermon, consent: true },
       (data) => requestStudy(data, controller.signal));
+    // O plano e o texto inteiro leem mais do capítulo; o passo sozinho, só o que está perto.
+    const send = (sermon) => sendWith((sermon?.part === 0 || sermon?.until) && planSurrounding.length ? planSurrounding : surrounding, sermon);
+    if (target.sermon) {
+      const sermon = await writeTargetSermon(target, send, () => version === state.studyVersion, controller.signal, planSurrounding);
+      // Terminou com a janela fechada: guarda assim mesmo, porque a pessoa pediu e autorizou.
+      if (version !== state.studyVersion) {
+        if (sermon) keepStudy(sermon);
+        return;
+      }
+      if (!sermon) throw new Error('Não foi possível montar a pregação deste versículo.');
+      finishSermon(sermon);
+      return;
+    }
+    const result = await send();
     if (version !== state.studyVersion) return;
     const item = target.verse ? createStudy({
       target,
@@ -4798,6 +5328,7 @@ async function generateStudy() {
     if (item) {
       // Versículo a fundo: abre para ler e fica guardado sozinho.
       elements.studyStatus.textContent = '';
+      state.studyBack = null;
       enterStudyReading(item, { reopened: false });
       // O botão "Explicar versículo" sumiu: o foco do teclado vai para "Enviar".
       elements.sendStudy.focus({ preventScroll: true });
@@ -4808,13 +5339,54 @@ async function generateStudy() {
     }
   } catch (error) {
     if (version !== state.studyVersion) return;
-    elements.studyStatus.textContent = error.name === 'AbortError' ? 'Estudo cancelado.' : error.message;
+    if (target.sermon) showSermonError(target, error);
+    else elements.studyStatus.textContent = error.name === 'AbortError' ? 'Estudo cancelado.' : error.message;
   } finally {
     if (version === state.studyVersion) {
       state.studyController = null;
       elements.studyConsent.disabled = false;
       elements.generateStudy.disabled = !elements.studyConsent.checked;
     }
+  }
+}
+
+/**
+ * Pregação pronta: abre para ler, sem tirar a pessoa do ponto em que ela já estava lendo, e guarda.
+ * @param {object} item Pregação.
+ * @returns {void}
+ */
+function finishSermon(item) {
+  const textTop = () => elements.studyResult.querySelector('.sermon-copy')?.getBoundingClientRect().top ?? 0;
+  const reading = elements.studyDialog.scrollTop > 0;
+  const before = textTop();
+  state.studyBack = null;
+  setSermonWriting(false);
+  elements.studyStatus.textContent = '';
+  enterStudyReading(item, { reopened: false });
+  if (reading) elements.studyDialog.scrollTop += textTop() - before;
+  elements.sendStudy.focus({ preventScroll: true });
+  keepStudy(item);
+}
+
+/**
+ * Pregação que parou por um erro: mostra o que já saiu e deixa continuar da mesma parte.
+ * @param {object} target Versículo com o culto e os minutos.
+ * @param {Error} error Erro do pedido.
+ * @returns {void}
+ */
+function showSermonError(target, error) {
+  const draft = startedDraft(target);
+  const message = sermonErrorMessage(error.message);
+  // Sem nada escrito, volta ao formulário.
+  if (!draft) setSermonWriting(false);
+  renderStudyChoice();
+  elements.studyStatus.textContent = draft
+    ? `${message} ${draft.done === 1 ? 'A primeira parte está pronta' : `As ${draft.done} primeiras partes estão prontas`} aqui embaixo: toque em “Continuar a pregação” para seguir daí.`
+    : message;
+  if (draft) {
+    renderSermonResult(draft, { writing: true });
+    elements.cancelStudy.textContent = 'Voltar';
+    elements.studyDialog.scrollTop = 0;
   }
 }
 
@@ -5055,12 +5627,22 @@ function createStudyCard(item) {
   info.className = 'study-card-info';
   const date = studyDateLabel(item.createdAt);
   info.textContent = `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${versionOf(item.version).sigla}`;
-  open.append(title, text, info);
+  open.append(title);
+  if (item.sermon) {
+    // Mini pregação: o culto e o título, para achar entre os estudos.
+    card.classList.add('is-sermon');
+    const kind = document.createElement('span');
+    kind.className = 'study-card-kind';
+    kind.textContent = `Mini pregação · ${sermonLabel(item.sermon)}`;
+    open.append(kind);
+    if (item.sermon.title) text.textContent = item.sermon.title;
+  }
+  open.append(text, info);
   open.addEventListener('click', () => openStudy(studyTarget(item)));
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'study-card-remove';
-  remove.setAttribute('aria-label', `Apagar o estudo de ${reference}`);
+  remove.setAttribute('aria-label', `Apagar ${item.sermon ? `a pregação de ${reference}, ${sermonLabel(item.sermon)}` : `o estudo de ${reference}`}`);
   // Desenho fixo da lixeira (nenhum texto da IA passa por aqui).
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   icon.setAttribute('viewBox', '0 0 18 18');
@@ -5083,9 +5665,11 @@ function createRemovedStudyRow(item) {
   const row = document.createElement('div');
   row.className = 'study-removed';
   const text = document.createElement('p');
-  text.textContent = `Estudo de ${studyReference(item)} apagado.`;
+  text.textContent = item.sermon
+    ? `Pregação de ${studyReference(item)} apagada.`
+    : `Estudo de ${studyReference(item)} apagado.`;
   const undo = createTextButton('Desfazer', () => restoreStudy(item));
-  undo.setAttribute('aria-label', `Desfazer: trazer de volta o estudo de ${studyReference(item)}`);
+  undo.setAttribute('aria-label', `Desfazer: trazer de volta ${item.sermon ? 'a pregação' : 'o estudo'} de ${studyReference(item)}`);
   row.append(text, undo);
   return row;
 }
@@ -5106,7 +5690,7 @@ async function removeStudy(item, card) {
   state.removedStudy = { item, position: Math.max(0, position) };
   setStudies(studies);
   elements.studiesList.querySelector('.study-removed button')?.focus({ preventScroll: true });
-  announce(`Estudo de ${studyReference(item)} apagado.`);
+  announce(item.sermon ? `Pregação de ${studyReference(item)} apagada.` : `Estudo de ${studyReference(item)} apagado.`);
 }
 
 /**
@@ -5126,7 +5710,7 @@ async function restoreStudy(item) {
   [...elements.studiesList.querySelectorAll('.study-card')]
     .find((card) => card.dataset.study === item.id)
     ?.querySelector('.study-card-open')?.focus({ preventScroll: true });
-  announce(`Estudo de ${studyReference(item)} de volta.`);
+  announce(`${item.sermon ? 'Pregação' : 'Estudo'} de ${studyReference(item)} de volta.`);
 }
 
 /**
@@ -10257,6 +10841,9 @@ function bindEvents() {
     elements.generateStudy.disabled = !elements.studyConsent.checked;
   });
   elements.generateStudy.addEventListener('click', generateStudy);
+  // Ajustar: culto e minutos da mini pregação.
+  buildStudyChoices();
+  elements.studyAdjust.addEventListener('change', readStudyChoice);
   document.querySelector('#close-study').addEventListener('click', closeStudy);
   elements.cancelStudy.addEventListener('click', cancelStudy);
   // Estudo pronto: enviar, copiar e a janela de envio.

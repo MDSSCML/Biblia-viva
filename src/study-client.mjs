@@ -19,6 +19,8 @@ export async function requestStudy(data, transport = fetch, signal) {
         ...(data.wiki ? { wiki: data.wiki } : {}),
         // Nota do app sobre uma palavra ou trecho.
         ...(data.note ? { note: data.note } : {}),
+        // Mini pregação: culto, minutos e a parte a escrever.
+        ...(data.sermon ? { sermon: data.sermon } : {}),
         ...(data.version ? { version: data.version } : {}),
       }),
       signal,

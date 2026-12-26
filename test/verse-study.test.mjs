@@ -69,11 +69,11 @@ test('versículo a fundo: o fio da explicação liga as partes, sem tirar nada d
   assert.match(prompt, /numa lista ou genealogia, a lógica é a própria ordem dos nomes/);
   assert.match(prompt, /Não repita o frase por frase: mostre o movimento do versículo inteiro/);
   assert.match(prompt, /Pode terminar com uma pergunta aberta, se ela nascer do texto; senão, a frase basta/);
-  assert.match(prompt, /Em genealogias, listas e leis rituais, a aplicação pode ser só o que o texto mostra/);
-  // O que já existia continua: comparações do dia a dia, tamanho do PARA HOJE, sem cobrança.
+  assert.match(prompt, /como em muitas genealogias, listas e leis rituais, não force: uma frase basta, só com o que o texto mostra/);
+  // O que já existia continua: comparações do dia a dia e aplicação sem cobrança.
   assert.match(prompt, /Use comparações do dia a dia quando ajudarem/);
   assert.match(prompt, /As comparações do dia a dia continuam valendo, curtas e sem esticar/);
-  assert.match(prompt, /PARA HOJE: uma ou duas frases, falando com a pessoa \("você"\), sem cobrança e sem moralismo/);
+  assert.match(prompt, /PARA HOJE: um parágrafo de quatro a seis frases, falando com a pessoa \("você"\), sem cobrança e sem moralismo/);
   // Regra universal: nada de um versículo específico (os exemplos da conversa não entram no pedido).
   assert.doesNotMatch(prompt, /Colossenses|Levítico|degrau/);
   // O estudo do capítulo não muda.
@@ -116,7 +116,7 @@ test('versículo a fundo: o olhar da explicação junta profundidade e linguagem
   assert.match(prompt, /sem afirmar mais do que você acabou de explicar/);
   assert.match(prompt, /registra o cumprimento de uma promessa ou profecia deste versículo, essa é a ligação mais valiosa/);
   assert.match(prompt, /Cada uma começa com a referência completa \(livro capítulo:versículo\), nunca só o nome do livro ou do autor/);
-  assert.match(prompt, /Não passe de duas frases, além da pergunta/);
+  assert.match(prompt, /Não passe de seis frases, contando a pergunta/);
   // Travas: nada atribuído a Deus sem o texto, ligação com Cristo só quando a Bíblia a faz, sem inventar esperança.
   assert.match(prompt, /Não atribua a Deus o que o texto não atribui/);
   assert.match(prompt, /só quando a própria Bíblia faz a ligação/);
@@ -126,7 +126,7 @@ test('versículo a fundo: o olhar da explicação junta profundidade e linguagem
   assert.match(prompt, /Só quando o risco for real/);
   // Nas partes: assunto do trecho, frase final com peso, de onde vem e para onde vai, aplicação que olha o coração.
   assert.match(prompt, /o que vem logo depois e qual é o assunto maior do trecho/);
-  assert.match(prompt, /Feche esta parte com uma frase que recolha o versículo inteiro/);
+  assert.match(prompt, /Feche esta parte com a verdade que a cena ou a afirmação do versículo mostra: uma só/);
   assert.match(prompt, /de onde o versículo vem \(o que ele retoma de textos mais antigos\) e para onde vai/);
   assert.match(prompt, /A aplicação nasce do que Deus faz no texto/);
   assert.match(prompt, /consola quem sofre e alerta quem está seguro demais/);
@@ -134,6 +134,29 @@ test('versículo a fundo: o olhar da explicação junta profundidade e linguagem
   assert.doesNotMatch(prompt, /Miqueias|Belém|Assíria|Jacó|orvalho|leão/i);
   // O estudo do capítulo não muda.
   assert.doesNotMatch(buildStudyPrompt({ reference: 'Jonas 4', text: '1 Mas isso...' }), /O olhar da explicação/);
+});
+
+test('versículo a fundo: a abertura vai da verdade do versículo até a pessoa, com as travas', () => {
+  const prompt = buildVerseStudyPrompt(verse);
+  const lineOf = (title) => prompt.split('\n').find((line) => line.startsWith(`${title}:`));
+  const meaning = lineOf('SENTIDO DO VERSÍCULO');
+  const today = lineOf('PARA HOJE');
+  // A ponte: uma verdade só, no fim do SENTIDO; promessa feita a outro povo não vira promessa para todos.
+  assert.match(meaning, /que caiba na vida de qualquer pessoa sem deixar de ser deste versículo/);
+  assert.match(meaning, /essa verdade é o que ele mostra sobre Deus, e não a promessa ou a ordem em si\.$/);
+  // A abertura: começa na ponte, chega cada vez mais perto da pessoa e volta à cena.
+  assert.match(today, /Comece da verdade que fechou o SENTIDO DO VERSÍCULO/);
+  assert.match(today, /abra essa verdade em círculos, do que está em volta da pessoa até o que está dentro dela/);
+  assert.match(today, /Todos os exemplos falam da mesma verdade, e o fim volta à cena ou à imagem do versículo/);
+  // As travas: nada acrescentado ao texto, imagem própria marcada, sem os vizinhos e sem promessa indevida.
+  assert.match(today, /Não acrescente nada ao que o texto conta: o que for imagem sua vem como "talvez" ou "é como"/);
+  assert.match(today, /sai deste versículo, não dos vizinhos, nem das imagens deles/);
+  assert.match(today, /Não prometa à pessoa o que o texto prometeu a outro povo/);
+  assert.match(today, /não force: uma frase basta/);
+  // O limite antigo, de duas frases, não ficou em lugar nenhum da parte (senão a IA recebe duas ordens).
+  assert.doesNotMatch(today, /duas frases/);
+  // Universal: os exemplos da conversa que deu origem à mudança não entram no pedido.
+  assert.doesNotMatch(prompt, /Isaque|poços?\b|entulh|pérolas|porcos/i);
 });
 
 test('versículo sem trecho ao redor: o pedido avisa a IA para não adivinhar', () => {

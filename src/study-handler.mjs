@@ -1,5 +1,6 @@
 import { MAX_HISTORY_ANSWER_LENGTH, MAX_HISTORY_TURNS, MAX_QUESTION_LENGTH } from './ask.mjs';
 import { isKnownVersion } from './bible-versions.mjs';
+import { isValidSermonRequest } from './sermon.mjs';
 import { MAX_VERSE_CONTEXT_LENGTH, MAX_VERSE_LINKS_LENGTH, MAX_VERSE_WIKI_LENGTH, MAX_VERSE_NOTE_LENGTH } from './study-prompt.mjs';
 
 /**
@@ -10,7 +11,7 @@ export function createStudyHandler({ generateStudy }) {
     if (path !== '/api/study') return { status: 404, body: { error: 'Não encontrado.' } };
     if (method !== 'POST') return { status: 405, body: { error: 'Método não permitido.' } };
     if (!body || typeof body !== 'object' || Array.isArray(body)
-        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context', 'links', 'wiki', 'note', 'version'].includes(key))
+        || Object.keys(body).some((key) => !['reference', 'text', 'kind', 'context', 'links', 'wiki', 'note', 'version', 'sermon'].includes(key))
         || typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 200
         || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 100000
         // kind: 'chapter' (padrão) ou 'verse'. O trecho ao redor só existe no estudo de versículo.
@@ -26,6 +27,8 @@ export function createStudyHandler({ generateStudy }) {
         // Nota do app sobre uma palavra ou trecho (src/bpm-notes.mjs): só no estudo de versículo.
         || (body.note !== undefined && (body.kind !== 'verse' || typeof body.note !== 'string'
           || !body.note.trim() || body.note.length > MAX_VERSE_NOTE_LENGTH))
+        // Mini pregação (src/sermon.mjs): culto, minutos e a parte a escrever; só com um versículo.
+        || (body.sermon !== undefined && (body.kind !== 'verse' || !isValidSermonRequest(body.sermon)))
         // Versão do texto (src/bible-versions.mjs): opcional, só uma do catálogo.
         || (body.version !== undefined && !isKnownVersion(body.version))) {
       return { status: 400, body: { error: 'Passagem inválida.' } };
@@ -38,6 +41,7 @@ export function createStudyHandler({ generateStudy }) {
         if (body.links !== undefined) passage.links = body.links;
         if (body.wiki !== undefined) passage.wiki = body.wiki;
         if (body.note !== undefined) passage.note = body.note;
+        if (body.sermon !== undefined) passage.sermon = body.sermon;
       }
       if (body.version !== undefined) passage.version = body.version;
       const study = await generateStudy(passage, signal);

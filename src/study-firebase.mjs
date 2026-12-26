@@ -1,5 +1,6 @@
-import { buildStudyPrompt } from './study-prompt.mjs';
+import { buildPassagePrompt } from './sermon-prompt.mjs';
 import { buildAskPrompt } from './ask.mjs';
+import { askSermonModels, createModelQueue, restReason, sermonTimeout } from './sermon-models.mjs';
 
 // Versão fixa do SDK no CDN do Firebase. Os três módulos precisam ser da MESMA versão,
 // porque o firebase-ai.js e o firebase-app-check.js importam o firebase-app.js desta pasta.
@@ -95,6 +96,17 @@ export async function loadFirebaseSdk() {
   };
 }
 
+/** Um sinal só, que avisa quando qualquer um dos dois avisar (AbortSignal.any ainda não existe em todo navegador). */
+function anySignal(first, second) {
+  if (!first || !second) return first ?? second;
+  const controller = new AbortController();
+  for (const source of [first, second]) {
+    if (source.aborted) controller.abort();
+    else source.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  return controller.signal;
+}
+
 /**
  * Cria o erro de cancelamento no formato que a interface já reconhece.
  * @returns {DOMException} Erro com nome AbortError.
@@ -141,6 +153,7 @@ function toStudyError(error, signal, messages = STUDY_MESSAGES) {
  * @param {object} [options.environment] Objeto global (window/self) da página.
  * @param {{error: Function}} [options.logger] Registro técnico para o dono do site.
  * @param {number} [options.timeoutMs] Tempo máximo de cada pedido.
+ * @param {ReturnType<typeof createModelQueue>} [options.queue] Fila de modelos da mini pregação.
  * @returns {(passage: {reference: string, text: string}, signal?: AbortSignal) => Promise<{study: string}>}
  */
 export function createFirebaseStudy({
@@ -149,8 +162,11 @@ export function createFirebaseStudy({
   environment = globalThis,
   logger = console,
   timeoutMs = STUDY_TIMEOUT_MS,
+  queue = createModelQueue(),
 }) {
   let modelPromise = null;
+  // Um objeto do SDK por modelo e nível de raciocínio, criado na primeira vez.
+  const models = new Map();
 
   // Inicializa o Firebase uma única vez, no primeiro estudo.
   async function initialize() {
@@ -174,7 +190,18 @@ export function createFirebaseStudy({
       isTokenAutoRefreshEnabled: true,
     });
     const ai = sdk.getAI(app, { backend: new sdk.GoogleAIBackend() });
-    return sdk.getGenerativeModel(ai, { model: config.model }, { timeout: timeoutMs });
+    return {
+      /** Modelo de sempre (sem parâmetros), ou outro, com o tempo da pregação. */
+      get({ model = config.model, thinking = '', timeout = timeoutMs } = {}) {
+        const key = `${model} ${thinking} ${timeout}`;
+        if (!models.has(key)) {
+          models.set(key, sdk.getGenerativeModel(ai, {
+            model, ...(thinking ? { generationConfig: { thinkingConfig: { thinkingLevel: thinking } } } : {}),
+          }, { timeout }));
+        }
+        return models.get(key);
+      },
+    };
   }
 
   /**
@@ -182,9 +209,10 @@ export function createFirebaseStudy({
    * @param {string} prompt Pedido montado (estudo ou pergunta).
    * @param {AbortSignal|undefined} signal Cancelamento.
    * @param {object} messages Textos de erro do estudo ou da pergunta.
+   * @param {{model?: string, thinking?: string, timeout?: number, stop?: AbortSignal}} [choice] Modelo da pregação; sem ele, o de sempre. stop: outro modelo já respondeu.
    * @returns {Promise<string>} Texto devolvido pela IA.
    */
-  async function generate(prompt, signal, messages) {
+  async function generate(prompt, signal, messages, choice = {}) {
     if (!isFirebaseStudyConfigured(config)) {
       throw new StudyError(messages.notConfigured);
     }
@@ -196,21 +224,36 @@ export function createFirebaseStudy({
       if (!modelPromise) {
         modelPromise = initialize();
       }
-      const model = await modelPromise;
+      const sdkModels = await modelPromise;
       if (signal?.aborted) {
         throw abortError();
       }
-      result = await model.generateContent(prompt, { signal, timeout: timeoutMs });
+      const { stop, ...own } = choice;
+      const send = (thinking) => sdkModels.get({ ...own, thinking }).generateContent(prompt, { signal: anySignal(signal, stop), timeout: choice.timeout ?? timeoutMs });
+      try {
+        result = await send(choice.thinking);
+      } catch (error) {
+        // Se um dia o Google mudar o nome do ajuste de raciocínio, o pedido vai sem ele em vez de falhar.
+        if (!choice.thinking || error?.customErrorData?.status !== 400) throw error;
+        result = await send('');
+      }
     } catch (error) {
       // Mensagens já preparadas (como a de falha ao carregar o SDK) seguem como estão.
       if (error instanceof StudyError) {
         throw error;
       }
-      if (!signal?.aborted) {
+      if (!signal?.aborted && !choice.stop?.aborted) {
         // O dono do site vê o motivo técnico no console do navegador (F12).
         logger.error('[study] Falha no pedido à IA pelo Firebase.', error);
       }
-      throw toStudyError(error, signal, messages);
+      const friendly = toStudyError(error, signal, messages);
+      // Motivo para a fila de modelos da pregação tentar o próximo. Cancelado, ou sem a IA ativada, não adianta.
+      if (friendly instanceof StudyError && error?.code !== 'api-not-enabled') {
+        // Sem cancelamento da pessoa, um AbortError do SDK significa tempo esgotado.
+        friendly.rest = error?.name === 'AbortError' ? 'slow'
+          : restReason(error?.customErrorData?.status, JSON.stringify(error?.customErrorData?.errorDetails ?? ''));
+      }
+      throw friendly;
     }
 
     let text = '';
@@ -221,7 +264,7 @@ export function createFirebaseStudy({
       logger.error('[study] O Firebase devolveu uma resposta sem texto.', error);
     }
     if (typeof text !== 'string' || !text.trim()) {
-      throw new StudyError(messages.empty);
+      throw Object.assign(new StudyError(messages.empty), { rest: 'busy' });
     }
     return text.trim();
   }
@@ -229,9 +272,22 @@ export function createFirebaseStudy({
   // Estudo da passagem: só a referência e o texto entram no pedido; anotações e favoritos ficam de fora.
   // Num versículo (kind 'verse'), entra também o trecho ao redor, e buildStudyPrompt usa o pedido
   // "versículo a fundo", com as passagens ligadas (referências cruzadas) quando houver.
-  const requestStudy = async ({ reference, text, kind, context, links, wiki, note, version }, signal) => ({
-    study: await generate(buildStudyPrompt({ reference, text, kind, context, links, wiki, note, version }), signal, STUDY_MESSAGES),
-  });
+  // Com o campo sermon, o pedido é o de uma parte da mini pregação (src/sermon-prompt.mjs).
+  // A pregação põe antes os modelos melhores do nível gratuito (src/sermon-models.mjs).
+  const requestStudy = async ({ reference, text, kind, context, links, wiki, note, version, sermon }, signal) => {
+    const prompt = buildPassagePrompt({
+      reference, text, kind, context, links, wiki, note, version, ...(sermon ? { sermon } : {}),
+    });
+    if (!sermon) return { study: await generate(prompt, signal, STUDY_MESSAGES) };
+    const timeout = Math.max(timeoutMs, sermonTimeout(sermon));
+    return {
+      study: await askSermonModels({
+        // O texto inteiro de uma vez é só para os modelos melhores.
+        queue, sermon, base: sermon.until ? '' : config.model,
+        call: ({ model, thinking, stop }) => generate(prompt, signal, STUDY_MESSAGES, { model, thinking, timeout, stop }),
+      }),
+    };
+  };
 
   // "Pergunte sobre o capítulo": mesmo modelo e mesma verificação do App Check, sem iniciar o
   // Firebase de novo. Vai só o capítulo aberto, a pergunta e as duas últimas perguntas.

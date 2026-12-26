@@ -81,6 +81,30 @@ export function countWords(text) {
 /** Títulos das 22 estrofes do Salmo 119 (letras hebraicas), que no arquivo da BPM vêm grudados no versículo. */
 const PSALM_119_HEADINGS = /\s+(?:ÁLEFE?|BETE?|GU?[IÍ]MEL|D[AÁ]LETE?|H[EÊ]|VAU|ZAIN|HETE?|TETE?|IODE?|CAFE?|L[AÂ]MEDE?|MEME?|NUM|S[AÂ]MEQUE|AIM|P[EÊ]|TSADE|COFE|RESHE?|SIN E SHIN|TAU)$/;
 
+/** Vírgula, ponto e outros sinais que nunca têm espaço antes em português (reticências ficam como estão). */
+const MARK = '[,.;:!?](?!\\.)';
+// \s, e não só o espaço comum: a Bíblia online traz ali uma quebra de linha ("unigênito\n, para que", João 3:16).
+const SPACE_BEFORE_MARK = new RegExp(`\\s+(${MARK})(\\p{L})?`, 'gu');
+// A aspa que fecha a fala também fica junto da palavra ("o último centavo.”", Lucas 12:59). Entre duas aspas
+// de fechar, o espaço é escolha da tradução (ONBV) e fica.
+const CLOSING_QUOTE = '[”’](?=\\s*$|[,.;:!?”’])';
+const SPACE_BEFORE_QUOTE = new RegExp(`(?<![”’\\s])\\s+(${CLOSING_QUOTE})`, 'gu');
+const STARTS_WITH_MARK = new RegExp(`^(?:${MARK}|[”’](?=\\s|$|[,.;:!?”’]))`, 'u');
+
+/**
+ * Tira o espaço (ou a quebra de linha) que sobra antes de vírgula, ponto e aspa de fechar. Ele aparece onde havia
+ * uma nota de rodapé no arquivo da tradução ("o seu Filho unigênito , para que", João 3:16). Quando ele ficou
+ * do lado errado, muda de lugar ("isto ,a casa" na Bíblia Livre vira "isto, a casa"). Nenhuma palavra nem sinal
+ * do versículo muda.
+ * @param {string} text Texto do versículo.
+ * @returns {string} Texto com os espaços no lugar.
+ */
+export function tidySpaces(text) {
+  return String(text ?? '')
+    .replace(SPACE_BEFORE_MARK, (_, mark, letter) => (letter ? `${mark} ${letter}` : mark))
+    .replace(SPACE_BEFORE_QUOTE, '$1');
+}
+
 /**
  * Tira do texto da BPM o que não é Bíblia. O arquivo da tradução (e o da Bíblia online, que vem da mesma
  * fonte) traz, no fim de alguns versículos, sobras do trabalho de tradução: a frase "Aqui está a tradução
@@ -90,7 +114,7 @@ const PSALM_119_HEADINGS = /\s+(?:ÁLEFE?|BETE?|GU?[IÍ]MEL|D[AÁ]LETE?|H[EÊ]|V
  * @returns {string} Texto sem as sobras.
  */
 export function stripStrayText(text) {
-  return String(text ?? '')
+  return tidySpaces(text)
     .replace(/\s*Aqui está a tradução\b[^:]*USFM[^:]*:/g, '')
     .replace(/\s*```(?:usfm)?/g, '')
     .trimEnd()
@@ -114,11 +138,20 @@ export function normalizeParts(rawParts) {
     if ((!previous || previous.text.endsWith(' ')) && text.startsWith(' ')) {
       text = text.slice(1);
     }
+    text = tidySpaces(text);
     if (!text) {
       continue;
     }
-    if (previous && previous.jesus === jesus) {
-      previous.text += text;
+    // Nota de rodapé entre a palavra e a vírgula: o espaço que ficou no pedaço de antes também sai. Se o
+    // pedaço era só o espaço, some, e a fala continua num pedaço só.
+    while (STARTS_WITH_MARK.test(text) && parts.at(-1)?.text.endsWith(' ')) {
+      parts.at(-1).text = parts.at(-1).text.trimEnd();
+      if (parts.at(-1).text) break;
+      parts.pop();
+    }
+    const last = parts.at(-1);
+    if (last && last.jesus === jesus) {
+      last.text += text;
     } else {
       parts.push({ text, jesus });
     }

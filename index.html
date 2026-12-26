@@ -856,7 +856,8 @@
           <p>Somente a referência e o texto bíblico serão enviados ao Google Gemini (no estudo de um versículo, também até 5 versículos antes e depois dele, para situá-lo, o texto das passagens bíblicas ligadas a ele, uma nota sobre alguma palavra dele, quando há, e resumos da Wikipédia sobre o livro, os lugares e as pessoas do trecho). Suas anotações, seus favoritos e seus dados pessoais não são enviados.</p>
           <p>Para buscar esses resumos, o app pede os artigos à Wikipédia: ela recebe só os títulos (por exemplo, “Jafa”) e, como todo site, o endereço de internet do aparelho. Nada do que você escreveu vai para ela.</p>
           <p>No site publicado, o Firebase e o reCAPTCHA verificam se o pedido vem deste aplicativo.</p>
-          <p>A explicação de um versículo fica guardada só neste aparelho, em Favoritos, na aba Estudos. Você pode apagar quando quiser.</p>
+          <p>Na mini pregação, vão também o tipo de culto, os minutos, um trecho maior do capítulo (até 15 versículos antes e 5 depois), a introdução do livro e a nota de quem fala, que o app já traz, os versículos que ele vai ler e, quando a pregação sai em partes ou o jeito de falar precisa ser acertado, o texto que a própria IA já escreveu.</p>
+          <p>A explicação de um versículo e a mini pregação ficam guardadas só neste aparelho, em Favoritos, na aba Estudos. Você pode apagar quando quiser.</p>
         </section>
         <section class="study-info-card study-care-card" aria-labelledby="study-care-title">
           <h3 id="study-care-title"><span aria-hidden="true">✦</span> Uma leitura com discernimento</h3>
@@ -872,12 +873,43 @@
         <blockquote id="study-passage" class="note-verse study-passage"></blockquote>
       </section>
 
+      <!-- Ajustar: o padrão é o estudo pessoal de sempre. Escolher um culto troca o estudo por uma mini
+           pregação (src/sermon.mjs). Só aparece no estudo de um versículo; opções preenchidas por app.mjs. -->
+      <details id="study-adjust" class="study-adjust" hidden>
+        <summary>
+          <span class="study-adjust-now">
+            <span class="study-adjust-label">O que a IA vai escrever</span>
+            <strong id="study-adjust-value">Estudo pessoal, tamanho padrão</strong>
+          </span>
+          <span class="study-adjust-action">Ajustar</span>
+        </summary>
+        <div class="study-adjust-body">
+          <fieldset class="study-choices">
+            <legend>Para que é</legend>
+            <div id="study-kinds" class="study-choice-list"></div>
+          </fieldset>
+          <p id="study-kind-hint" class="study-adjust-hint" aria-live="polite"></p>
+          <fieldset id="study-minutes-field" class="study-choices" hidden>
+            <legend>Minutos de fala</legend>
+            <div id="study-minutes" class="study-choice-list"></div>
+          </fieldset>
+          <p id="study-size-hint" class="study-adjust-hint" aria-live="polite" hidden></p>
+        </div>
+      </details>
+      <!-- Mini pregações já guardadas deste versículo. -->
+      <div id="study-sermons" class="study-sermons" hidden>
+        <p>Pregações guardadas deste versículo</p>
+        <div id="study-sermons-list" class="study-sermons-list"></div>
+      </div>
+
       <section class="study-consent-card" aria-labelledby="study-consent-title">
         <h3 id="study-consent-title">Seu consentimento</h3>
-        <label class="study-consent"><input id="study-consent" type="checkbox"> <span>Concordo em enviar esta passagem ao Google para gerar o estudo.</span></label>
+        <label class="study-consent"><input id="study-consent" type="checkbox"> <span id="study-consent-text">Concordo em enviar esta passagem ao Google para gerar o estudo.</span></label>
       </section>
 
       <p id="study-status" class="study-status" role="status" aria-live="polite"></p>
+      <!-- Andamento da mini pregação, que é escrita em partes. -->
+      <progress id="study-progress" class="study-progress" max="1" value="0" aria-label="Partes escritas" hidden></progress>
       <div id="study-result" class="study-result" role="region" aria-label="Estudo gerado" aria-live="polite"></div>
       <div class="dialog-actions study-form-actions">
         <button id="cancel-study" class="secondary-button" type="button">Cancelar</button>
@@ -906,11 +938,11 @@
         <legend class="sr-only">O que enviar</legend>
         <label class="study-share-option">
           <input type="radio" name="study-share-kind" value="resumo" checked>
-          <span><strong>Só o resumo</strong><span>O versículo, o sentido e o “Para hoje”. Bom para mandar num grupo.</span></span>
+          <span><strong>Só o resumo</strong><span id="study-share-summary-text">O versículo, o sentido e o “Para hoje”. Bom para mandar num grupo.</span></span>
         </label>
         <label class="study-share-option">
           <input type="radio" name="study-share-kind" value="inteiro">
-          <span><strong>O estudo inteiro</strong><span>Todas as partes, em texto. Mensagem longa.</span></span>
+          <span><strong id="study-share-full-title">O estudo inteiro</strong><span id="study-share-full-text">Todas as partes, em texto. Mensagem longa.</span></span>
         </label>
         <label id="study-share-image-option" class="study-share-option">
           <input type="radio" name="study-share-kind" value="imagem">
