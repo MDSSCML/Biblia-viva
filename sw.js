@@ -33,6 +33,7 @@ const APP_FILES = [
   './src/verse-finder.mjs',
   './src/known-passages.mjs',
   './src/share-card.mjs',
+  './src/share-verses.mjs',
   './src/study-client.mjs',
   './src/study-firebase.mjs',
   './src/firebase-config.mjs',

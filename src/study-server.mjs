@@ -17,6 +17,7 @@ const PUBLIC_FILES = new Map([
   ['/src/verse-finder.mjs', ['./verse-finder.mjs', 'text/javascript; charset=utf-8']],
   ['/src/known-passages.mjs', ['./known-passages.mjs', 'text/javascript; charset=utf-8']],
   ['/src/share-card.mjs', ['./share-card.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/share-verses.mjs', ['./share-verses.mjs', 'text/javascript; charset=utf-8']],
   ['/src/study-client.mjs', ['./study-client.mjs', 'text/javascript; charset=utf-8']],
   ['/src/study-firebase.mjs', ['./study-firebase.mjs', 'text/javascript; charset=utf-8']],
   ['/src/firebase-config.mjs', ['./firebase-config.mjs', 'text/javascript; charset=utf-8']],

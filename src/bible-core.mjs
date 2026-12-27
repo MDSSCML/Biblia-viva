@@ -474,38 +474,67 @@ export function formatDailyShareTime(date) {
   return `${twoDigits(date.getDate())}/${twoDigits(date.getMonth() + 1)}/${date.getFullYear()} às ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
 }
 
+/** Versículos separados de um trecho (dois ou mais), ou null para um versículo só. */
+function separateVerses(verse) {
+  return Array.isArray(verse.verses) && verse.verses.length > 1 ? verse.verses : null;
+}
+
+/** Número pequeno e alto, do jeito das Bíblias impressas: 16 vira "¹⁶". Funciona em qualquer aplicativo de mensagens. */
+function raisedNumber(number) {
+  return String(number).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit]);
+}
+
 /**
- * Devolve a parte dos versículos da referência: "16" para um versículo ou "6-7" para um trecho.
- * O trecho só é usado quando `endNumber` é um inteiro maior que `number`.
- * @param {{number: number, endNumber?: number}} verse Versículo ou trecho.
+ * Devolve a parte dos versículos da referência: "16" para um versículo, "6-7" para um trecho ou "16-18, 20"
+ * quando os versículos vêm separados em `verses` e pulam algum número.
+ * Sem `verses`, o trecho só é usado quando `endNumber` é um inteiro maior que `number`.
+ * @param {{number: number, endNumber?: number, verses?: Array<{number: number}>}} verse Versículo ou trecho.
  * @returns {string} Número(s) do versículo.
  */
 export function formatVerseNumbers(verse) {
+  const verses = separateVerses(verse);
+  if (verses) {
+    const ranges = [];
+    for (const { number } of verses) {
+      const range = ranges.at(-1);
+      if (range && number === range.last + 1) range.last = number;
+      else ranges.push({ first: number, last: number });
+    }
+    return ranges.map(({ first, last }) => (first === last ? String(first) : `${first}-${last}`)).join(', ');
+  }
   return Number.isInteger(verse.endNumber) && verse.endNumber > verse.number
     ? `${verse.number}-${verse.endNumber}`
     : String(verse.number);
 }
 
 /**
- * Formata um versículo completo (ou um trecho curto, com `endNumber`) para compartilhar fora do aplicativo.
+ * Formata um versículo completo (ou um trecho, com `endNumber`) para compartilhar fora do aplicativo.
+ * Com dois ou mais versículos em `verses`, cada um vai numa linha, com o número na frente ("¹⁶ Porque Deus…").
  * A última linha é o nome da versão (com a licença, quando ela pede): a BPM quando `version` não vem.
- * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date, version?: string}} verse Dados do versículo.
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, verses?: Array<{number: number, text: string}>, dailySharedAt?: Date, version?: string}} verse Dados do versículo.
  * @returns {string} Referência, texto e nome da tradução.
  */
 export function formatVerseForSharing(verse) {
+  const verses = verse ? separateVerses(verse) : null;
   if (!verse || typeof verse.bookName !== 'string' || !verse.bookName.trim()
       || !Number.isInteger(verse.chapter) || verse.chapter < 1
       || !Number.isInteger(verse.number) || verse.number < 1
       // endNumber é opcional, mas quando vier precisa fechar um trecho válido (ex.: 6-7).
       || (verse.endNumber !== undefined
         && (!Number.isInteger(verse.endNumber) || verse.endNumber <= verse.number))
-      || typeof verse.text !== 'string' || !verse.text.trim()) {
+      || typeof verse.text !== 'string' || !verse.text.trim()
+      // Versículos separados: todos com texto, na ordem e sem repetir.
+      || verses?.some(({ number, text }, index) => !Number.isInteger(number) || number < 1
+        || (index > 0 && number <= verses[index - 1].number) || typeof text !== 'string' || !text.trim())) {
     throw new TypeError('Os dados do versículo não são válidos para compartilhamento.');
   }
 
   const dailyTime = formatDailyShareTime(verse.dailySharedAt);
   const heading = dailyTime ? `Versículo do dia\n${dailyTime}\n\n` : '';
-  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}\n${verse.text.trim()}\n\n${versionOf(verse.version).compartilhar}`;
+  const body = verses
+    ? verses.map(({ number, text }) => `${raisedNumber(number)} ${text.trim()}`).join('\n')
+    : verse.text.trim();
+  return `${heading}${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}\n${body}\n\n${versionOf(verse.version).compartilhar}`;
 }
 
 /**

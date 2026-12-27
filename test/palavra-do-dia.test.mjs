@@ -151,6 +151,7 @@ test('formato do trecho: serve para favoritar, compartilhar e estudar', () => {
   assert.equal(verse.endNumber, 7);
   assert.equal(verse.verses.length, 2);
   assert.match(verse.text, /^Estando Jesus em Betânia, na casa de Simão, o leproso, aproximou-se dele uma mulher/);
-  assert.match(formatVerseForSharing({ ...verse, bookName: 'Mateus' }), /^Mateus 26:6-7\nEstando Jesus/);
+  // Trecho com mais de um versículo: cada um vai numa linha, com o número na frente.
+  assert.match(formatVerseForSharing({ ...verse, bookName: 'Mateus' }), /^Mateus 26:6-7\n⁶ Estando Jesus[^\n]*\n⁷ aproximou-se dele/);
   assert.equal(wordVerse(byCode.get('JHN.11.35')).endNumber, undefined);
 });

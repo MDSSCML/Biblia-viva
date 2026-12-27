@@ -5,6 +5,9 @@ const CARD_WIDTH = 1080;
 const MIN_CARD_HEIGHT = 1350;
 const CARD_PADDING = 120;
 const BODY_WIDTH = CARD_WIDTH - CARD_PADDING * 2;
+/** Número do versículo dentro do trecho: tamanho, altura e espaço em relação à letra do texto. */
+const VERSE_NUMBER = { size: 0.56, rise: 0.34, gap: 0.22, color: '#8a6a35' };
+const TEXT_COLOR = '#25342d';
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -49,6 +52,91 @@ function wrapText(context, text, maxWidth) {
   return lines;
 }
 
+/** Letra do texto do versículo. */
+const verseFont = (size) => `${size}px Georgia, "Times New Roman", serif`;
+/** Letra do número do versículo, menor e em negrito. */
+const verseNumberFont = (size) => `700 ${Math.round(size * VERSE_NUMBER.size)}px Georgia, "Times New Roman", serif`;
+
+/**
+ * Divide um trecho em linhas, com o número pequeno na frente de cada versículo. O número nunca fica sozinho no fim
+ * da linha: vai junto com a primeira palavra do versículo.
+ * @param {CanvasRenderingContext2D} context Contexto usado para medir o texto.
+ * @param {Array<{number: number, text: string}>} verses Versículos do trecho.
+ * @param {number} size Tamanho da letra do texto.
+ * @param {number} maxWidth Largura máxima de cada linha.
+ * @returns {Array<Array<{text: string, x: number, raised: boolean}>>} Pedaços de cada linha, com a posição (raised: é o número).
+ */
+function wrapVerses(context, verses, size, maxWidth) {
+  const widthOf = (text, font) => {
+    context.font = font;
+    return context.measureText(text).width;
+  };
+  const lines = [[]];
+  // x: onde a linha terminou; run: pedaço de texto que ainda está crescendo.
+  let x = 0;
+  let run = null;
+  const closeRun = () => {
+    if (!run) return;
+    x = run.x + widthOf(run.text, verseFont(size));
+    run = null;
+  };
+  const newLine = () => {
+    lines.push([]);
+    x = 0;
+    run = null;
+  };
+  const addRun = (text, start) => {
+    run = { text, x: start, raised: false };
+    lines.at(-1).push(run);
+  };
+
+  for (const { number, text } of verses) {
+    const words = text.trim().split(/\s+/);
+    // Número e primeira palavra do versículo, juntos.
+    closeRun();
+    const label = String(number);
+    const labelWidth = widthOf(label, verseNumberFont(size)) + size * VERSE_NUMBER.gap;
+    let start = lines.at(-1).length ? x + widthOf(' ', verseFont(size)) : 0;
+    if (start && start + labelWidth + widthOf(words[0], verseFont(size)) > maxWidth) {
+      newLine();
+      start = 0;
+    }
+    lines.at(-1).push({ text: label, x: start, raised: true });
+    addRun(words[0], start + labelWidth);
+
+    for (const word of words.slice(1)) {
+      const candidate = `${run.text} ${word}`;
+      if (run.x + widthOf(candidate, verseFont(size)) > maxWidth) {
+        newLine();
+        addRun(word, 0);
+      } else {
+        run.text = candidate;
+      }
+    }
+  }
+  return lines;
+}
+
+/**
+ * Escreve a referência numa linha só. Muitos versículos soltos ("119:1, 3, 5…") diminuem a letra e, em último caso,
+ * terminam em reticências: cada versículo já leva o número dele no texto.
+ * @param {CanvasRenderingContext2D} context Contexto de desenho.
+ * @param {string} reference Referência.
+ * @param {number} y Linha de base.
+ * @returns {void}
+ */
+function drawReference(context, reference, y) {
+  let size = 38;
+  const fits = (text) => {
+    context.font = `700 ${size}px system-ui, sans-serif`;
+    return context.measureText(text).width <= BODY_WIDTH;
+  };
+  while (!fits(reference) && size > 26) size -= 2;
+  let text = reference;
+  while (!fits(text) && text.includes(',')) text = `${text.slice(0, text.lastIndexOf(','))}…`;
+  context.fillText(text, CARD_PADDING, y);
+}
+
 /**
  * Recorta a foto ao centro para preencher a faixa visual sem distorcer a imagem.
  * @param {CanvasRenderingContext2D} context Contexto de desenho do cartão.
@@ -79,8 +167,9 @@ function drawPhotoCover(context, photo, x, y, width, height) {
 
 /**
  * Desenha um cartão de versículo e devolve um PNG pronto para visualizar, baixar ou compartilhar.
- * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, dailySharedAt?: Date, version?: string}} verse Dados do versículo
- *   (ou trecho curto, com endNumber; version: versão do texto, BPM quando não vem).
+ * Com dois ou mais versículos em `verses`, cada um leva o número pequeno na frente.
+ * @param {{bookName: string, chapter: number, number: number, endNumber?: number, text: string, verses?: Array<{number: number, text: string}>, dailySharedAt?: Date, version?: string}} verse Dados do versículo
+ *   (ou trecho, com endNumber ou verses; version: versão do texto, BPM quando não vem).
  * @param {{documentObject?: Document, fileConstructor?: typeof File, photoFile?: File|null, imageBitmapConstructor?: typeof createImageBitmap}} options Dependências do navegador, substituíveis em testes.
  * @returns {Promise<{blob: Blob, file: File}>} Imagem PNG e arquivo nomeado.
  */
@@ -116,11 +205,15 @@ export async function createVerseShareCard(
     throw new Error('Não foi possível preparar a imagem neste navegador.');
   }
 
-  let fontSize = 58;
+  const verses = verse.verses?.length > 1 ? verse.verses : null;
+  // Trecho comprido vai direto para a letra menor (nenhuma maior caberia em nove linhas): não mede onze vezes à toa.
+  let fontSize = verses && verse.text.length > 700 ? 38 : 58;
   let lines = [];
   while (fontSize >= 38) {
-    context.font = `${fontSize}px Georgia, "Times New Roman", serif`;
-    lines = wrapText(context, verse.text.trim(), BODY_WIDTH);
+    context.font = verseFont(fontSize);
+    lines = verses
+      ? wrapVerses(context, verses, fontSize, BODY_WIDTH)
+      : wrapText(context, verse.text.trim(), BODY_WIDTH).map((text) => [{ text, x: 0, raised: false }]);
     if (lines.length <= 9 || fontSize === 38) {
       break;
     }
@@ -167,23 +260,21 @@ export async function createVerseShareCard(
   context.fillRect(CARD_PADDING, 264, BODY_WIDTH, 2);
 
   context.fillStyle = photoBitmap ? '#fffefa' : '#355d4b';
-  context.font = '700 38px system-ui, sans-serif';
-  context.fillText(
-    // Mostra "4:6-7" quando o cartão for de um trecho curto.
-    `${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}`,
-    CARD_PADDING,
-    photoBitmap ? 348 : 390,
-  );
+  // Mostra "4:6-7" quando o cartão for de um trecho e "3:16-18, 20" quando ele pular versículos.
+  drawReference(context, `${verse.bookName.trim()} ${verse.chapter}:${formatVerseNumbers(verse)}`, photoBitmap ? 348 : 390);
   if (!photoBitmap) {
     context.fillStyle = '#c28b45';
     context.font = '160px Georgia, "Times New Roman", serif';
     context.fillText('“', CARD_PADDING - 8, 510);
   }
 
-  context.fillStyle = '#25342d';
-  context.font = `${fontSize}px Georgia, "Times New Roman", serif`;
-  lines.forEach((line, index) => {
-    context.fillText(line, CARD_PADDING, bodyTop + index * lineHeight);
+  lines.forEach((pieces, index) => {
+    const baseline = bodyTop + index * lineHeight;
+    for (const { text, x, raised } of pieces) {
+      context.fillStyle = raised ? VERSE_NUMBER.color : TEXT_COLOR;
+      context.font = raised ? verseNumberFont(fontSize) : verseFont(fontSize);
+      context.fillText(text, CARD_PADDING + x, raised ? baseline - Math.round(fontSize * VERSE_NUMBER.rise) : baseline);
+    }
   });
 
   if (dailyTime) {
@@ -218,9 +309,12 @@ export async function createVerseShareCard(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   const photoSuffix = photoFile ? '-com-foto' : '';
+  // "16-18, 20" vira "16-18-e-20" no nome do arquivo; muitos versículos soltos viram "1-a-175".
+  const numbers = formatVerseNumbers(verse).replace(/, /g, '-e-');
+  const verseSlug = numbers.length <= 40 ? numbers : `${verse.number}-a-${verses.at(-1).number}`;
   const file = new fileConstructor(
     [blob],
-    `biblia-viva-${bookSlug}-${verse.chapter}-${formatVerseNumbers(verse)}${photoSuffix}.png`,
+    `biblia-viva-${bookSlug}-${verse.chapter}-${verseSlug}${photoSuffix}.png`,
     { type: 'image/png' },
   );
   return { blob, file };

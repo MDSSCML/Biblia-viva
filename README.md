@@ -228,13 +228,27 @@ Cada **versículo a fundo** pronto fica guardado sozinho no aparelho. Não há b
 - **Onde fica:** no IndexedDB (banco `biblia-viva`, tabela `estado`, chave `estudos`), até 100 estudos, um por versículo e versão; os mais antigos saem primeiro. Não vai no backup, na troca de aparelho nem na cópia na nuvem. Limpar os dados do navegador apaga os estudos.
 - **Fora disso:** o estudo do capítulo não é guardado. No modo simples, a aba some e os estudos continuam no aparelho.
 
+## Compartilhar versículos
+
+O botão **↗** (ou **Compartilhar**) de um versículo abre uma janela com a imagem pronta e o texto. Quem quer mandar um versículo só não faz mais nada: escolhe **Enviar imagem** ou **Compartilhar texto**. Os botões ficam sempre à vista, embaixo.
+
+- **Juntar mais versículos:** no alto da janela há uma fila com os números do capítulo. Tocar num número junta aquele versículo; tocar de novo tira. A referência, a imagem e o texto mudam na hora ("João 3:16-18"). Vale para qualquer versículo do mesmo capítulo, também os que vêm antes.
+- **Pular versículos:** com o 16 e o 20, vão só esses dois ("João 3:16, 20"), e aparece o botão **Completar do 16 ao 20**.
+- **Números:** com mais de um versículo, cada um leva o número pequeno na frente, na imagem e no texto (no texto, um por linha). Um versículo sozinho sai sem número, como sempre.
+- **Trecho comprido:** passando de uns cinco ou seis versículos (640 letras), a janela sugere mandar como texto; **Ver como imagem** continua ali. Acima de 5.000 letras, só texto.
+- **Aspas:** se a fala começa antes do trecho ou continua depois dele, as aspas são abertas e fechadas. Nenhuma palavra muda.
+- **Onde vale:** na leitura (texto, conversa e modo simples), na busca, nos temas, nos favoritos, nos marcados, no versículo do dia, na palavra do dia e nos versículos das emoções. O texto é o da versão do versículo, e o nome dela sai no fim. Se o capítulo não abrir (sem internet, numa versão que não está no aparelho), a fila não aparece e o versículo sai como antes.
+- **Foto:** a opção de pôr uma foto no cartão fica logo abaixo da imagem e continua valendo quando os versículos mudam.
+- **Teclado e leitor de tela:** a fila é uma parada só do Tab; as setas andam entre os números, Home e End vão às pontas e espaço ou Enter juntam ou tiram.
+- **Por dentro:** as contas ficam em `src/share-verses.mjs`; o texto, em `formatVerseForSharing` (`src/bible-core.mjs`); a imagem, em `src/share-card.mjs`. Tudo roda no aparelho.
+
 ## Marca-texto
 
 Cada versículo tem um botão de **caneta** (depois do coração). Ele abre uma paleta com cinco cores: **amarelo, verde, azul, rosa e lilás**. O texto marcado fica com fundo de caneta, no modo texto e nos balões do modo conversa, e o botão fica da cor escolhida.
 
 - **Trocar ou tirar:** abra a paleta de novo e toque em outra cor. Para tirar, toque em "Tirar a cor" ou na cor atual (ela aparece com um anel e ✓).
 - **Onde funciona:** no leitor, na busca da Bíblia inteira, nos temas e na barra de ações do modo conversa. Favoritos marcados aparecem com a cor.
-- **Lista "Marcados":** na página Favoritos, aba **Marcados**. Ela tem filtro por cor (só as cores usadas, com quantos versículos cada uma tem) e ordem **Mais recentes** ou **Ordem da Bíblia**. Versículos vizinhos do mesmo capítulo e da mesma cor viram um cartão só ("João 3:16-17"). Cada cartão tem **Trocar cor**, **Compartilhar** (o trecho inteiro) e **Tirar a marca**, e a referência abre o versículo no leitor. Aparecem 40 cartões de cada vez, com "Mostrar mais".
+- **Lista "Marcados":** na página Favoritos, aba **Marcados**. Ela tem filtro por cor (só as cores usadas, com quantos versículos cada uma tem) e ordem **Mais recentes** ou **Ordem da Bíblia**. Versículos vizinhos do mesmo capítulo e da mesma cor viram um cartão só ("João 3:16-17"). Cada cartão tem **Trocar cor**, **Compartilhar** (o trecho inteiro, já escolhido na fila de números) e **Tirar a marca**, e a referência abre o versículo no leitor. Aparecem 40 cartões de cada vez, com "Mostrar mais".
 - **Teclado e leitor de tela:** ao abrir a paleta, o foco vai para a cor atual. As setas andam entre as cores e Esc fecha e devolve o foco ao botão. A mudança é avisada só para leitores de tela ("João 3:16 marcado de amarelo"), sem aviso amarelo no topo.
 - **Onde fica guardado:** junto com favoritos e anotações (chave `biblia-viva:data`, campo `highlights`), com o texto do versículo, para a lista abrir sem carregar o capítulo. Vai no backup. Importar um backup antigo, sem marcas, mantém as marcas atuais. Um backup com uma marca inválida é recusado inteiro, sem mudar nada.
 
@@ -348,7 +362,8 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - Resultados globais mostram livro, capítulo e versículo; exibem no máximo 50 inicialmente e permitem carregar páginas adicionais. Favoritos e anotações continuam disponíveis em cada resultado.
 - Explora 17 temas bíblicos e reúne, sem duplicatas, todos os versos que correspondem às palavras e expressões relacionadas no corpus BPM local; resultados grandes podem ser percorridos em páginas.
 - No tema Raiva, a busca reúne palavras relacionadas, como “ira”, “irado” e “fúria”, e diferencia acentos para não confundir “ira” com “irá”; os outros temas mantêm a busca sem diferenciar acentos.
-- Gera um cartão PNG com identidade visual, referência e texto integral do versículo, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. O envio da imagem e o compartilhamento de texto são opções separadas: o menu nativo recebe somente o PNG ou somente o texto, nunca os dois juntos.
+- Compartilha um ou mais versículos do mesmo capítulo (veja "Compartilhar versículos", acima).
+- Gera um cartão PNG com identidade visual, referência e texto integral do versículo ou do trecho, com opção de incluir uma foto JPEG, PNG ou WebP de até 10 MB. O envio da imagem e o compartilhamento de texto são opções separadas: o menu nativo recebe somente o PNG ou somente o texto, nunca os dois juntos.
 - Favoritos e anotações salvos no navegador.
 - **Marca-texto** com cinco cores e a lista "Marcados" (veja "Marca-texto", acima).
 - **Modo simples**, só com o essencial e botões maiores (veja "Modo simples", acima).
@@ -408,13 +423,14 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\busca-lembrada.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs test\wiki.test.mjs test\versiculo-bpm.test.mjs test\mini-pregacao.test.mjs test\vozes.test.mjs test\modelos-pregacao.test.mjs test\fala.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\busca-lembrada.test.mjs test\compartilhar-versiculos.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs test\wiki.test.mjs test\versiculo-bpm.test.mjs test\mini-pregacao.test.mjs test\vozes.test.mjs test\modelos-pregacao.test.mjs test\fala.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\bible-search.mjs
 node --check src\verse-finder.mjs
 node --check src\known-passages.mjs
 node --check src\share-card.mjs
+node --check src\share-verses.mjs
 node --check src\study-firebase.mjs
 node --check src\devtools-guard.mjs
 node --check src\emotions.mjs

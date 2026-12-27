@@ -4,6 +4,7 @@ import {
   createBackup,
   bibleTopics,
   formatVerseForSharing,
+  formatVerseNumbers,
   normalizeText,
   parseWordQuery,
   persistSnapshot,
@@ -62,6 +63,9 @@ import {
   wordVerse,
 } from './daily-word.mjs';
 import { createStudyShareCard, createVerseShareCard, validateVersePhoto } from './share-card.mjs';
+import {
+  chosenNumbers, shareHint, shareKind, shareOptions, sharePassage, skippedNumbers, toggleNumber,
+} from './share-verses.mjs';
 import { requestStudy as requestLocalStudy, requestAnswer as requestLocalAnswer } from './study-client.mjs';
 import { firebaseStudyConfig } from './firebase-config.mjs';
 import { createFirebaseStudy, selectStudyMode } from './study-firebase.mjs';
@@ -998,12 +1002,25 @@ const elements = {
   noteText: document.querySelector('#note-text'),
   deleteNote: document.querySelector('#delete-note'),
   shareDialog: document.querySelector('#share-dialog'),
+  shareBody: document.querySelector('#share-body'),
+  closeShare: document.querySelector('#close-share'),
+  shareTitle: document.querySelector('#share-dialog-title'),
+  shareVerses: document.querySelector('#share-verses'),
+  shareVersesLabel: document.querySelector('#share-verses-label'),
+  shareNumbers: document.querySelector('#share-numbers'),
+  shareComplete: document.querySelector('#share-complete'),
+  shareHint: document.querySelector('#share-hint'),
   shareText: document.querySelector('#share-text'),
+  sharePreviewBox: document.querySelector('#share-preview-box'),
   sharePreview: document.querySelector('#share-preview'),
+  shareLong: document.querySelector('#share-long'),
+  shareAsImage: document.querySelector('#share-as-image'),
   shareInstructions: document.querySelector('#share-instructions'),
   shareImageButton: document.querySelector('#share-image'),
   shareTextButton: document.querySelector('#share-text-native'),
   downloadShareImage: document.querySelector('#download-share-image'),
+  copyShareText: document.querySelector('#copy-share-text'),
+  sharePhotoPicker: document.querySelector('#share-photo-picker'),
   sharePhoto: document.querySelector('#share-photo'),
   sharePhotoName: document.querySelector('#share-photo-name'),
   removeSharePhoto: document.querySelector('#remove-share-photo'),
@@ -1161,7 +1178,8 @@ const state = {
   readerScroll: 0,
   focusedVerse: null,
   noteTarget: null,
-  shareVerse: null,
+  // Janela de compartilhar aberta (ver shareVerse): versículo de origem, versículos do capítulo, os escolhidos e a foto.
+  share: null,
   shareRequestVersion: 0,
   shareFile: null,
   shareImageUrl: null,
@@ -3256,7 +3274,7 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   setActionContent(shareButton, '↗', simple ? 'Compartilhar' : null);
   shareButton.setAttribute('aria-label', `Compartilhar ${reference}`);
   shareButton.addEventListener('click', () => {
-    shareVerse({ bookName, chapter, number: verse.number, text: verse.text, ...versionField(verse.version) });
+    shareVerse({ bookId, bookName, chapter, number: verse.number, text: verse.text, ...versionField(verse.version) });
   });
 
   if (simple) {
@@ -4833,30 +4851,38 @@ function openStudyReference(found, index) {
 }
 
 /**
- * Trecho ao redor do versículo, do mesmo capítulo, para a IA situá-lo ("versículo a fundo").
- * Usa o capítulo da tela quando é o mesmo (mesmo texto e mesma versão que a pessoa leu); senão,
- * o texto da versão do versículo (BPM quando ele não diz).
+ * Versículos de um capítulo. Usa o da tela quando é o mesmo (mesmo texto e mesma versão que a pessoa leu); senão, o
+ * arquivo da versão pedida (BPM quando ela não vem).
+ * @param {{bookId?: string, chapter: number, version?: string}} place Capítulo.
+ * @returns {Promise<Array<{number: number, text: string}>>} Versículos, ou [] se o capítulo não existir.
+ */
+async function readChapterVerses({ bookId, chapter, version = DEFAULT_VERSION }) {
+  if (!bookId) return [];
+  if (bookId === state.currentBookId && chapter === state.currentChapter
+      && version === state.version && state.currentVerses.length) {
+    return state.currentVerses;
+  }
+  // A BPM já lida para a busca serve: não lê o arquivo de novo.
+  const books = version === DEFAULT_VERSION && state.bpmBooks.length ? state.bpmBooks : await getVersionBooks(version);
+  return books.find((book) => book.id === bookId)
+    ?.chapters.find((item) => item.chapter === chapter)?.verses ?? [];
+}
+
+/**
+ * Trecho ao redor do versículo, do mesmo capítulo, para a IA situá-lo ("versículo a fundo"), na versão do versículo.
  * @param {{bookId?: string, chapter: number, verse: {number: number}, version?: string}} target Versículo escolhido.
  * @param {boolean} [forPlan] Trecho maior, para o plano da mini pregação (planPassage).
  * @returns {Promise<Array<{number: number, text: string}>>} Até 5 versículos antes e depois, ou [] se não achar.
  */
 async function findVerseSurroundings(target, forPlan = false) {
-  let verses = null;
-  const version = target.version ?? DEFAULT_VERSION;
-  if (target.bookId === state.currentBookId && target.chapter === state.currentChapter
-      && version === state.version && state.currentVerses.length) {
-    verses = state.currentVerses;
-  } else if (target.bookId) {
-    try {
-      const books = await getVersionBooks(version);
-      verses = books.find((book) => book.id === target.bookId)
-        ?.chapters.find((chapter) => chapter.chapter === target.chapter)?.verses ?? null;
-    } catch (error) {
-      // Sem o arquivo local, o estudo segue só com o versículo (o pedido avisa a IA).
-      console.warn('[study] Trecho ao redor indisponível; o versículo vai sozinho.', error);
-    }
+  let verses = [];
+  try {
+    verses = await readChapterVerses(target);
+  } catch (error) {
+    // Sem o arquivo local, o estudo segue só com o versículo (o pedido avisa a IA).
+    console.warn('[study] Trecho ao redor indisponível; o versículo vai sozinho.', error);
   }
-  const index = verses ? verses.findIndex((verse) => verse.number === target.verse.number) : -1;
+  const index = verses.findIndex((verse) => verse.number === target.verse.number);
   if (index < 0) return [];
   if (forPlan) return planPassage(verses, target.verse.number, MAX_VERSE_CONTEXT_LENGTH);
   return verses
@@ -5913,11 +5939,13 @@ function createHighlightCard(group) {
   change.setAttribute('aria-expanded', 'false');
   change.setAttribute('aria-label', `Trocar a cor de ${label}`);
   const share = createTextButton('Compartilhar', () => shareVerse({
+    bookId: group.bookId,
     bookName: group.bookName,
     chapter: group.chapter,
     number: group.number,
     ...(group.endNumber > group.number ? { endNumber: group.endNumber } : {}),
     text: group.text,
+    verses: group.verses,
     ...versionField(group.version),
   }));
   share.setAttribute('aria-label', `Compartilhar ${label}`);
@@ -6175,97 +6203,318 @@ function createTextButton(label, action) {
   return button;
 }
 
+/* ===================== Compartilhar versículos (regras em src/share-verses.mjs) ===================== */
+
+/** Quanto a janela espera o capítulo antes de abrir sem a fila de números (que entra quando ele chegar), em ms. */
+const SHARE_CHAPTER_WAIT = 150;
+/** Espera depois de um toque num número para refazer a imagem: vários toques seguidos fazem uma imagem só. */
+const SHARE_CARD_DELAY = 120;
+/** Quanto a imagem pode demorar antes de a janela dizer que está preparando, em milissegundos. */
+const SHARE_CARD_SLOW = 700;
+
 /**
- * Prepara um cartão visual e abre as opções para compartilhar a imagem ou o texto do versículo.
- * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados completos do versículo.
+ * Abre a janela de compartilhar com o versículo (ou trecho) e a fila de números do capítulo, para juntar outros.
+ * @param {import('./share-verses.mjs').SharedVerse} verse Dados completos do versículo. `bookId` acha o capítulo;
+ *   `verses` traz os versículos de um trecho separados.
  * @returns {Promise<void>}
  */
 async function shareVerse(verse) {
-  state.shareVerse = verse;
-  elements.sharePhoto.value = '';
-  elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
-  elements.removeSharePhoto.hidden = true;
-  await prepareShareCard(verse, null);
+  const share = { verse, options: [], chosen: chosenNumbers(verse), passage: null, withImage: true, asImage: false, photo: null };
+  state.share = share;
+  const chapter = readShareChapter(verse).catch((error) => {
+    // Sem o capítulo (primeira visita sem internet, por exemplo), o versículo sai como sempre, só sem a fila.
+    console.warn('[share] O capítulo não abriu; dá para compartilhar só o versículo.', error);
+    return [];
+  });
+  const waited = await Promise.race([chapter, new Promise((resolve) => { setTimeout(resolve, SHARE_CHAPTER_WAIT); })]);
+  // Outro versículo foi aberto para compartilhar enquanto o capítulo chegava.
+  if (state.share !== share) return;
+
+  resetSharePhoto();
+  clearShareImage();
+  setShareChapter(share, waited ?? null);
+  renderShare();
+  showShareMessage(shareTip());
+  if (!elements.shareDialog.open) elements.shareDialog.showModal();
+  // O navegador escolheria o miolo, que rola; o foco começa num botão, como nas outras janelas.
+  elements.closeShare.focus({ preventScroll: true });
+  // Na tela deitada quem rola é a janela inteira.
+  elements.shareBody.scrollTop = 0;
+  elements.shareDialog.scrollTop = 0;
+  scrollToShareNumber(share.chosen[0]);
+  fitShareText();
+  prepareShareCard();
+  if (waited) return;
+
+  const late = await chapter;
+  if (state.share !== share) return;
+  const text = elements.shareText.value;
+  setShareChapter(share, late);
+  renderShare();
+  scrollToShareNumber(share.chosen[0]);
+  // Trecho que veio num texto só: com o capítulo, ganha os números.
+  if (elements.shareText.value !== text) prepareShareCard();
 }
 
 /**
- * Gera uma versão atual do cartão e evita que tarefas antigas substituam a prévia recente.
- * @param {{bookName: string, chapter: number, number: number, text: string, dailySharedAt?: Date}} verse Dados completos do versículo.
- * @param {File|null} photoFile Foto opcional para a faixa superior do cartão.
+ * Capítulo do versículo que vai ser compartilhado. Com a economia de dados do celular ligada, não baixa o arquivo de
+ * uma versão só para mostrar os números (um favorito feito em outra versão, por exemplo).
+ * @param {import('./share-verses.mjs').SharedVerse} verse Versículo.
+ * @returns {Promise<Array<{number: number, text: string}>>} Versículos do capítulo.
+ */
+async function readShareChapter(verse) {
+  const version = verse.version ?? DEFAULT_VERSION;
+  if (version !== DEFAULT_VERSION && version !== state.version
+      && navigator.connection?.saveData && !(await isVersionSaved(version))) {
+    return [];
+  }
+  return readChapterVerses(verse);
+}
+
+/**
+ * Monta a fila de números com os versículos do capítulo.
+ * @param {object} share Janela aberta (state.share).
+ * @param {Array<{number: number, text: string}>|null} chapterVerses Versículos; null enquanto o capítulo não chega.
+ * @returns {void}
+ */
+function setShareChapter(share, chapterVerses) {
+  const { verse } = share;
+  share.options = shareOptions(verse, chapterVerses ?? []);
+  elements.shareVersesLabel.textContent = `Juntar mais versículos de ${verse.bookName} ${verse.chapter}`;
+  // Capítulo de um versículo só, ou que não abriu: não há o que juntar.
+  elements.shareVerses.hidden = Boolean(chapterVerses) && share.options.length < 2;
+  elements.shareVerses.setAttribute('aria-busy', String(!chapterVerses));
+  elements.shareNumbers.replaceChildren(...(chapterVerses ? share.options : []).map(({ number, text }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'share-number';
+    button.dataset.number = String(number);
+    button.textContent = String(number);
+    button.setAttribute('aria-label', `Versículo ${number}`);
+    // Começo do versículo, para quem para o mouse em cima; o leitor de tela lê como descrição.
+    button.title = text.length > 70 ? `${text.slice(0, 70).trimEnd()}…` : text;
+    button.tabIndex = number === share.chosen[0] ? 0 : -1;
+    return button;
+  }));
+}
+
+/**
+ * Mostra na janela o trecho escolhido: referência, números, texto e se ele sai como imagem ou como texto.
+ * @returns {void}
+ */
+function renderShare() {
+  const { share } = state;
+  const { verse, options, chosen } = share;
+  const passage = sharePassage(verse, options, chosen);
+  const kind = shareKind(passage);
+  share.passage = passage;
+  share.withImage = kind === 'image' || (kind === 'long' && share.asImage);
+
+  const reference = `${verse.bookName} ${verse.chapter}:${formatVerseNumbers(passage)}`;
+  elements.shareTitle.textContent = reference;
+  elements.sharePreview.alt = `Prévia do cartão com ${reference}`;
+  let text = '';
+  try {
+    text = formatVerseForSharing(passage);
+  } catch (error) {
+    console.error('[share] Versículo incompleto.', error);
+  }
+  elements.shareText.value = text;
+
+  for (const button of elements.shareNumbers.children) {
+    button.setAttribute('aria-pressed', String(chosen.includes(Number(button.dataset.number))));
+  }
+  const skipped = skippedNumbers(chosen, options);
+  elements.shareComplete.hidden = skipped.length === 0;
+  elements.shareComplete.textContent = `Completar do ${chosen[0]} ao ${chosen.at(-1)}`;
+  elements.shareHint.textContent = elements.shareNumbers.childElementCount ? shareHint(chosen.length) : 'Abrindo os versículos do capítulo…';
+  // Com o botão na tela, a frase fica só para o leitor de tela.
+  elements.shareHint.classList.toggle('sr-only', skipped.length > 0);
+
+  elements.sharePreviewBox.hidden = !share.withImage;
+  elements.sharePhotoPicker.hidden = !share.withImage;
+  elements.shareLong.hidden = share.withImage;
+  elements.shareAsImage.hidden = kind !== 'long';
+  elements.shareImageButton.hidden = !share.withImage || !canShareImages();
+  elements.downloadShareImage.hidden = !share.withImage;
+  elements.shareTextButton.hidden = typeof navigator.share !== 'function';
+  markMainShareButton();
+  fitShareText();
+}
+
+/** Deixa um botão só em destaque: o primeiro da lista que está na tela, que manda o que a pessoa está vendo. */
+function markMainShareButton() {
+  const buttons = [elements.shareImageButton, elements.downloadShareImage, elements.shareTextButton, elements.copyShareText];
+  const main = buttons.find((button) => !button.hidden);
+  for (const button of buttons) {
+    button.classList.toggle('primary-button', button === main);
+    button.classList.toggle('secondary-button', button !== main);
+  }
+}
+
+/** Deixa a caixa de texto do tamanho do trecho; o trecho comprido rola dentro dela. */
+function fitShareText() {
+  const { share } = state;
+  if (!share || !elements.shareDialog.open) return;
+  const limit = share.withImage ? 460 : 292;
+  // Mesmo texto (trocou só a foto, por exemplo): não mede de novo, para a janela não andar.
+  const fitted = `${limit} ${elements.shareText.value}`;
+  if (share.fitted === fitted) return;
+  share.fitted = fitted;
+  const { style } = elements.shareText;
+  style.height = 'auto';
+  style.height = `${Math.min(limit, elements.shareText.scrollHeight + 2)}px`;
+}
+
+/**
+ * Leva a fila até um número, com o anterior aparecendo pela metade (mostra que dá para voltar também).
+ * @param {number} number Número.
+ * @returns {void}
+ */
+function scrollToShareNumber(number) {
+  const button = elements.shareNumbers.querySelector(`[data-number="${number}"]`);
+  if (button) elements.shareNumbers.scrollLeft = button.offsetLeft - 40;
+}
+
+/**
+ * Põe o foco num número da fila. Só ele entra na ordem do Tab: as setas andam entre os outros.
+ * @param {HTMLButtonElement|null|undefined} button Número.
+ * @returns {void}
+ */
+function focusShareNumber(button) {
+  if (!button) return;
+  for (const item of elements.shareNumbers.children) item.tabIndex = item === button ? 0 : -1;
+  button.focus({ preventScroll: true });
+  button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/**
+ * Troca os versículos escolhidos e refaz o que sai.
+ * @param {number[]} chosen Números, em ordem.
+ * @returns {void}
+ */
+function chooseShareVerses(chosen) {
+  if (!state.share || chosen === state.share.chosen) return;
+  state.share.chosen = chosen;
+  renderShare();
+  showShareMessage(shareTip());
+  prepareShareCard({ delay: SHARE_CARD_DELAY });
+}
+
+/**
+ * Aviso curto acima dos botões da janela (vazio para tirar).
+ * @param {string} message Aviso.
+ * @returns {void}
+ */
+function showShareMessage(message) {
+  elements.shareInstructions.textContent = message;
+}
+
+/** Dica que fica na barra onde o aparelho não manda imagem pelo menu de compartilhar (vazia nos outros). */
+function shareTip() {
+  return state.share?.withImage && elements.shareImageButton.hidden
+    ? 'Baixe a imagem para anexar na mensagem, ou copie o texto.'
+    : '';
+}
+
+/** Tira a foto escolhida da janela. */
+function resetSharePhoto() {
+  if (state.share) state.share.photo = null;
+  elements.sharePhoto.value = '';
+  elements.sharePhotoName.textContent = 'Nenhuma foto';
+  elements.removeSharePhoto.hidden = true;
+}
+
+/** Tira da janela a imagem pronta e libera a memória dela. */
+function clearShareImage() {
+  state.shareFile = null;
+  if (state.shareImageUrl) URL.revokeObjectURL(state.shareImageUrl);
+  state.shareImageUrl = null;
+  elements.sharePreview.removeAttribute('src');
+  elements.sharePreview.hidden = true;
+}
+
+/**
+ * Faz a imagem do trecho escolhido. A anterior continua na tela até a nova ficar pronta, mas não pode mais ser
+ * enviada: o que sai é sempre o que está escolhido.
+ * @param {{delay?: number}} [options] delay: espera antes de começar (vários toques seguidos fazem uma imagem só).
  * @returns {Promise<void>}
  */
-async function prepareShareCard(verse, photoFile) {
+async function prepareShareCard({ delay = 0 } = {}) {
+  const { share } = state;
   const requestVersion = ++state.shareRequestVersion;
-  try {
-    const text = formatVerseForSharing(verse);
-    state.shareFile = null;
-    if (state.shareImageUrl) {
-      URL.revokeObjectURL(state.shareImageUrl);
-      state.shareImageUrl = null;
-    }
-    elements.sharePreview.removeAttribute('src');
-    elements.sharePreview.hidden = true;
-    elements.shareText.value = text;
-    elements.shareImageButton.hidden = true;
-    elements.downloadShareImage.hidden = true;
-    elements.shareImageButton.disabled = true;
-    elements.downloadShareImage.disabled = true;
-    elements.shareTextButton.hidden = typeof navigator.share !== 'function';
-    elements.shareInstructions.textContent = photoFile
-      ? 'Preparando o cartão com a foto selecionada...'
-      : 'Preparando o cartão de versículo...';
+  const isCurrent = () => state.share === share && requestVersion === state.shareRequestVersion;
+  state.shareFile = null;
+  elements.shareImageButton.disabled = true;
+  elements.downloadShareImage.disabled = true;
+  if (!share.withImage) {
+    clearShareImage();
+    return;
+  }
 
-    const { blob, file } = await createVerseShareCard(verse, { photoFile });
-    if (requestVersion !== state.shareRequestVersion) {
+  if (delay) {
+    await new Promise((resolve) => { setTimeout(resolve, delay); });
+    if (!isCurrent()) return;
+  }
+  const slow = setTimeout(() => { if (isCurrent()) showShareMessage('Preparando a imagem…'); }, SHARE_CARD_SLOW);
+  try {
+    const { blob, file } = await createVerseShareCard(share.passage, { photoFile: share.photo });
+    if (!isCurrent()) return;
+    const url = URL.createObjectURL(blob);
+    await decodeImage(url);
+    if (!isCurrent()) {
+      URL.revokeObjectURL(url);
       return;
     }
-    if (state.shareImageUrl) {
-      URL.revokeObjectURL(state.shareImageUrl);
-    }
+    const oldUrl = state.shareImageUrl;
     state.shareFile = file;
-    state.shareImageUrl = URL.createObjectURL(blob);
-    elements.sharePreview.src = state.shareImageUrl;
+    state.shareImageUrl = url;
+    elements.sharePreview.src = url;
     elements.sharePreview.hidden = false;
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
     elements.shareImageButton.hidden = !canShareImage(file);
-    elements.shareTextButton.hidden = typeof navigator.share !== 'function';
-    elements.downloadShareImage.hidden = false;
     elements.shareImageButton.disabled = false;
     elements.downloadShareImage.disabled = false;
-    if (photoFile) {
-      elements.shareInstructions.textContent = 'Sua foto foi incluída no cartão. Você pode enviar a imagem, baixá-la ou compartilhar o texto.';
-    } else if (elements.shareImageButton.hidden) {
-      elements.shareInstructions.textContent = 'Baixe o cartão PNG para anexá-lo à sua mensagem; você também pode compartilhar ou copiar o texto.';
-    } else {
-      elements.shareInstructions.textContent = 'O cartão PNG está pronto para enviar. Você também pode baixar a imagem ou compartilhar o texto.';
-    }
-    if (!elements.shareDialog.open) {
-      elements.shareDialog.showModal();
-    }
+    markMainShareButton();
+    showShareMessage(shareTip());
   } catch (error) {
-    if (requestVersion !== state.shareRequestVersion) {
-      return;
-    }
+    if (!isCurrent()) return;
     console.error('[share] Não foi possível preparar o cartão do versículo.', error);
-    if (state.shareImageUrl) {
-      URL.revokeObjectURL(state.shareImageUrl);
-      state.shareImageUrl = null;
-    }
-    state.shareFile = null;
-    elements.sharePreview.hidden = true;
-    elements.sharePreview.removeAttribute('src');
+    clearShareImage();
+    elements.sharePreviewBox.hidden = true;
     elements.shareImageButton.hidden = true;
-    elements.shareImageButton.disabled = true;
-    elements.shareTextButton.hidden = typeof navigator.share !== 'function';
     elements.downloadShareImage.hidden = true;
-    elements.downloadShareImage.disabled = true;
-    elements.shareInstructions.textContent = photoFile
+    markMainShareButton();
+    showShareMessage(share.photo
       ? `Não foi possível incluir a foto: ${error.message} Remova-a para gerar o cartão sem foto; o texto continua disponível.`
-      : 'Não foi possível gerar a imagem. Você ainda pode compartilhar ou copiar o texto.';
-    if (!elements.shareDialog.open) {
-      elements.shareDialog.showModal();
-    }
-    showStatus('Não foi possível preparar o cartão de imagem.', true);
+      : 'Não foi possível gerar a imagem. Você ainda pode compartilhar ou copiar o texto.');
+  } finally {
+    clearTimeout(slow);
   }
+}
+
+/**
+ * Espera a imagem estar pronta para desenhar, para a troca na tela não piscar.
+ * @param {string} url Endereço da imagem.
+ * @returns {Promise<void>}
+ */
+async function decodeImage(url) {
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+  } catch {
+    // Navegador sem decode(): a imagem aparece do mesmo jeito, só pode piscar.
+  }
+}
+
+/**
+ * O aparelho aceita mandar imagens pelo menu de compartilhar? Pergunta com um arquivo de teste, para o botão já
+ * nascer no lugar certo, antes de o cartão ficar pronto.
+ * @returns {boolean} true se aceita.
+ */
+function canShareImages() {
+  return typeof File === 'function' && canShareImage(new File([new Uint8Array(1)], 'cartao.png', { type: 'image/png' }));
 }
 
 /**
@@ -6306,14 +6555,13 @@ async function sharePreparedImage() {
       return;
     }
     downloadPreparedImage();
-    elements.shareInstructions.textContent = 'O navegador não aceita anexar imagens ao compartilhamento; o PNG foi baixado para você anexá-lo.';
+    showShareMessage('O navegador não aceita anexar imagens ao compartilhamento; o PNG foi baixado para você anexá-lo.');
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return;
     }
     console.error('[share] Não foi possível enviar o cartão do versículo.', error);
-    elements.shareInstructions.textContent = 'Não foi possível abrir o compartilhamento. Baixe o PNG e anexe-o à sua mensagem.';
-    showStatus('Não foi possível enviar o cartão pelo menu de compartilhamento.', true);
+    showShareMessage('Não foi possível abrir o compartilhamento. Baixe o PNG e anexe-o à sua mensagem.');
   }
 }
 
@@ -6329,15 +6577,16 @@ async function sharePreparedText() {
         : undefined,
     });
     if (result === 'shared') {
+      const many = state.share?.chosen.length > 1;
       elements.shareDialog.close();
-      showStatus('Versículo enviado ao menu de compartilhamento.');
+      showStatus(`${many ? 'Versículos enviados' : 'Versículo enviado'} ao menu de compartilhamento.`);
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return;
     }
     console.error('[share] Não foi possível compartilhar o texto.', error);
-    showStatus(error.message || 'Não foi possível compartilhar o versículo.', true);
+    showShareMessage('Não foi possível abrir o compartilhamento. Use “Copiar texto” e cole na sua mensagem.');
   }
 }
 
@@ -6350,7 +6599,7 @@ function downloadPreparedImage() {
     return;
   }
   downloadFile(state.shareFile);
-  elements.shareInstructions.textContent = 'Cartão PNG baixado. Anexe a imagem à sua mensagem.';
+  showShareMessage('Cartão PNG baixado. Anexe a imagem à sua mensagem.');
 }
 
 /**
@@ -7396,11 +7645,13 @@ function createMoodVerseItem(passage) {
   shareButton.addEventListener('click', () => {
     // O diálogo de compartilhamento abre por cima desta janela; ao fechá-lo, a pessoa volta para cá.
     shareVerse({
+      bookId: passage.bookId,
       bookName: passage.bookName,
       chapter: passage.chapter,
       number: passage.number,
       ...(passage.endNumber ? { endNumber: passage.endNumber } : {}),
       text: passage.text,
+      verses: passage.verses,
     });
   });
   actions.append(shareButton);
@@ -7636,8 +7887,9 @@ async function runSearch(query, searchRequestVersion, reference = readReference(
 /** Quanto a busca pode demorar antes de a tela dizer "Procurando…", em milissegundos. */
 const SEARCHING_DELAY = 250;
 
-/** A Almeida de 1911 já está guardada neste aparelho? */
-const isOldVersionSaved = async () => Boolean(await globalThis.caches?.match(versionFileUrl(OLD_VERSION)).catch(() => null));
+/** O arquivo desta versão já está guardado neste aparelho? */
+const isVersionSaved = async (id) => Boolean(await globalThis.caches?.match(versionFileUrl(id)).catch(() => null));
+const isOldVersionSaved = () => isVersionSaved(OLD_VERSION);
 
 /**
  * Busca por palavra, por nome de passagem e pela frase do jeito que a pessoa lembra (src/bible-search.mjs).
@@ -11153,67 +11405,93 @@ function bindEvents() {
   elements.shareImageButton.addEventListener('click', sharePreparedImage);
   elements.shareTextButton.addEventListener('click', sharePreparedText);
   elements.downloadShareImage.addEventListener('click', downloadPreparedImage);
-  elements.sharePhoto.addEventListener('change', async () => {
+  // Fila de números: um toque junta ou tira; as setas do teclado andam entre os números.
+  elements.shareNumbers.addEventListener('click', (event) => {
+    const button = event.target.closest('.share-number');
+    if (!button || !state.share) return;
+    for (const item of elements.shareNumbers.children) item.tabIndex = item === button ? 0 : -1;
+    chooseShareVerses(toggleNumber(state.share.chosen, Number(button.dataset.number)));
+  });
+  elements.shareNumbers.addEventListener('keydown', (event) => {
+    const items = [...elements.shareNumbers.children];
+    const index = items.indexOf(event.target);
+    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (index < 0 || next === undefined) return;
+    event.preventDefault();
+    focusShareNumber(items[Math.min(Math.max(next, 0), items.length - 1)]);
+  });
+  elements.shareComplete.addEventListener('click', () => {
+    if (!state.share) return;
+    const { chosen, options } = state.share;
+    const last = chosen.at(-1);
+    chooseShareVerses([...chosen, ...skippedNumbers(chosen, options)].sort((first, second) => first - second));
+    // O botão some: o foco vai para o último número do trecho.
+    focusShareNumber(elements.shareNumbers.querySelector(`[data-number="${last}"]`));
+  });
+  elements.shareAsImage.addEventListener('click', () => {
+    if (!state.share) return;
+    state.share.asImage = true;
+    renderShare();
+    showShareMessage(shareTip());
+    prepareShareCard();
+    focusShareNumber([...elements.shareNumbers.children].find((button) => button.tabIndex === 0));
+  });
+  elements.sharePhoto.addEventListener('change', () => {
     const photoFile = elements.sharePhoto.files?.[0];
-    if (!photoFile || !state.shareVerse) {
-      return;
-    }
+    if (!photoFile || !state.share) return;
     try {
       validateVersePhoto(photoFile);
     } catch (error) {
+      // Arquivo que não serve: fica como estava (inclusive a foto de antes, se houver).
       elements.sharePhoto.value = '';
-      elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
-      elements.removeSharePhoto.hidden = true;
-      await prepareShareCard(state.shareVerse, null);
-      showStatus(error.message, true);
+      showShareMessage(error.message);
       return;
     }
-    elements.sharePhotoName.textContent = `Foto selecionada: ${photoFile.name}`;
+    state.share.photo = photoFile;
+    elements.sharePhotoName.textContent = photoFile.name;
     elements.removeSharePhoto.hidden = false;
-    await prepareShareCard(state.shareVerse, photoFile);
+    renderShare();
+    showShareMessage(shareTip());
+    prepareShareCard();
   });
-  elements.removeSharePhoto.addEventListener('click', async () => {
-    elements.sharePhoto.value = '';
-    elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
-    elements.removeSharePhoto.hidden = true;
-    if (state.shareVerse) {
-      await prepareShareCard(state.shareVerse, null);
-    }
+  elements.removeSharePhoto.addEventListener('click', () => {
+    resetSharePhoto();
+    if (!state.share) return;
+    renderShare();
+    showShareMessage(shareTip());
+    prepareShareCard();
+    elements.sharePhoto.focus({ preventScroll: true });
   });
-  document.querySelector('#copy-share-text').addEventListener('click', async () => {
-    if (typeof navigator.clipboard?.writeText !== 'function') {
+  elements.copyShareText.addEventListener('click', async () => {
+    const selectText = () => {
       elements.shareText.focus();
       elements.shareText.select();
-      showStatus('Cópia automática indisponível. Selecione o texto e copie manualmente.', true);
+      showShareMessage('Cópia automática indisponível. O texto está selecionado: copie manualmente.');
+    };
+    if (typeof navigator.clipboard?.writeText !== 'function') {
+      selectText();
       return;
     }
     try {
       await navigator.clipboard.writeText(elements.shareText.value);
+      const many = state.share?.chosen.length > 1;
       elements.shareDialog.close();
-      showStatus('Versículo copiado para compartilhar.');
+      showStatus(`${many ? 'Versículos copiados' : 'Versículo copiado'} para compartilhar.`);
     } catch (error) {
       console.error('[share] Não foi possível copiar o versículo.', error);
-      elements.shareText.focus();
-      elements.shareText.select();
-      showStatus('Cópia automática indisponível. Selecione o texto e copie manualmente.', true);
+      selectText();
     }
   });
   elements.deleteNote.addEventListener('click', () => saveNote(''));
   document.querySelector('#close-note').addEventListener('click', () => elements.noteDialog.close());
   document.querySelector('#cancel-note').addEventListener('click', () => elements.noteDialog.close());
-  document.querySelector('#close-share').addEventListener('click', () => elements.shareDialog.close());
+  elements.closeShare.addEventListener('click', () => elements.shareDialog.close());
   elements.shareDialog.addEventListener('close', () => {
     state.shareRequestVersion += 1;
-    state.shareVerse = null;
-    elements.sharePhoto.value = '';
-    elements.sharePhotoName.textContent = 'Nenhuma foto selecionada.';
-    elements.removeSharePhoto.hidden = true;
-    if (state.shareImageUrl) {
-      URL.revokeObjectURL(state.shareImageUrl);
-      state.shareImageUrl = null;
-    }
-    state.shareFile = null;
-    elements.sharePreview.removeAttribute('src');
+    resetSharePhoto();
+    state.share = null;
+    clearShareImage();
+    elements.shareNumbers.replaceChildren();
   });
 }
 

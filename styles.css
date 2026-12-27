@@ -1922,11 +1922,16 @@ h1 {
   }
 }
 
+/* Aviso curto acima dos botões (some quando não há nada a dizer). */
 .share-instructions {
-  margin: 18px 0 10px;
-  color: #777d73;
-  font-size: 15px;
-  line-height: 1.6;
+  margin: 0 0 10px;
+  color: #5f6963;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.share-instructions:empty {
+  margin: 0;
 }
 
 .share-photo-picker {
@@ -1939,23 +1944,10 @@ h1 {
   background: #fffefa;
 }
 
-.share-photo-picker label {
-  color: #35493b;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.share-photo-picker input[type="file"] {
-  width: 100%;
-  min-width: 0;
-  color: #536354;
-  font-size: 14px;
-}
-
 .share-photo-name,
 .share-photo-note {
   margin: 0;
-  color: #777d73;
+  color: #5f6963;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -1965,8 +1957,283 @@ h1 {
   color: var(--rose);
 }
 
+/* Janela de compartilhar: só o miolo rola; os botões de enviar ficam sempre à vista, embaixo. */
 #share-dialog {
+  --share-side: 26px;
   width: min(680px, calc(100% - 32px));
+  overflow: hidden;
+  padding: 0;
+}
+
+#share-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.share-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px var(--share-side) 18px;
+}
+
+/* Sem isto, o miolo espremeria os blocos em vez de rolar. */
+.share-body > * {
+  flex: none;
+}
+
+.share-body > .dialog-heading h2 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.share-bar {
+  flex: none;
+  padding: 12px var(--share-side) 18px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.share-label {
+  margin: 0;
+  color: #35493b;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+/* Fila com os números do capítulo: vai de uma borda à outra da janela e rola para os lados. */
+.share-verses[hidden] {
+  display: none;
+}
+
+.share-numbers {
+  position: relative;
+  display: flex;
+  min-height: 68px;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin: 3px calc(var(--share-side) * -1) 0;
+  padding: 5px var(--share-side) 9px;
+  scrollbar-color: #d9d5ca transparent;
+  scrollbar-width: thin;
+}
+
+.share-number {
+  display: flex;
+  width: 48px;
+  height: 54px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border: 1px solid #cfd8cf;
+  border-radius: 10px;
+  background: var(--paper);
+  color: #35493b;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.share-number:hover {
+  background: var(--green-soft);
+}
+
+/* Sinal embaixo do número: "+" para juntar, "✓" para o que já está. Não depende só da cor. */
+.share-number::after {
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 11px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 11px no-repeat;
+  content: "";
+}
+
+.share-number[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #ffffff;
+}
+
+.share-number[aria-pressed="true"]::after {
+  width: 7px;
+  height: 11px;
+  border: solid currentColor;
+  border-width: 0 2.4px 2.4px 0;
+  background: none;
+  transform: translateY(-1px) rotate(42deg);
+}
+
+/* Contraste alto do sistema: o navegador troca as cores, então a borda e o traço dizem o que está escolhido. */
+@media (forced-colors: active) {
+  .share-number::after {
+    background: ButtonText;
+    clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+    forced-color-adjust: none;
+  }
+
+  .share-number[aria-pressed="true"] {
+    border-width: 4px;
+  }
+
+  .share-number[aria-pressed="true"]::after {
+    background: none;
+    clip-path: none;
+  }
+}
+
+/* Altura fixa: a janela não pula quando a frase dá lugar ao botão "Completar do 16 ao 20". */
+.share-verses-foot {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+.share-complete {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.share-complete[hidden] {
+  display: none;
+}
+
+.share-hint {
+  margin: 0;
+  color: #5f6963;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* A caixa tem altura fixa: trocar os versículos troca a imagem sem mexer no resto da janela. */
+.share-preview-box {
+  display: grid;
+  height: 42vh;
+  min-height: 210px;
+  max-height: 400px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid #e4e0d5;
+  border-radius: 8px;
+  background: #f0eee7;
+}
+
+.share-preview-box[hidden],
+.share-long[hidden],
+#share-photo-picker[hidden] {
+  display: none;
+}
+
+#share-dialog .share-preview {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.share-long {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 12px 14px 4px;
+  border: 1px solid #e3d6bd;
+  border-radius: 8px;
+  background: #fbf5e8;
+}
+
+.share-long p {
+  margin: 0;
+  color: #4d5a50;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.share-long .share-label {
+  color: #35493b;
+}
+
+#share-as-image {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#share-as-image[hidden] {
+  display: none;
+}
+
+#share-dialog .share-photo-picker {
+  margin: 0;
+}
+
+.share-photo-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.share-photo-row .share-photo-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* O botão é o rótulo do campo de arquivo, que fica escondido só da vista (o teclado chega nele). */
+#share-dialog .share-photo-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid #d6d9d0;
+  border-radius: 6px;
+  background: #f4f2ea;
+  color: #35493b;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+#share-dialog .share-photo-button:hover {
+  background: var(--green-soft);
+}
+
+#share-photo:focus-visible + .share-photo-button {
+  outline: 3px solid rgba(194, 139, 69, 0.48);
+  outline-offset: 3px;
+}
+
+.share-text-field {
+  display: grid;
+  gap: 7px;
+}
+
+#share-dialog .share-text-field textarea {
+  min-height: 104px;
 }
 
 .share-preview {
@@ -1984,9 +2251,36 @@ h1 {
   display: none;
 }
 
+/* Dois botões por linha no celular; um que sobra ocupa a linha inteira. */
 #share-dialog .dialog-actions {
-  justify-content: flex-end;
   flex-wrap: wrap;
+  margin-top: 0;
+}
+
+#share-dialog .dialog-actions > button {
+  min-height: 44px;
+  flex: 1 1 min(140px, calc(50% - 4px));
+  padding: 4px 6px;
+  line-height: 1.3;
+}
+
+/* Enquanto a imagem é refeita os botões dela não respondem; só mudam de aparência se demorar, para não piscar. */
+#share-dialog .dialog-actions > button:disabled {
+  cursor: progress;
+  opacity: 0.55;
+  transition: opacity 200ms ease 350ms;
+}
+
+/* Celular deitado ou letra muito ampliada: não sobra altura para uma barra fixa, então a janela inteira rola. */
+@media (max-height: 520px) {
+  #share-dialog[open] {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .share-body {
+    overflow: visible;
+  }
 }
 
 .note-dialog textarea[readonly] {
@@ -2026,6 +2320,18 @@ h1 {
 
   .study-section-heading h4 {
     font-size: 17px;
+  }
+
+  #share-dialog {
+    --share-side: 16px;
+  }
+
+  .share-body {
+    padding-top: 20px;
+  }
+
+  .share-bar {
+    padding-bottom: 16px;
   }
 }
 
@@ -6300,18 +6606,63 @@ body.is-listening .streak-toast {
   background: var(--night-surface);
 }
 
-:root[data-theme="dark"] .share-photo-picker label {
+/* Moldura escura em volta do cartão PNG (o cartão em si continua claro). */
+:root[data-theme="dark"] .share-preview,
+:root[data-theme="dark"] .share-preview-box {
+  border-color: var(--night-border);
+  background: #141816;
+}
+
+:root[data-theme="dark"] .share-label {
   color: #e3e1d6;
 }
 
-:root[data-theme="dark"] .share-photo-picker input[type="file"] {
-  color: var(--night-control);
+:root[data-theme="dark"] .share-hint {
+  color: var(--night-soft);
 }
 
-/* Moldura escura em volta do cartão PNG (o cartão em si continua claro). */
-:root[data-theme="dark"] .share-preview {
+:root[data-theme="dark"] .share-numbers {
+  scrollbar-color: var(--night-border) transparent;
+}
+
+:root[data-theme="dark"] .share-number {
+  border-color: #414c46;
+  background: var(--night-surface);
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .share-number:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .share-number[aria-pressed="true"] {
+  border-color: var(--night-fill-hover);
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .share-complete {
+  border-color: var(--night-green-text);
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .share-long {
+  border-color: var(--night-warm-line);
+  background: var(--night-warm-bg);
+}
+
+:root[data-theme="dark"] .share-long p {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] #share-as-image {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] #share-dialog .share-photo-button {
   border-color: var(--night-border);
-  background: #141816;
+  background: var(--night-hover);
+  color: var(--night-text);
 }
 
 /* ---------- Estudo com IA ---------- */
@@ -9680,6 +10031,36 @@ button.verse-number:focus-visible {
 :root[data-simple="on"] .primary-button,
 :root[data-simple="on"] .secondary-button {
   min-height: 48px;
+  font-size: 16px;
+}
+
+/* Janela de compartilhar no modo simples: números e textos maiores. */
+:root[data-simple="on"] #share-dialog .dialog-actions > button {
+  min-height: 48px;
+  padding-inline: 4px;
+}
+
+:root[data-simple="on"] .share-verses-foot {
+  min-height: 48px;
+}
+
+:root[data-simple="on"] .share-numbers {
+  min-height: 76px;
+}
+
+:root[data-simple="on"] .share-number {
+  width: 56px;
+  height: 62px;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+:root[data-simple="on"] .share-label,
+:root[data-simple="on"] .share-hint,
+:root[data-simple="on"] .share-complete,
+:root[data-simple="on"] .share-long p,
+:root[data-simple="on"] #share-as-image,
+:root[data-simple="on"] #share-dialog .share-photo-button {
   font-size: 16px;
 }
 

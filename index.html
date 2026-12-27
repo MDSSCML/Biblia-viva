@@ -1683,30 +1683,56 @@
       </form>
     </dialog>
 
-    <dialog id="share-dialog" class="note-dialog" aria-labelledby="share-dialog-title">
-      <div class="dialog-heading">
-        <div>
-          <p class="eyebrow">COMPARTILHAR</p>
-          <h2 id="share-dialog-title">Compartilhar versículo</h2>
+    <!-- Compartilhar: o miolo rola e a barra com os botões de enviar fica sempre à vista. A fila de números do capítulo é
+         montada em app.mjs (shareVerse); as regras estão em src/share-verses.mjs. -->
+    <dialog id="share-dialog" class="note-dialog" aria-labelledby="share-dialog-kicker share-dialog-title">
+      <div id="share-body" class="share-body">
+        <div class="dialog-heading">
+          <div>
+            <p id="share-dialog-kicker" class="eyebrow">COMPARTILHAR</p>
+            <h2 id="share-dialog-title">Versículo</h2>
+          </div>
+          <button id="close-share" class="icon-button" type="button" aria-label="Fechar">×</button>
         </div>
-        <button id="close-share" class="icon-button" type="button" aria-label="Fechar">×</button>
+        <div id="share-verses" class="share-verses" hidden>
+          <p id="share-verses-label" class="share-label">Juntar mais versículos</p>
+          <div id="share-numbers" class="share-numbers" role="group" aria-labelledby="share-verses-label"></div>
+          <div class="share-verses-foot">
+            <button id="share-complete" class="share-complete" type="button" hidden></button>
+            <p id="share-hint" class="share-hint" role="status"></p>
+          </div>
+        </div>
+        <div id="share-preview-box" class="share-preview-box">
+          <img id="share-preview" class="share-preview" alt="" hidden>
+        </div>
+        <div id="share-long" class="share-long" hidden>
+          <p class="share-label">Trecho comprido</p>
+          <p>Como texto fica melhor de ler. Na imagem, a letra ficaria pequena.</p>
+          <button id="share-as-image" type="button">Ver como imagem</button>
+        </div>
+        <div id="share-photo-picker" class="share-photo-picker">
+          <p id="share-photo-label" class="share-label">Adicionar uma foto (opcional)</p>
+          <div class="share-photo-row">
+            <input id="share-photo" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-labelledby="share-photo-label" aria-describedby="share-photo-name share-photo-note">
+            <label class="share-photo-button" for="share-photo">Escolher foto</label>
+            <p id="share-photo-name" class="share-photo-name">Nenhuma foto</p>
+            <button id="remove-share-photo" class="text-button" type="button" hidden>Remover foto</button>
+          </div>
+          <p id="share-photo-note" class="share-photo-note">JPEG, PNG ou WebP, até 10 MB. A foto é processada neste dispositivo.</p>
+        </div>
+        <div class="share-text-field">
+          <label class="share-label" for="share-text">Texto</label>
+          <textarea id="share-text" rows="4" readonly></textarea>
+        </div>
       </div>
-      <p id="share-instructions" class="share-instructions">Preparando cartão de versículo...</p>
-      <div class="share-photo-picker">
-        <label for="share-photo">Adicionar uma foto (opcional)</label>
-        <input id="share-photo" type="file" accept="image/jpeg,image/png,image/webp">
-        <p id="share-photo-name" class="share-photo-name">Nenhuma foto selecionada.</p>
-        <button id="remove-share-photo" class="text-button" type="button" hidden>Remover foto</button>
-        <p class="share-photo-note">JPEG, PNG ou WebP, até 10 MB. A foto é processada neste dispositivo.</p>
-      </div>
-      <img id="share-preview" class="share-preview" alt="Prévia do cartão com o versículo" hidden>
-      <label class="sr-only" for="share-text">Texto do versículo para compartilhar</label>
-      <textarea id="share-text" rows="5" readonly></textarea>
-      <div class="dialog-actions">
-        <button id="share-image" class="primary-button" type="button" hidden>Enviar imagem</button>
-        <button id="download-share-image" class="secondary-button" type="button" hidden>Baixar PNG</button>
-        <button id="share-text-native" class="secondary-button" type="button" hidden>Compartilhar texto</button>
-        <button id="copy-share-text" class="primary-button" type="button">Copiar texto</button>
+      <div class="share-bar">
+        <p id="share-instructions" class="share-instructions" role="status"></p>
+        <div class="dialog-actions">
+          <button id="share-image" class="primary-button" type="button" hidden>Enviar imagem</button>
+          <button id="share-text-native" class="secondary-button" type="button" hidden>Compartilhar texto</button>
+          <button id="download-share-image" class="secondary-button" type="button" hidden>Baixar PNG</button>
+          <button id="copy-share-text" class="secondary-button" type="button">Copiar texto</button>
+        </div>
       </div>
     </dialog>
   </body>
