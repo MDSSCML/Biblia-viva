@@ -308,7 +308,7 @@ test('app: janela, botão no título, item no painel "Aa", crédito e regras de 
   assert.match(app, /function findChapterConversation[\s\S]*?if \(state\.version !== DEFAULT_VERSION\) \{\s*return null;/);
   // Temas buscam sempre na BPM; a busca por palavra, na versão escolhida.
   assert.match(app, /searchBibleByTerms\(state\.bpmBooks, topic\.terms/);
-  assert.match(app, /searchBible\(state\.searchBooks, query/);
+  assert.match(app, /bibleSearch\.search\(query, \{ books: state\.searchBooks, version, limit \}\)/);
   // Ao trocar de versão, a conversa com a IA começa de novo (as respostas eram de outro texto).
   assert.match(app, /resetAskForChapter\(`\$\{state\.version\}:\$\{bookId\}:\$\{state\.currentChapter\}`\)/);
   // Módulo novo publicado e guardado para usar sem internet.

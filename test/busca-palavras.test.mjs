@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readBpmCorpus } from './usfx-corpus.mjs';
-import { findBookByName, parseWordQuery, prepareBibleSearch, searchBible, searchChapter, wordForms } from '../src/bible-core.mjs';
+import { findBookByName, normalizeText, parseWordQuery, prepareBibleSearch, readReference, searchBible, searchChapter, splitReference, wordForms } from '../src/bible-core.mjs';
 import { readLeadingReference } from '../src/cross-refs.mjs';
 
 const names = ['Gênesis', 'Êxodo', 'Levítico', 'Números', 'Deuteronômio', 'Josué', 'Juízes', 'Rute', '1 Samuel', '2 Samuel',
@@ -124,6 +124,51 @@ test('livros: nome, sem acento, sem espaço, ordinal, romano, abreviação, outr
   assert.equal(findBookByName('Sl', [{ id: 'GEN', name: 'Gênesis' }]), null);
 });
 
+test('referência: escrita ou ditada, com trecho, e o que não é referência', () => {
+  /** "JHN 3:16-18", como a referência foi entendida. */
+  const read = (query) => {
+    const found = readReference(query, bookList);
+    if (!found) return null;
+    const verses = found.firstVerse === null ? '' : `:${found.firstVerse}${found.lastVerse === found.firstVerse ? '' : `-${found.lastVerse}`}`;
+    return `${found.book} ${found.chapter}${verses}`;
+  };
+  const cases = {
+    'João 3:16': 'JHN 3:16', 'joao 3,16': 'JHN 3:16', 'João 3.16': 'JHN 3:16', 'João3:16': 'JHN 3:16', 'Jo 3 16': 'JHN 3:16', 'Salmo 23': 'PSA 23',
+    '1Co 13': '1CO 13', '1 coríntios 13 4': '1CO 13:4', 'João 3:16-18': 'JHN 3:16-18', 'joão 3 16 a 18': 'JHN 3:16-18', 'Judas 5': 'JUD 5',
+    // Como o celular escreve o que a pessoa fala.
+    'João capítulo 3 versículo 16': 'JHN 3:16', 'joão cap. 3 v. 16': 'JHN 3:16', 'João 3v16': 'JHN 3:16', 'Salmo 119, versículo 105': 'PSA 119:105',
+    'Primeira Coríntios 13': '1CO 13', 'segunda timóteo 1 7': '2TI 1:7',
+    // Trecho de capítulos abre no primeiro; o que passa para o capítulo seguinte vai até o fim deste.
+    'Mateus 5 a 7': 'MAT 5', 'Mateus 5-7': 'MAT 5', 'Gênesis 1:1-2:3': 'GEN 1:1-999',
+  };
+  for (const [query, expected] of Object.entries(cases)) assert.equal(read(query), expected, query);
+  for (const query of ['amor', '23', '3 16', '70 vezes 7', 'os 10 mandamentos', '1 João', 'João', '']) assert.equal(read(query), null, query);
+});
+
+test('referência no meio de outras palavras, no começo ou no fim', () => {
+  const split = (query) => {
+    const found = splitReference(query, bookList);
+    return found && `${found.book} ${found.chapter}${found.firstVerse ? `:${found.firstVerse}` : ''} | ${found.text}`;
+  };
+  const cases = {
+    'Salmo 91 mil cairão ao teu lado': 'PSA 91 | mil cairão ao teu lado',
+    'Porque Deus amou o mundo (João 3:16)': 'JHN 3:16 | Porque Deus amou o mundo',
+    'João 3:16 - Porque Deus amou o mundo': 'JHN 3:16 | Porque Deus amou o mundo',
+    'nós o amamos porque ele nos amou primeiro 1 João 4:19': '1JN 4:19 | nós o amamos porque ele nos amou primeiro',
+    'o senhor é meu pastor salmo 23': 'PSA 23 | o senhor é meu pastor',
+    'jó 1 21 o senhor deu': 'JOB 1:21 | o senhor deu',
+  };
+  for (const [query, expected] of Object.entries(cases)) assert.equal(split(query), expected, query);
+  // "Os" e "na" são palavras antes de serem Oseias e Naum; sem as duas partes, não há o que separar.
+  for (const query of ['os 12 discípulos', 'na 3 hora', 'perdão 70 vezes 7', 'Salmo 91', 'João 3:16', '5 pães e 2 peixes', 'amor']) assert.equal(split(query), null, query);
+});
+
+test('texto normalizado: qualquer sequência de espaços vira um só', () => {
+  const cases = { 'Á  é': 'a e', 'a\nb': 'a b', 'a \n b': 'a b', '\ta ': 'a', 'a\u00a0b': 'a b', 'a\r\n\r\nb': 'a b' };
+  for (const [text, expected] of Object.entries(cases)) assert.equal(normalizeText(text), expected, JSON.stringify(text));
+  assert.equal(normalizeText(null), '');
+});
+
 test('estudo: as ligações da IA também aceitam abreviações e outros nomes', () => {
   assert.equal(readLeadingReference('Sl 33:11 — Os planos de Deus permanecem.', bookList).book, 'PSA');
   assert.equal(readLeadingReference('1Co 13:4 — O amor.', bookList).book, '1CO');
@@ -133,12 +178,11 @@ test('estudo: as ligações da IA também aceitam abreviações e outros nomes',
 test('app: referência aceita ".", "," e o nome colado ao número; livro de um capítulo; botão do "*"', () => {
   const app = readFileSync(new URL('../src/app.mjs', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /query\.trim\(\)\.match\(\/\^\(\.\+\?\)\\s\*\(\\d\{1,3\}\)\(\?:\\s\*\[:\.,\]\\s\*/);
-  assert.match(app, /const book = findBookByName\(match\[1\], state\.books\);/);
+  assert.match(app, /async function runSearch\(query, searchRequestVersion, reference = readReference\(query, state\.books\)\) \{/);
   assert.match(app, /if \(chapters\.length === 1 && reference\.firstVerse === null && reference\.chapter > 1\) \{/);
   assert.match(html, /<button id="search-prefix" class="text-button search-prefix" type="button" hidden><\/button>/);
-  assert.match(app, /Incluir palavras que começam com “\$\{typed\}”/);
-  assert.match(app, /elements\.searchInput\.value = `\$\{state\.globalSearch\.term\.replace\(/);
+  assert.match(app, /Incluir palavras que começam com “\$\{searchedWord\(\)\}”/);
+  assert.match(app, /elements\.searchInput\.value = `\$\{searchedWord\(\)\}\*`;/);
   assert.match(app, /setTimeout\(\(\) => prepareBibleSearch\(state\.searchBooks\), 1500\);/);
   // O resultado vai para o alto da tela, logo abaixo do menu fixo (celular) e do título do capítulo.
   assert.match(app, /const target = state\.globalSearch \? elements\.searchSummary : elements\.verseList;\s+scrollBelowStickyHeader\(target\);/);

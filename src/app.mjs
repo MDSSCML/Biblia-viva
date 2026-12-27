@@ -4,11 +4,11 @@ import {
   createBackup,
   bibleTopics,
   formatVerseForSharing,
-  findBookByName,
   normalizeText,
   parseWordQuery,
   persistSnapshot,
   prepareBibleSearch,
+  readReference,
   searchBible,
   searchBibleByTerms,
   shareVerseContent,
@@ -16,6 +16,9 @@ import {
   validateBackup,
   wordForms,
 } from './bible-core.mjs';
+// A busca: por palavra, pelo nome de uma passagem e pela frase do jeito que a pessoa lembra.
+import { OLD_VERSION, createBibleSearch, searchMessages, spokenName } from './bible-search.mjs';
+import { knownPassageReference } from './known-passages.mjs';
 // "Seu momento de hoje": passos, textos por tema e o versículo do dia.
 import {
   MOMENT_STEPS,
@@ -525,6 +528,7 @@ const elements = {
   searchSummaryText: document.querySelector('#search-summary-text'),
   searchLoadMore: document.querySelector('#search-load-more'),
   searchPrefix: document.querySelector('#search-prefix'),
+  searchOffer: document.querySelector('#search-offer'),
   topicGrid: document.querySelector('#topic-grid'),
   topicCount: document.querySelector('#topic-count'),
   topicResults: document.querySelector('#topic-results'),
@@ -1123,6 +1127,7 @@ const state = {
   currentVerses: [],
   searchMatches: null,
   searchTerm: '',
+  // O que a busca achou (SearchFound, em src/bible-search.mjs), ou { kind: 'searching' } enquanto procura.
   globalSearch: null,
   topicSearch: null,
   selectedTopicId: null,
@@ -2792,17 +2797,19 @@ async function chooseVersion(id, { save = true } = {}) {
 }
 
 /**
- * Mostra de novo o que estava na tela, agora na versão escolhida: refaz a busca por palavra, a
+ * Mostra de novo o que estava na tela, agora na versão escolhida: refaz a busca por palavra ou frase, a
  * busca por versículos ("João 3:16-18") ou o capítulo, no mesmo ponto da leitura.
  * @returns {Promise<void>}
  */
 async function showTextInVersion() {
+  if (state.globalSearch?.offered) {
+    // Versículos do assunto oferecido: os mesmos, no texto da versão nova.
+    state.globalSearch = { ...state.globalSearch, version: state.version, offer: state.globalSearch.subject };
+    openOfferedSubject({ move: false });
+    return;
+  }
   if (state.globalSearch) {
-    const { term } = state.globalSearch;
-    const shown = state.globalSearch.results.length;
-    const page = searchBible(state.searchBooks, term, { offset: 0, limit: Math.max(50, shown) });
-    state.globalSearch = { term, total: page.total, results: page.results, version: state.version };
-    renderChapter();
+    await searchText(state.globalSearch.query, ++state.searchRequestVersion, { limit: Math.max(50, state.globalSearch.results.length), move: false });
     return;
   }
   if (!state.currentBookId || !state.currentVerses.length) return;
@@ -2899,8 +2906,7 @@ async function loadChapter(bookId, chapter, options = {}) {
   elements.searchInput.value = '';
   elements.searchSummary.hidden = true;
   elements.searchSummaryText.textContent = '';
-  elements.searchLoadMore.hidden = true;
-  elements.searchPrefix.hidden = true;
+  hideSearchButtons();
   try {
     const chapters = await getChapters(bookId);
     if (requestVersion !== state.requestVersion
@@ -3030,6 +3036,8 @@ function renderChapter() {
   // Botão "Sobre o livro" e, no capítulo 1, o cartão da introdução.
   renderIntroEntry();
   elements.studyChapter.disabled = Boolean(state.globalSearch) || !state.currentVerses.length;
+  // Nos resultados da busca, as ferramentas de IA do capítulo saem da tela (styles.css).
+  elements.verseList.closest?.('.reader-card')?.classList.toggle('is-search', Boolean(state.globalSearch));
   // Se o foco estava na barra de ações da conversa, volta para o mesmo botão depois de redesenhar
   // (favoritar ou anotar redesenha o capítulo).
   const chatFocus = findChatActionsFocus();
@@ -3073,11 +3081,16 @@ function renderChapter() {
 }
 
 /**
- * Exibe somente a página atual da busca e preserva as ações locais por referência.
+ * Mostra o que a busca achou: a passagem conhecida (cartão), os versículos da página atual, com as ações locais, e o quadro
+ * no alto, que diz o que foi procurado.
  * @returns {void}
  */
 function renderGlobalSearchResults() {
-  const { term, total, results } = state.globalSearch;
+  const found = state.globalSearch;
+  const searching = found.kind === 'searching';
+  const { summary, count, hint } = searching
+    ? { summary: `Procurando “${found.query}”…`, count: '', hint: 'Procurando os versículos mais parecidos com o que você lembra…' }
+    : searchMessages(found);
   // Resultados da busca são sempre uma lista: sem seletor "Texto" / "Conversa" e sem balões.
   renderReadingModeControl(false);
   // A pergunta é sobre um capítulo; nos resultados da busca o campo some.
@@ -3086,45 +3099,94 @@ function renderGlobalSearchResults() {
   renderIntroEntry();
   elements.verseList.classList.toggle('is-chat', false);
   elements.chapterTitle.textContent = 'Resultados da busca';
-  elements.chapterPosition.textContent = `${total} resultado(s)`;
-  elements.translationLabel.textContent = versionOf(state.globalSearch.version).rotulo;
-  elements.verseList.replaceChildren();
+  elements.chapterPosition.textContent = count;
+  elements.translationLabel.textContent = versionOf(found.version).rotulo;
+  if (hint) renderEmptyVerses(hint);
+  else elements.verseList.replaceChildren(...found.results.map((result) => createSearchResult(result, found.version)));
+  if (found.passage) elements.verseList[found.passageLast ? 'append' : 'prepend'](createPassageCard(found.passage, found.kind !== 'passage'));
 
-  if (results.length === 0) {
-    renderEmptyVerses('Nenhum versículo corresponde à busca na Bíblia.');
-  } else {
-    for (const result of results) {
-      const entry = document.createElement('section');
-      entry.className = 'global-result';
-      const reference = document.createElement('button');
-      reference.className = 'reference-link global-result-reference';
-      reference.type = 'button';
-      reference.textContent = `${result.bookName} ${result.chapter}:${result.number}`;
-      reference.addEventListener('click', () => openVerse(result.bookId, result.chapter, result.number));
-      entry.append(reference, createVerseRow(
-        // Resultado da busca na versão escolhida: o texto é dela.
-        { ...result, ...versionField(state.globalSearch.version) },
-        result.bookName,
-        result.bookId,
-        result.chapter,
-      ));
-      elements.verseList.append(entry);
-    }
-  }
-
-  // A busca acha palavras inteiras (e o plural). Com uma palavra só, o botão refaz a busca com "*",
-  // que acha também as palavras que começam com ela ("amar" → "amarás", "amaram").
-  const words = parseWordQuery(term)?.words ?? [];
-  const single = words.length === 1 ? words[0] : null;
-  // A palavra como a pessoa escreveu ("Deus", não "deus"), sem o "*" e a pontuação.
-  const typed = single ? term.replace(/[^\p{L}\p{N}]+/gu, '') || single.text : '';
-  const searched = single?.prefix ? `palavras que começam com “${typed}”` : `“${term}”`;
-  elements.searchSummaryText.textContent = `Busca na Bíblia: ${searched} · mostrando ${results.length} de ${total} resultado(s)`;
-  const offerPrefix = Boolean(single) && !single.prefix && single.text.length >= 3 && !/^\d+$/.test(single.text);
-  elements.searchPrefix.hidden = !offerPrefix;
-  elements.searchPrefix.textContent = offerPrefix ? `Incluir palavras que começam com “${typed}”` : '';
-  elements.searchLoadMore.hidden = results.length >= total;
+  elements.searchSummaryText.textContent = found.later ? `${summary} Ainda estou procurando…` : summary;
+  hideSearchButtons();
   elements.searchSummary.hidden = false;
+  elements.searchLoadMore.hidden = found.results.length >= found.total;
+  // A busca por palavra acha palavras inteiras (e o plural). Com uma palavra só, o botão refaz a busca com "*",
+  // que acha também as palavras que começam com ela ("amar" → "amarás", "amaram").
+  const words = found.kind === 'words' ? parseWordQuery(found.term)?.words ?? [] : [];
+  if (words.length === 1 && !words[0].prefix && words[0].text.length >= 3 && !/^\d+$/.test(words[0].text)) {
+    elements.searchPrefix.textContent = `Incluir palavras que começam com “${searchedWord()}”`;
+    elements.searchPrefix.hidden = false;
+  }
+  if (found.offer) {
+    elements.searchOffer.textContent = `Ver versículos escolhidos sobre ${SUBJECTS[found.offer]}`;
+    elements.searchOffer.hidden = false;
+  }
+}
+
+/** Some com os botões do quadro da busca. */
+function hideSearchButtons() {
+  for (const button of [elements.searchLoadMore, elements.searchPrefix, elements.searchOffer]) button.hidden = true;
+}
+
+/** A palavra procurada como a pessoa escreveu ("Deus", não "deus"), sem o "*" e a pontuação. */
+function searchedWord() {
+  const { term } = state.globalSearch;
+  return term.replace(/[^\p{L}\p{N}]+/gu, '') || (parseWordQuery(term)?.words[0].text ?? '');
+}
+
+/**
+ * Um versículo da busca: a referência, que abre o capítulo, e a linha com as ações.
+ * @param {import('./bible-search.mjs').FoundVerse} result Versículo.
+ * @param {string} version Versão aberta.
+ * @returns {HTMLElement} Resultado.
+ */
+function createSearchResult(result, version) {
+  const entry = document.createElement('section');
+  entry.className = 'global-result';
+  const reference = document.createElement('button');
+  reference.className = 'reference-link global-result-reference';
+  reference.type = 'button';
+  reference.textContent = `${result.bookName} ${result.chapter}:${result.number}`;
+  // Versículo que a versão aberta não traz: abre no que fica logo antes dele.
+  reference.addEventListener('click', () => openVerse(result.bookId, result.chapter, result.version ? result.openAt : result.number));
+  // O texto é da versão aberta; só quando ela não traz o versículo, da outra.
+  const row = createVerseRow({ ...result, ...versionField(result.version ?? version) }, result.bookName, result.bookId, result.chapter);
+  entry.append(reference, row);
+  const note = result.version ? `Este versículo está na ${spokenName(result.version)}, mas não na ${versionOf(version).sigla}.`
+    : result.quote && `Na ${spokenName(result.quote.version)}: “${result.quote.text}”`;
+  if (note) {
+    const line = document.createElement('p');
+    line.className = 'global-result-note';
+    line.textContent = note;
+    row.querySelector('.verse-text').after(line);
+  }
+  return entry;
+}
+
+/**
+ * Cartão da passagem que a pessoa chamou pelo nome ("filho pródigo"): abre a leitura no começo dela.
+ * @param {{title: string, bookId: string, chapter: number, verse: number}} passage Passagem (findKnownPassage).
+ * @param {boolean} labeled Diz no cartão que é uma passagem conhecida (quando o quadro no alto não diz).
+ * @returns {HTMLButtonElement} Cartão.
+ */
+function createPassageCard(passage, labeled) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'passage-card';
+  const copy = document.createElement('span');
+  copy.className = 'passage-card-copy';
+  const lines = [['label', 'Passagem conhecida'], ['title', passage.title], ['place', knownPassageReference(passage, getBookName(passage.bookId))]];
+  for (const [name, text] of labeled ? lines : lines.slice(1)) {
+    const line = document.createElement('span');
+    line.className = `passage-card-${name}`;
+    line.textContent = text;
+    copy.append(line);
+  }
+  const open = document.createElement('span');
+  open.className = 'passage-card-open';
+  open.textContent = 'Ler';
+  card.append(copy, open);
+  card.addEventListener('click', () => openVerse(passage.bookId, passage.chapter, passage.verse));
+  return card;
 }
 
 /**
@@ -3148,7 +3210,8 @@ function createVerseRow(verse, bookName, bookId = state.currentBookId, chapter =
   row.id = `verse-${bookId}-${chapter}-${verse.number}`;
   // Chave do versículo: o marca-texto pinta a linha no lugar, sem redesenhar o capítulo.
   row.dataset.verseKey = key;
-  if (state.focusedVerse === verse.number) {
+  // Só no capítulo aberto: num resultado da busca, o número igual é de outro versículo.
+  if (!state.globalSearch && state.focusedVerse === verse.number && bookId === state.currentBookId && chapter === state.currentChapter) {
     row.classList.add('is-focused');
   }
 
@@ -7502,40 +7565,16 @@ function activateView(view) {
 }
 
 /**
- * Interpreta uma referência completa no formato "João 3:16" ou "Salmos 23".
- * @param {string} query Consulta digitada.
- * @returns {{book: string, chapter: number, firstVerse: number|null, lastVerse: number|null}|null} Referência ou nulo.
- */
-function parseReference(query) {
-  // Aceita "João 3:16", "João 3.16", "joao 3,16", "João3:16", "Jo 3:16", "1Co 13", "Salmo 23"...
-  // (os nomes e abreviações ficam em findBookByName, de bible-core.mjs).
-  const match = query.trim().match(/^(.+?)\s*(\d{1,3})(?:\s*[:.,]\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?)?$/);
-  if (!match) {
-    return null;
-  }
-  const book = findBookByName(match[1], state.books);
-  if (!book) {
-    return null;
-  }
-  return {
-    book,
-    chapter: Number(match[2]),
-    firstVerse: match[3] ? Number(match[3]) : null,
-    lastVerse: match[4] ? Number(match[4]) : (match[3] ? Number(match[3]) : null),
-  };
-}
-
-/**
  * Aplica busca por referência ou pesquisa textual local em todo o corpus disponível.
  * @param {string} query Consulta já aparada.
  * @param {number} searchRequestVersion Versão que impede buscas antigas de sobrescrever a atual.
+ * @param {ReturnType<typeof readReference>} [reference] Referência, quando ela veio no meio de outras palavras.
  * @returns {Promise<void>}
  */
-async function runSearch(query, searchRequestVersion) {
+async function runSearch(query, searchRequestVersion, reference = readReference(query, state.books)) {
   if (searchRequestVersion !== state.searchRequestVersion) {
     return;
   }
-  const reference = parseReference(query);
   if (reference) {
     if (reference.chapter < 1
         || (reference.firstVerse !== null && reference.firstVerse < 1)
@@ -7581,8 +7620,7 @@ async function runSearch(query, searchRequestVersion) {
       state.searchMatches = matches;
       renderChapter();
       elements.searchSummaryText.textContent = `Resultado para ${query}`;
-      elements.searchLoadMore.hidden = true;
-      elements.searchPrefix.hidden = true;
+      hideSearchButtons();
       elements.searchSummary.hidden = false;
     }
     return;
@@ -7591,15 +7629,105 @@ async function runSearch(query, searchRequestVersion) {
   if (state.searchBooks.length === 0) {
     throw new Error('A busca global local não está disponível. Confira se o arquivo do corpus está presente.');
   }
-  const page = searchBible(state.searchBooks, query, { offset: 0, limit: 50 });
-  state.searchMatches = null;
-  state.searchTerm = '';
-  state.globalSearch = { term: query, total: page.total, results: page.results, version: state.version };
-  activateView('reader');
   learnFromSearch(query);
-  renderGlobalSearchResults();
-  // A busca fica no alto da página; a lista aparece lá embaixo. A tela desce até ela.
-  showSearchResult({ scroll: true });
+  await searchText(query, searchRequestVersion);
+}
+
+/** Quanto a busca pode demorar antes de a tela dizer "Procurando…", em milissegundos. */
+const SEARCHING_DELAY = 250;
+
+/** A Almeida de 1911 já está guardada neste aparelho? */
+const isOldVersionSaved = async () => Boolean(await globalThis.caches?.match(versionFileUrl(OLD_VERSION)).catch(() => null));
+
+/**
+ * Busca por palavra, por nome de passagem e pela frase do jeito que a pessoa lembra (src/bible-search.mjs).
+ * A Almeida de 1911 só é baixada quando a busca por palavra não acha nada: cerca de 1,2 MB, uma vez; depois fica guardada.
+ */
+const bibleSearch = createBibleSearch({
+  readBpm: () => state.bpmBooks,
+  readOld: async () => {
+    if (state.version === OLD_VERSION) return state.searchBooks;
+    // Com a economia de dados do celular ligada, usa só o que já estiver guardado.
+    if (navigator.connection?.saveData && !(await isOldVersionSaved())) return null;
+    return fetchVersionBooks(OLD_VERSION);
+  },
+  readChosen: () => state.dailyList,
+});
+
+/**
+ * Deixa a busca por frase pronta enquanto a pessoa digita. A Almeida de 1911 só entra agora se já estiver guardada: baixar, só
+ * quando a busca precisar dela.
+ * @returns {Promise<void>}
+ */
+async function prepareSearch() {
+  if (await bibleSearch.prepare() && await isOldVersionSaved()) await bibleSearch.prepareOld();
+}
+
+/**
+ * Procura um texto e mostra o que achou. Se a pessoa abrir um capítulo ou fizer outra busca antes de terminar, esta não aparece.
+ * @param {string} query Texto digitado.
+ * @param {number} searchRequestVersion Número desta busca.
+ * @param {{limit?: number, move?: boolean}} [options] limit: tamanho da página; move: leva a tela até o resultado (false na troca de versão).
+ * @returns {Promise<void>}
+ */
+async function searchText(query, searchRequestVersion, { limit = 50, move = true } = {}) {
+  const { version, requestVersion } = state;
+  const waiting = () => searchRequestVersion === state.searchRequestVersion && requestVersion === state.requestVersion && version === state.version;
+  let view = state.activeView;
+  /** Troca o que está na tela. Quem foi para outra página enquanto a busca procurava não é trazido de volta. */
+  const show = (found) => {
+    state.searchMatches = null;
+    state.searchTerm = '';
+    state.globalSearch = found;
+    const stayed = state.activeView === view;
+    if (move && stayed) activateView('reader');
+    view = state.activeView;
+    renderChapter();
+    // A busca fica no alto da página; a lista aparece lá embaixo. A tela desce até ela.
+    if (move && stayed) showSearchResult({ scroll: true });
+  };
+  const slow = setTimeout(() => {
+    if (waiting()) show({ kind: 'searching', query, term: query, version, total: 0, results: [], passage: null });
+  }, SEARCHING_DELAY);
+  let found;
+  try {
+    found = await bibleSearch.search(query, { books: state.searchBooks, version, limit });
+  } finally {
+    clearTimeout(slow);
+  }
+  if (!waiting()) return;
+  if (found.kind === 'reference') {
+    const { book, chapter, firstVerse, lastVerse } = found.place;
+    // Trecho que continua no capítulo seguinte (lastVerse passa do fim): a referência mostra só onde ele começa.
+    const verses = firstVerse === null ? '' : `:${firstVerse}${lastVerse > firstVerse && lastVerse < 999 ? `-${lastVerse}` : ''}`;
+    await runSearch(`${getBookName(book)} ${chapter}${verses}`, searchRequestVersion, found.place);
+    return;
+  }
+  show(found);
+  announce(searchMessages(found).summary);
+  if (found.later) waitForBetter(found);
+}
+
+/**
+ * A Almeida de 1911 demorou a chegar (primeira busca, internet lenta): troca a lista quando ela chegar, se a pessoa ainda não
+ * começou a mexer nela.
+ * @param {import('./bible-search.mjs').SearchFound} found O que está na tela.
+ * @returns {Promise<void>}
+ */
+async function waitForBetter(found) {
+  const place = window.scrollY;
+  const better = await found.later;
+  found.later = null;
+  if (state.globalSearch !== found) return;
+  const touched = Math.abs(window.scrollY - place) > 8 || elements.verseList.contains(document.activeElement);
+  if (!better || touched) {
+    // A lista fica como está, sem redesenhar debaixo do dedo; sai só o "Ainda estou procurando".
+    elements.searchSummaryText.textContent = searchMessages(found).summary;
+    return;
+  }
+  state.globalSearch = better;
+  renderChapter();
+  announce(searchMessages(better).summary);
 }
 
 /**
@@ -7645,13 +7773,26 @@ function scrollBelowStickyHeader(target) {
  * @returns {void}
  */
 function loadMoreSearchResults() {
-  if (!state.globalSearch || state.globalSearch.results.length >= state.globalSearch.total) {
+  const found = state.globalSearch;
+  if (!found?.more || found.results.length >= found.total) {
     return;
   }
-  const offset = state.globalSearch.results.length;
-  const page = searchBible(state.searchBooks, state.globalSearch.term, { offset, limit: 50 });
-  state.globalSearch.results.push(...page.results);
+  found.results.push(...found.more(found.results.length));
   renderGlobalSearchResults();
+}
+
+/**
+ * Troca os versículos parecidos pelos escolhidos para o assunto oferecido no quadro da busca.
+ * @param {{move?: boolean}} [options] move: leva a tela até o começo da lista.
+ * @returns {void}
+ */
+function openOfferedSubject({ move = true } = {}) {
+  const chosen = bibleSearch.openSubject(state.globalSearch, state.searchBooks);
+  if (!chosen) return;
+  state.globalSearch = chosen;
+  renderChapter();
+  if (move) showSearchResult({ scroll: true });
+  announce(searchMessages(chosen).summary);
 }
 
 /**
@@ -10972,8 +11113,7 @@ function bindEvents() {
       state.globalSearch = null;
       elements.searchSummary.hidden = true;
       elements.searchSummaryText.textContent = '';
-      elements.searchLoadMore.hidden = true;
-      elements.searchPrefix.hidden = true;
+      hideSearchButtons();
       renderChapter();
       showStatus('Digite uma referência ou uma palavra para buscar.', true);
       return;
@@ -10996,8 +11136,14 @@ function bindEvents() {
   elements.searchPrefix.addEventListener('click', () => {
     const words = parseWordQuery(state.globalSearch?.term ?? '')?.words ?? [];
     if (words.length !== 1) return;
-    elements.searchInput.value = `${state.globalSearch.term.replace(/[^\p{L}\p{N}]+/gu, '') || words[0].text}*`;
+    elements.searchInput.value = `${searchedWord()}*`;
     elements.searchForm.requestSubmit();
+  });
+  elements.searchOffer.addEventListener('click', () => openOfferedSubject());
+  // Três palavras já são uma frase (menos em "1 Coríntios 13"): a busca por frase vai ficando pronta enquanto a pessoa digita.
+  elements.searchInput.addEventListener('input', () => {
+    if (!/\S+\s+\S+\s+\D\S*$/.test(elements.searchInput.value.trim())) return;
+    prepareSearch().catch((error) => console.warn('[busca] A busca por frase não ficou pronta antes; fica na hora de buscar.', error));
   });
 
   elements.noteForm.addEventListener('submit', (event) => {

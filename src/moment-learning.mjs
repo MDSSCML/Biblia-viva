@@ -63,15 +63,15 @@ export const TOPIC_SUBJECTS = {
 const SUBJECT_WORDS = {
   ansiedade: 'ansi* preocup* inquiet* nervos* estress* panico insonia dormir durmo sono afobad* agonia pensamentos paz',
   medo: 'medo medos medros* temer temerei tema coragem coraj* assust* perigo perigos protec* proteg* inimigo inimigos inseguranc* apavor* pavor',
-  tristeza: 'trist* chor* lagrima* depress* deprim* desanim* aflic* aflit* angusti* consol* sofr* dor dores desesper* abatid* vazio suicid* infeliz',
+  tristeza: 'trist* chor* lagrima* depress* deprim* desanim* aflic* aflit* angusti* consol* sofr* dor dores desesper* abatid* vazio suicid* infeliz trauma*',
   luto: 'luto morte morrer morreu morri morto morta mortos falec* saudade* viuv* sepult* velorio enterro partida ressurrei*',
   solidao: 'solid* sozinh* abandon* desampar* rejei* orfao orfaos isolad* excluid*',
-  cansaco: 'cansa* descans* repous* esgot* exaust* fadiga* forca forcas fraquez* fraco fraca sobrecarreg* desgast*',
-  doenca: 'doenca* doente* cura curar curado curada curou curas enferm* saude cancer hospital remedio* sarar sarou cirurgia*',
-  familia: 'famili* filho filhos filha filhas pai pais mae maes casament* casar casad* casal marido* espos* conjuge noiv* divorci* separac* crianca* irmao irmaos irma irmas gravid* gravidez bebe lar avo avos neto netos',
+  cansaco: 'cansa* descans* repous* esgot* exaust* fadiga* forca forcas fraquez* fraco fraca sobrecarreg* desgast* aguent* ferias motivac* desmotiv*',
+  doenca: 'doenca* doente* cura curar curado curada curou curas enferm* saude cancer hospital remedio* sarar sarou cirurgia* medico medicos tratamento autis*',
+  familia: 'famili* filho filhos filha filhas pai pais mae maes casament* casar casad* casal marido* espos* conjuge noiv* divorci* separac* crianca* irmao irmaos irma irmas gravid* gravidez gestant* bebe lar avo avos neto netos adolescen* madrasta padrasto matrimonio',
   amor: 'amor amar ama amou amizad* amigo amigos amiga amigas namor* relacionament* proximo paixao carinho',
-  sustento: 'trabalh* empreg* desempreg* dinheiro divida dividas financ* salario* negocio negocios prosper* pobre pobres pobreza riqueza* fome contas dizimo* oferta* provisao aluguel',
-  culpa: 'culpa* pecado pecados pecador* perdao perdoa* perdoe arrepend* confess* vergonha misericordi* condena* vicio vicios tentac* recome*',
+  sustento: 'trabalh* empreg* desempreg* dinheiro divida dividas financ* salario* negocio negocios prosper* pobre pobres pobreza riqueza* fome contas dizimo* oferta* provisao aluguel aposentad*',
+  culpa: 'culpa* pecado pecados pecador* perdao perdoa* perdoe arrepend* confess* vergonha misericordi* condena* vicio vicios droga* pornograf* alcoolismo tentac* recome*',
   raiva: 'raiva ira irar irado irada odio odeia vinganca* magoa* rancor* briga* ofens* ofend* injustic* traic* traid* furia',
   decisao: 'decis* decid* escolh* direcao caminho caminhos sabedor* vontade futuro planos discern* conselho*',
   gratidao: 'grat* agradec* louvor louvar louve* alegr* feliz felicidade gozo jubil* celebra*',
@@ -80,7 +80,7 @@ const SUBJECT_WORDS = {
   oracao: 'oracao oracoes orar orai oro clamar clamor jejum suplic* interces* intercede*',
   palavra: 'palavra biblia escritura* mandament* lei leitura estudar',
   espera: 'espera esperar esperanca esperem pacien* aguard* demora* persever* tempo promessa*',
-  proposito: 'proposito* chamado vocac* servir servico missao dom dons talento* valor identidade',
+  proposito: 'proposito* chamado vocac* servir servico missao dom dons talento* valor identidade autoestima missionari* evangeliz* evangelismo',
 };
 
 const WORD_RULES = Object.entries(SUBJECT_WORDS).flatMap(([subject, words]) => words.split(' ').map((word) => ({
@@ -111,6 +111,18 @@ export function subjectsInText(text, limit = 3) {
   }
   return found.slice(0, limit);
 }
+
+/** Frases de quem pode estar em perigo agora, já sem acento. */
+const IN_DANGER = new RegExp('\\b(?:suicid\\w*|(?:quero|queria|vou|penso em|pensando em|pensei em|vontade de|melhor) (?:me matar|morrer|sumir|desaparecer)|'
+  + 'nao (?:quero|aguento|consigo) (?:mais )?viver|sem vontade de viver|desisti(?:r)? (?:da vida|de viver)|'
+  + '(?:quero|queria|vou|penso em|pensando em|pensei em|vontade de) (?:tirar|acabar com) (?:a )?minha (?:propria )?vida)\\b');
+
+/**
+ * A pessoa escreveu algo que pode ser um pedido de socorro? Aí o app acolhe, em vez de procurar a frase no texto.
+ * @param {string} text Texto digitado.
+ * @returns {boolean} true quando pode ser.
+ */
+export const soundsInDanger = (text) => IN_DANGER.test(plain(text).replace(/[^a-z0-9]+/g, ' '));
 
 /** "AAAA-MM-DD" → número do dia (para contar dias sem se perder com fuso ou horário de verão). */
 const dayNumber = (day) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86400000);

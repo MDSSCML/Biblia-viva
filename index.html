@@ -86,8 +86,8 @@
         <header class="topbar">
           <form id="search-form" class="search-form" role="search">
             <span class="search-icon" aria-hidden="true">⌕</span>
-            <label class="sr-only" for="search-input">Buscar referência ou palavra em toda a Bíblia</label>
-            <input id="search-input" type="search" autocomplete="off" placeholder="Referência ou palavra em toda a Bíblia">
+            <label class="sr-only" for="search-input">Buscar uma palavra, uma frase que você lembra ou uma referência em toda a Bíblia</label>
+            <input id="search-input" type="search" autocomplete="off" placeholder="Palavra, frase ou João 3:16">
             <button type="submit">Buscar</button>
           </form>
           <span id="online-label" class="online-label"><span class="online-dot" aria-hidden="true"></span> <span id="online-label-text">Leitura online</span></span>
@@ -203,7 +203,7 @@
             <button id="today-search" class="today-link" type="button">
               <span class="today-link-copy">
                 <strong id="today-search-title">Procurar um versículo</strong>
-                <span id="today-search-text">Por palavra ou por referência, como João 3:16</span>
+                <span id="today-search-text">Pela frase que você lembra, por palavra ou referência</span>
               </span>
               <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
             </button>
@@ -413,6 +413,8 @@
               <!-- A busca acha a palavra inteira (e o plural); este botão refaz com "*", que acha as
                    palavras que começam com ela ("amar" → "amarás", "amaram"). app.mjs mostra e preenche. -->
               <button id="search-prefix" class="text-button search-prefix" type="button" hidden></button>
+              <!-- Frase sem versículo parecido de verdade: oferece os versículos escolhidos do assunto dela. -->
+              <button id="search-offer" class="text-button search-prefix" type="button" hidden></button>
               <button id="search-load-more" class="text-button" type="button" hidden>Carregar mais</button>
             </div>
             <!-- Modo simples: as ações aparecem ao tocar no versículo; esta dica fica sempre à vista

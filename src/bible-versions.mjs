@@ -199,6 +199,34 @@ export function findSameVerse(text, bpmVerses, number) {
   return near >= 0.4 && near > own + 0.2 ? '' : same;
 }
 
+/** O fim da carta aos Romanos: na BPM fica no capítulo 14; nas outras versões, no 16. */
+const MOVED = new Map([[24, 25], [25, 26], [26, 27]].flatMap(([bpm, others]) => [[`ROM.14.${bpm}`, [16, others]], [`ROM.16.${others}`, [14, bpm]]]));
+/** Os outros trechos em que a numeração muda de uma versão para outra: ali o versículo pode estar no número vizinho. */
+const SHIFTED = [['1KI', 22, 43, 53], ['MAT', 23, 13, 14], ['PHP', 1, 16, 17]];
+
+/**
+ * Onde fica, na versão que a pessoa lê, um versículo achado em outra: quase sempre no mesmo número; em poucos lugares, no
+ * vizinho ou em outro capítulo.
+ * @param {Array<object>} books Livros da versão aberta.
+ * @param {{bookId: string, chapter: number, number: number, text: string}} verse Versículo na outra versão.
+ * @returns {{chapter: number, number: number, text: string}|null} Lugar e texto na versão aberta, ou null quando ela não traz o versículo.
+ */
+export function placeInVersion(books, { bookId, chapter, number, text }) {
+  const at = (wanted, found) => {
+    const verse = books.find((book) => book.id === bookId)?.chapters.find((item) => Number(item.chapter) === wanted)?.verses
+      .find((item) => Number(item.number) === found);
+    return verse ? { chapter: wanted, number: found, text: verse.text } : null;
+  };
+  const own = at(chapter, number);
+  const moved = MOVED.get(`${bookId}.${chapter}.${number}`);
+  if (moved) return own ?? at(...moved);
+  if (!SHIFTED.some(([book, inside, first, last]) => book === bookId && inside === chapter && number >= first && number <= last)) return own;
+  const words = wordsOf(text);
+  /** Quantas palavras do versículo também estão no outro texto. */
+  const likeness = (other) => [...wordsOf(other.text)].filter((word) => words.has(word)).length;
+  return [own, at(chapter, number - 1), at(chapter, number + 1)].filter(Boolean).sort((x, y) => likeness(y) - likeness(x))[0] ?? null;
+}
+
 /**
  * Endereço do arquivo da versão (null para a BPM, que tem caminho próprio).
  * @param {string} id Id da versão.

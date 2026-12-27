@@ -9,8 +9,9 @@
  * - Passagens ligadas (data/referencias/<LIVRO>.json, 66 arquivos): não entram na instalação;
  *   cada livro é guardado na primeira vez que é aberto, e daí em diante vale a CÓPIA PRIMEIRO.
  * - Outras versões da Bíblia (data/versoes/<ID>.json, cerca de 1,3 MB cada): não entram na
- *   instalação; cada uma é guardada quando a pessoa a escolhe, e daí em diante vale a CÓPIA PRIMEIRO
- *   (a atualização em segundo plano pergunta ao servidor e, sem mudança, quase não gasta dados).
+ *   instalação; cada uma é guardada quando a pessoa a escolhe (a de 1911, também na primeira vez que ela
+ *   procura uma frase que não está no texto), e daí em diante vale a CÓPIA PRIMEIRO (a atualização em
+ *   segundo plano pergunta ao servidor e, sem mudança, quase não gasta dados).
  * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *
@@ -28,6 +29,9 @@ const APP_FILES = [
   './styles.css',
   './src/app.mjs',
   './src/bible-core.mjs',
+  './src/bible-search.mjs',
+  './src/verse-finder.mjs',
+  './src/known-passages.mjs',
   './src/share-card.mjs',
   './src/study-client.mjs',
   './src/study-firebase.mjs',

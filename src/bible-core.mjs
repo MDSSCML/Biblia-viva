@@ -16,7 +16,8 @@ export function normalizeText(text) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/\s+/g, ' ')
+    // Só onde há o que trocar: refazer cada espaço comum era metade do tempo da busca.
+    .replace(/\s{2,}|[^\S ]/g, ' ')
     .trim();
 }
 
@@ -234,7 +235,7 @@ const BOOK_SHORT_NAMES = new Map(Object.entries({
 }));
 
 /**
- * Deixa o nome de um livro comparável: minúsculo, "1ª", "I" e "1Coríntios" viram "1 coríntios",
+ * Deixa o nome de um livro comparável: minúsculo, "1ª", "I", "Primeira" e "1Coríntios" viram "1 coríntios",
  * ponto final e espaços repetidos saem. Mantém os acentos (para separar "Jó" de "Jo").
  * @param {string} name Nome escrito.
  * @returns {string} Nome arrumado.
@@ -243,6 +244,7 @@ function bookKey(name) {
   return String(name ?? '').toLowerCase().normalize('NFC')
     .replace(/\.+$/, '')
     .replace(/^(iii|ii|i)\s+(?=\p{L})/u, (roman) => `${roman.trim().length} `)
+    .replace(/^(primeir|segund|terceir)[ao]\s+(?=\p{L})/u, (ordinal, start) => `${{ primeir: 1, segund: 2, terceir: 3 }[start]} `)
     .replace(/^([1-3])\s*[ªº°]?\s*(?=\p{L})/u, '$1 ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -276,6 +278,59 @@ export function findBookByName(name, books) {
   if (plain.replace(/[^a-z]/g, '').length >= 3) {
     const starts = list.filter((book) => stripAccents(bookKey(book.name)).startsWith(plain));
     if (starts.length === 1) return starts[0].id;
+  }
+  return null;
+}
+
+/** "capítulo 3 versículo 16", "cap. 3 v. 16": some a palavra do capítulo, e a do versículo vira ":". */
+const tidyReference = (text) => String(text ?? '').trim()
+  .replace(/(?<!\p{L})(?:cap[ií]tulos?|cap)(?!\p{L})\.?\s*(?=\d)/giu, ' ')
+  .replace(/[\s,]*(?<!\p{L})(?:e\s+)?(?:vers[ií]culos?|vers|vs|v)(?!\p{L})\.?\s*(?=\d)/giu, ':');
+
+/**
+ * Lê uma referência do jeito que a pessoa escreve ou dita: "João 3:16", "joao 3,16", "João3:16", "Jo 3 16", "1Co 13",
+ * "Salmo 23", "João 3:16-18", "João capítulo 3 versículo 16", "Mateus 5 a 7" (abre no 5).
+ * @param {string} query Texto digitado.
+ * @param {Array<{id: string, name: string}>} books Livros do app.
+ * @returns {{book: string, chapter: number, firstVerse: number|null, lastVerse: number|null}|null} Referência, ou null.
+ *   lastVerse passa do fim do capítulo quando o trecho continua no seguinte ("Gênesis 1:1-2:3").
+ */
+export function readReference(query, books) {
+  // Livro, capítulo, versículo e o fim do trecho: "18", ou "2:3" quando ele acaba em outro capítulo.
+  const match = tidyReference(query).match(/^(.+?)\s*(\d{1,3})(?:(?:\s*[:.,]\s*|\s+)(\d{1,3}))?(?:(?:\s*[-–]\s*|\s+(?:a|ao|e|até)\s+)(\d{1,3})(\s*[:.,]\s*\d{1,3})?)?$/iu);
+  const book = match && findBookByName(match[1], books);
+  if (!book) return null;
+  const [, , chapter, first, last, nextChapter] = match;
+  const lastVerse = nextChapter ? 999 : Number(last ?? first);
+  return { book, chapter: Number(chapter), firstVerse: first ? Number(first) : null, lastVerse: first ? lastVerse : null };
+}
+
+/**
+ * Separa a referência que veio junto com palavras, no começo ou no fim: "Salmo 91 mil cairão ao teu lado",
+ * "Porque Deus amou o mundo (João 3:16)".
+ * @param {string} query Texto digitado.
+ * @param {Array<{id: string, name: string}>} books Livros do app.
+ * @returns {{book: string, chapter: number, firstVerse: number|null, lastVerse: number|null, text: string}|null} Referência e o
+ *   resto do texto, ou null quando não há as duas coisas.
+ */
+export function splitReference(query, books) {
+  const tidy = tidyReference(query).replace(/[()[\]"“”«»]/g, ' ');
+  const clean = (text) => text.replace(/^[^\p{L}\p{N}*]+|[^\p{L}\p{N}*]+$/gu, '');
+  for (const { 0: numbers, index } of tidy.matchAll(/(?<!\d)\d{1,3}(?!\d)(?:(?:\s*[:.,]\s*|\s+)\d{1,3}(?!\d)(?:\s*[-–]\s*\d{1,3}(?!\d))?)?/g)) {
+    const before = clean(tidy.slice(0, index));
+    const after = clean(tidy.slice(index + numbers.length));
+    // No começo: tudo o que vem antes do número é o nome do livro. "Os 12 discípulos" e "na 3ª hora" não são Oseias e Naum.
+    if (/\p{L}{2}/u.test(after) && !/^(?:os|na)$/i.test(before)) {
+      const reference = readReference(`${before} ${numbers}`, books);
+      if (reference) return { ...reference, text: after };
+    }
+    // No fim: o nome do livro são as últimas palavras antes do número ("1 João" são duas).
+    const words = before.split(/\s+/);
+    for (let size = Math.min(4, words.length - 1); size > 0 && !after; size -= 1) {
+      const reference = readReference(`${words.slice(-size).join(' ')} ${numbers}`, books);
+      const text = clean(words.slice(0, -size).join(' '));
+      if (reference && /\p{L}{2}/u.test(text)) return { ...reference, text };
+    }
   }
   return null;
 }
@@ -371,8 +426,10 @@ function collectBibleMatches(books, terms, matchTerms) {
       if (!chapter || !Array.isArray(chapter.verses)) {
         continue;
       }
-      for (const verse of chapter.verses) {
-        const normalizedVerse = verse ? normalizeText(verse.text) : '';
+      // O capítulo inteiro de uma vez: bem mais rápido do que um versículo por vez.
+      const normalized = normalizeText(chapter.verses.map((verse) => verse?.text ?? '').join('\u0000')).split('\u0000');
+      for (const [index, verse] of chapter.verses.entries()) {
+        const normalizedVerse = normalized[index].trim();
         if (normalizedVerse && matchTerms(normalizedVerse, terms, verse.text)) {
           matches.push({
             bookId: book.id,
