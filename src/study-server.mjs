@@ -149,20 +149,39 @@ function versionFile(path) {
 }
 
 /**
- * Fotos grandes (assets/fotos/<nome>.webp), as da prévia do link (assets/fotos/link/<nome>.jpg) e as páginas de link dos
- * devocionais (devocional/<nome>.html). O nome só tem letras minúsculas e hífen: nada de caminho livre, nem "..".
+ * Fotos grandes (assets/fotos/<nome>.webp) e as da prévia do link (assets/fotos/link/<nome>.jpg). O nome só tem letras
+ * minúsculas e hífen: nada de caminho livre, nem "..".
  * @param {string} path Caminho pedido (sem a query).
  * @returns {[string, string]|null} Arquivo e tipo, ou null se não for um desses arquivos.
  */
 function photoFile(path) {
-  const [, name] = /^\/(?:assets\/fotos|assets\/fotos\/link|devocional)\/([a-z]+(?:-[a-z]+)*)\.(?:webp|jpg|html)$/.exec(path) ?? [];
+  const [, name] = /^\/(?:assets\/fotos|assets\/fotos\/link)\/([a-z]+(?:-[a-z]+)*)\.(?:webp|jpg)$/.exec(path) ?? [];
   if (!name) return null;
   const types = {
     [`/assets/fotos/${name}.webp`]: 'image/webp',
     [`/assets/fotos/link/${name}.jpg`]: 'image/jpeg',
-    [`/devocional/${name}.html`]: 'text/html; charset=utf-8',
   };
   return types[path] ? [`..${path}`, types[path]] : null;
+}
+
+/** Páginas para ler e o que elas usam (geradas por tools/gerar-paginas.mjs). Não entram na instalação do app. */
+const SITE_FILES = new Map([
+  ['/paginas.css', 'text/css; charset=utf-8'],
+  ['/paginas.js', 'text/javascript; charset=utf-8'],
+  ['/sitemap.xml', 'application/xml; charset=utf-8'],
+  ['/versiculo-do-dia/versiculos.json', 'application/json; charset=utf-8'],
+]);
+
+/**
+ * Páginas para ler: a lista de cada parte (livros/) e as páginas dela (livros/genesis.html). Só passam as pastas
+ * conhecidas e nomes com letras minúsculas, números e hífen: nada de caminho livre, nem "..".
+ * @param {string} path Caminho pedido (sem a query).
+ * @returns {[string, string]|null} Arquivo e tipo, ou null se não for um desses arquivos.
+ */
+function pageFile(path) {
+  if (SITE_FILES.has(path)) return [`..${path}`, SITE_FILES.get(path)];
+  const [, folder, name = 'index'] = /^\/(versiculos|passagens|devocional|livros|planos|palavras|versiculo-do-dia)\/(?:([a-z0-9]+(?:-[a-z0-9]+)*)\.html)?$/.exec(path) ?? [];
+  return folder ? [`../${folder}/${name}.html`, 'text/html; charset=utf-8'] : null;
 }
 
 export function checkRequest({ method, url, headers }, port) {
@@ -177,7 +196,7 @@ export function checkRequest({ method, url, headers }, port) {
         || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) return 403;
     return 200;
   }
-  if (!PUBLIC_FILES.has(path) && !crossRefFile(path) && !versionFile(path) && !photoFile(path)) return 404;
+  if (!PUBLIC_FILES.has(path) && !crossRefFile(path) && !versionFile(path) && !photoFile(path) && !pageFile(path)) return 404;
   return method === 'GET' ? 200 : 405;
 }
 
@@ -212,7 +231,7 @@ export function createRequestListener({ port, generateStudy, generateAnswer }) {
     const path = request.url.split('?')[0];
     if (!API_PATHS.has(path)) {
       try {
-        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path) ?? versionFile(path) ?? photoFile(path);
+        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path) ?? versionFile(path) ?? photoFile(path) ?? pageFile(path);
         const contents = await readFile(new URL(file, import.meta.url));
         response.writeHead(200, { 'Content-Type': type });
         response.end(contents);

@@ -46,6 +46,8 @@ const html = read('index.html');
 const app = read('src/app.mjs');
 const styles = read('styles.css');
 const item = (id) => data.items.find((entry) => entry.id === id);
+/** Texto como aparece no HTML das páginas (tools/paginas/modelo.mjs). */
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Largura e altura de um WebP (VP8 com perdas, o formato em que as fotos foram gravadas). */
 function webpSize(path) {
@@ -156,20 +158,22 @@ test('fotos: tamanho certo, leves, com autor e licença; a que pede crédito à 
   assert.ok(existsSync(file(FALLBACK_PHOTO)));
 });
 
-test('página do link: foto e título na prévia, e o toque leva ao devocional no app', () => {
+test('página do link: foto e título na prévia, o texto inteiro para ler e um botão que abre o devocional no app', () => {
   const pages = readdirSync(file('devocional'));
-  assert.deepEqual(pages.sort(), data.items.map(({ id }) => `${id}.html`).sort());
+  assert.deepEqual(pages.sort(), ['index.html', ...data.items.map(({ id }) => `${id}.html`)].sort());
   const site = html.match(/<meta property="og:url" content="([^"]+)">/)[1];
   for (const entry of data.items) {
     const page = read(`devocional/${entry.id}.html`);
     assert.ok(page.includes(`<meta property="og:title" content="${entry.title}">`), entry.id);
     assert.ok(page.includes(`<meta property="og:image" content="${site}assets/fotos/link/${entry.photo}.jpg">`), entry.id);
     assert.ok(page.includes(`<meta property="og:url" content="${devotionalLink(site, entry.id)}">`), entry.id);
-    assert.ok(page.includes(`location.replace('../?devocional=${entry.id}')`), entry.id);
-    assert.ok(page.includes(`<a href="../?devocional=${entry.id}">Ler o devocional</a>`), `${entry.id}: sem JavaScript`);
+    // O Google só mostra a página se ela tiver o texto e não mandar a pessoa embora sozinha.
+    assert.doesNotMatch(page, /location\.(replace|href|assign)|http-equiv="refresh"/, entry.id);
+    for (const paragraph of [...entry.text, ...entry.step, ...entry.prayer]) assert.ok(page.includes(escapeHtml(paragraph)), `${entry.id}: ${paragraph}`);
+    assert.ok(page.includes(`href="../?devocional=${entry.id}" rel="nofollow">Abrir no aplicativo</a>`), entry.id);
     assert.match(page, /<meta property="og:description" content="[^"]{60,}">/, entry.id);
     const { author, license } = data.photos[entry.photo];
-    assert.match(page, new RegExp(`<small>Foto: ${author ?? 'acervo Budgie Backgrounds'} \\(${license}`), `${entry.id}: crédito da foto`);
+    assert.ok(page.includes(`>${author ?? 'Acervo Budgie Backgrounds'}</a> (`) && page.includes(license), `${entry.id}: crédito da foto`);
   }
 });
 
@@ -301,10 +305,10 @@ test('visual: texto acompanha o tamanho da letra, tema escuro próprio e fotos p
 
 /* ---------- Servidor local e service worker ---------- */
 
-test('servidor local: fotos e páginas de link com nome conhecido; nenhum outro caminho', () => {
+test('servidor local: fotos e páginas de devocional com nome conhecido; nenhum outro caminho', () => {
   const status = (url) => checkRequest({ method: 'GET', url, headers: { host: 'localhost:4173' } }, 4173);
-  for (const url of ['/assets/fotos/barcos.webp', '/assets/fotos/mini/barcos.webp', '/assets/fotos/link/barcos.jpg', '/devocional/brasas-na-praia.html', '/devocional/brasas-na-praia.html?x=1', '/data/devocionais.json']) assert.equal(status(url), 200, url);
-  for (const url of ['/assets/fotos/LEIA-ME.md', '/assets/fotos/../../.env', '/assets/fotos/barcos.jpg', '/assets/fotos/link/barcos.webp', '/devocional/', '/devocional/..%2f.env', '/devocional/.html', '/tools/devocionais.mjs', '/devocional/a/b.html']) assert.equal(status(url), 404, url);
+  for (const url of ['/assets/fotos/barcos.webp', '/assets/fotos/mini/barcos.webp', '/assets/fotos/link/barcos.jpg', '/devocional/brasas-na-praia.html', '/devocional/brasas-na-praia.html?x=1', '/devocional/', '/data/devocionais.json']) assert.equal(status(url), 200, url);
+  for (const url of ['/assets/fotos/LEIA-ME.md', '/assets/fotos/../../.env', '/assets/fotos/barcos.jpg', '/assets/fotos/link/barcos.webp', '/devocional', '/devocional/..%2f.env', '/devocional/.html', '/tools/devocionais.mjs', '/devocional/a/b.html']) assert.equal(status(url), 404, url);
 });
 
 test('service worker: link de devocional abre o texto no app, com ou sem internet', () => {
@@ -324,8 +328,8 @@ test('service worker: link de devocional abre o texto no app, com ou sem interne
     return answer;
   };
   assert.deepEqual({ ...visit('devocional/jesus-chorou.html') }, { url: `${scope}?devocional=jesus-chorou`, code: 302 });
-  // Página de outra pasta, nome estranho ou pedido que não é abrir página: segue o caminho normal.
-  for (const [path, mode] of [['devocional/Jesus.html', 'navigate'], ['outra/devocional/jesus-chorou.html', 'navigate'], ['devocional/jesus-chorou.html', 'no-cors']]) {
+  // A lista, página de outra pasta, nome estranho ou pedido que não é abrir página: segue o caminho normal.
+  for (const [path, mode] of [['devocional/', 'navigate'], ['devocional/index.html', 'navigate'], ['devocional/Jesus.html', 'navigate'], ['outra/devocional/jesus-chorou.html', 'navigate'], ['devocional/jesus-chorou.html', 'no-cors']]) {
     const answer = visit(path, mode);
     assert.equal(typeof answer?.then, 'function', path);
     answer.catch(() => {});

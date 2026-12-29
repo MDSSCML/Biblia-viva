@@ -111,10 +111,44 @@ Textos para ler com calma, escritos para o que a pessoa está vivendo. Cada um t
 - **Leitura:** a passagem vem na versão que a pessoa lê, com **Ler a passagem inteira**. **Ouvir** lê tudo em voz alta, destaca o parágrafo e acompanha na tela; dá para pausar de qualquer ponto pelo botão do topo. O tamanho da letra é o mesmo escolhido no "Aa".
 - **Uma direção:** **Quero fazer isto** leva uma frase curta para o alto da página Hoje ("Chamar alguém para um café"), até a pessoa tocar em **Já fiz** ou **Tirar**. Uma por vez, sem cobrança e sem lembrete.
 - **Amém:** marca o texto como lido e conta o dia na ofensiva. Não marca o capítulo como lido, porque a passagem é só uma parte dele. Depois dele aparecem **Enviar o devocional**, **Ler o capítulo inteiro** e **Escolher outro devocional**.
-- **Link:** quem recebe vê a foto e o título na conversa, e o toque abre o mesmo texto no app. Cada devocional tem para isso uma página pequena em `devocional/`; quem já tem o app instalado vai direto, até sem internet.
+- **Link:** quem recebe vê a foto e o título na conversa. Quem já tem o app vai direto para o texto, até sem internet; quem não tem vê a página do devocional, com o texto inteiro e o botão **Abrir no aplicativo**. Essas páginas ficam em `devocional/` e também são as que o Google lê (veja "Páginas para o Google", abaixo).
 - **Sem IA e sem internet:** os textos já estão no aparelho. O que a pessoa escolhe em "O que você está vivendo?" não é enviado a lugar nenhum nem muda os versículos do momento.
-- **Mudar ou escrever textos:** edite `tools/devocionais.mjs` (as regras de escrita estão no alto do arquivo) e rode `node tools/gerar-devocionais.mjs`, que confere tamanho, passagem, palavras e fotos, põe os versículos exatos da BPM e refaz `data/devocionais.json`, as páginas de `devocional/` e os créditos das fotos. Uma situação pode ter mais de um texto: o cartão abre primeiro o que ainda não foi lido.
+- **Mudar ou escrever textos:** edite `tools/devocionais.mjs` (as regras de escrita estão no alto do arquivo) e rode `node tools/gerar-devocionais.mjs`, que confere tamanho, passagem, palavras e fotos, põe os versículos exatos da BPM e refaz `data/devocionais.json` e os créditos das fotos. Depois, escreva o título e a descrição do devocional novo em `tools/paginas/devocionais.mjs` e rode `node tools/gerar-paginas.mjs`, que refaz as páginas. Uma situação pode ter mais de um texto: o cartão abre primeiro o que ainda não foi lido.
 - **Fotos:** `tools/fotos.mjs` tem autor, licença e endereço de cada uma, e [assets/fotos/LEIA-ME.md](assets/fotos/LEIA-ME.md) mostra tudo numa tabela. O crédito aparece no fim de cada devocional.
+
+## Páginas para o Google
+
+O app é uma página só, montada pelo navegador, e o Google quase não tem o que ler nela. Por isso o site tem também **150 páginas prontas**, com o texto inteiro, feitas para quem procura a Bíblia no Google e ainda não conhece o app. Cada uma responde a uma busca e leva para o app no lugar certo.
+
+| Pasta | O que tem | Quantas |
+| --- | --- | --- |
+| `livros/` | os 66 livros: resumo, quem escreveu, época, contexto, divisão e versículos conhecidos; e a lista em ordem e por letra | 67 |
+| `versiculos/` | versículos por tema (ansiedade, gratidão, aniversário, abertura de culto...), cada um com explicação curta | 29 |
+| `passagens/` | as passagens mais procuradas, explicadas (Salmos 91, 23 e 121, os 10 Mandamentos, João 3:16...) | 17 |
+| `planos/` | os 13 planos do app, dia a dia, para imprimir | 14 |
+| `devocional/` | os 12 devocionais, com o texto inteiro | 13 |
+| `palavras/` | dicionário bíblico: palavras difíceis e medidas | 9 |
+| `versiculo-do-dia/` | o versículo de hoje, o mesmo do aviso diário, e o de cada dia do ano | 1 |
+
+- **De onde vêm os textos:** quase tudo é do próprio app (introduções, devocionais, palavras difíceis, planos, versículos do momento). O que foi escrito para as páginas está em `tools/paginas/`: temas, passagens, explicações, títulos e descrições. O texto da Bíblia é sempre lido da BPM.
+- **Como os assuntos foram escolhidos:** pelas sugestões da busca do Google no Brasil, em 29/12/2026 ("versículos para abertura de culto com explicação", "quanto vale um talento na Bíblia", "plano de leitura bíblica 2027 para imprimir").
+- **Refazer as páginas:** `node tools/gerar-paginas.mjs`. Rode sempre que mudar um texto do app usado nelas (introduções, devocionais, palavras difíceis, planos, versículos) ou um texto de `tools/paginas/`. O teste avisa quando as páginas ficaram para trás. Só são regravadas as que mudaram, e a data de cada uma só muda junto com o conteúdo. Não edite à mão os arquivos dessas pastas, o `sitemap.xml` nem o `404.html`.
+- **O gerador para e avisa** quando um título ou uma descrição não cabe no resultado do Google, quando dois são iguais, quando um link não leva a lugar nenhum ou quando um versículo ficou pela metade.
+- **Todo mês de dezembro:** em `tools/paginas/planos.mjs`, troque o `ANO`; troque o ano também nos títulos e nas descrições que o citam, ali e em `tools/paginas/indices.mjs` (o teste mostra os que faltam); rode o gerador e publique. O versículo do dia continua certo mesmo sem isso.
+- **Endereço não muda:** depois de publicada, uma página não troca de endereço. O Google e quem guardou o link perderiam o caminho.
+- **No app:** as páginas usam o mesmo tema e o mesmo tamanho de letra escolhidos no app. No fim da página Hoje, **Para ler e compartilhar** leva a cada parte. Elas não são instaladas com o app: ficam guardadas quando a pessoa abre. No computador, `node server.mjs` também as mostra (http://localhost:4173/livros/).
+- **`sitemap.xml`** é a lista dos endereços para os buscadores. **`404.html`** é a página que o GitHub mostra quando o endereço não existe.
+
+### Avisar o Google (uma vez só)
+
+1. Abra o [Google Search Console](https://search.google.com/search-console) e escolha **Prefixo do URL**: `https://mdsscml.github.io/Biblia-viva/`.
+2. Em **Arquivo HTML**, baixe o arquivo de confirmação (`google....html`), ponha na pasta do projeto, ao lado do `index.html`, publique e toque em **Verificar**. Não apague esse arquivo depois: a confirmação depende dele.
+3. Em **Sitemaps**, escreva `sitemap.xml` e envie.
+4. Em **Inspeção de URL**, cole o endereço das páginas mais importantes e toque em **Solicitar indexação** (há um limite por dia).
+
+As páginas aparecem aos poucos, em dias ou semanas, e a posição de cada uma quem decide é o Google. Em **Desempenho**, o Search Console mostra o que as pessoas digitaram para chegar: é o melhor lugar para descobrir a próxima página a escrever. Para ver o que já entrou, procure no Google por `site:mdsscml.github.io/Biblia-viva`.
+
+Trocar o endereço do site (um domínio próprio, por exemplo) pede três passos: mudar o endereço nas marcas `og:` e `canonical` do `index.html`, rodar o gerador, que usa o endereço de lá em todas as páginas, e enviar o mapa de novo no Search Console.
 
 ## Notificação diária ("Hora da Palavra")
 
@@ -396,6 +430,7 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - **Pergunte enquanto lê.** No fim da tela do leitor fica o campo "Pergunte sobre {livro} {capítulo}…". Ele abre um painel (bottom sheet no celular) onde a pessoa digita uma pergunta simples ou toca numa sugestão. Antes da primeira pergunta aparecem três perguntas fixas, iguais em todo capítulo: "Explique este capítulo em poucas palavras", "Quem são as pessoas aqui?" e "O que isso significa hoje?". Depois de cada resposta, a própria IA manda até três novas sugestões na mesma resposta, sem pedido extra. Uma pergunta simples recebe de 2 a 4 frases corridas, sem títulos; só respostas com duas partes de verdade ganham títulos curtos ("No texto", "Contexto", "Para pensar"). A IA fala como quem explica a um amigo, sem elogiar a pergunta, e corrige com gentileza quando a pergunta afirma algo que o texto não diz. Cada resposta tem no máximo 120 palavras, e os versículos citados viram botões (4:2) que fecham o painel e levam até o versículo. A IA recebe só o capítulo aberto (texto da BPM), a pergunta e as duas últimas perguntas e respostas da conversa; não busca no livro todo. Trocar de capítulo começa uma conversa nova. A chave **Perguntas com IA**, ao lado de "Estudar capítulo com IA", liga e desliga o recurso: desligada, o campo some e nada é enviado; a escolha fica salva (chave `biblia-viva:ask-enabled`) e vale em todas as abas. A chave e o campo não aparecem quando a IA não está configurada.
 - Planos de leitura com andamento local (veja "Planos de leitura", acima).
 - Devocionais para o que a pessoa está vivendo, com foto, passagem, direção e oração, para ler ou ouvir (veja "Devocionais", acima).
+- 150 páginas prontas para quem procura a Bíblia no Google, cada uma com o caminho para o app (veja "Páginas para o Google", acima).
 - Passagens ligadas de cada versículo, com o texto da BPM (veja "Passagens ligadas", acima).
 - Retoma o último livro e capítulo lidos após recarregar a página.
 - Exporta e importa um arquivo JSON com favoritos, anotações, marcas do marca-texto, andamento dos planos, grupo, ofensiva, capítulos lidos, devocionais, preferências e posição de leitura. A importação valida o arquivo, pede confirmação antes de substituir os dados atuais e recarrega a página.
@@ -441,7 +476,7 @@ O cartão de versículo e o recorte opcional da foto são processados localmente
 ## Testes
 
 ```powershell
-node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\devocionais.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\busca-lembrada.test.mjs test\compartilhar-versiculos.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs test\wiki.test.mjs test\versiculo-bpm.test.mjs test\mini-pregacao.test.mjs test\vozes.test.mjs test\modelos-pregacao.test.mjs test\fala.test.mjs
+node --test test\bible-core.test.mjs test\daily-clock.test.mjs test\favorites-layout.test.mjs test\responsive-layout.test.mjs test\gemini-study.test.mjs test\gemini-provider.test.mjs test\study-server-security.test.mjs test\study-ui.test.mjs test\study-firebase.test.mjs test\devtools-guard.test.mjs test\emotions.test.mjs test\devocionais.test.mjs test\paginas.test.mjs test\theme.test.mjs test\streak.test.mjs test\reading-log.test.mjs test\text-size.test.mjs test\conversation.test.mjs test\pwa.test.mjs test\notify.test.mjs test\notificacoes.test.mjs test\plans.test.mjs test\plan-notify.test.mjs test\listen.test.mjs test\reading-map.test.mjs test\grupo-app.test.mjs test\grupos-servidor.test.mjs test\cross-refs.test.mjs test\cross-refs-study.test.mjs test\cross-refs-app.test.mjs test\ask.test.mjs test\busca-palavras.test.mjs test\busca-lembrada.test.mjs test\compartilhar-versiculos.test.mjs test\navegacao-final.test.mjs test\topics-favorites-sync.test.mjs test\verse-study.test.mjs test\highlights.test.mjs test\simple-mode.test.mjs test\troca-servidor.test.mjs test\troca-app.test.mjs test\versoes.test.mjs test\glossario.test.mjs test\copia-servidor.test.mjs test\copia-app.test.mjs test\introducoes.test.mjs test\wiki.test.mjs test\versiculo-bpm.test.mjs test\mini-pregacao.test.mjs test\vozes.test.mjs test\modelos-pregacao.test.mjs test\fala.test.mjs
 node --check src\app.mjs
 node --check src\bible-core.mjs
 node --check src\bible-search.mjs
@@ -453,6 +488,8 @@ node --check src\devotionals.mjs
 node --check tools\devocionais.mjs
 node --check tools\fotos.mjs
 node --check tools\gerar-devocionais.mjs
+node --check tools\gerar-paginas.mjs
+node --check paginas.js
 node --check src\study-firebase.mjs
 node --check src\devtools-guard.mjs
 node --check src\emotions.mjs

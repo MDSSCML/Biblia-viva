@@ -1,12 +1,12 @@
-// Gera data/devocionais.json (os devocionais, com os versículos exatos da BPM), as páginas de devocional/ (para o
-// link enviado mostrar a foto e o título) e assets/fotos/LEIA-ME.md (de quem é cada foto).
-// Os textos estão em tools/devocionais.mjs e as fotos em tools/fotos.mjs.
+// Gera data/devocionais.json (os devocionais, com os versículos exatos da BPM) e assets/fotos/LEIA-ME.md (de quem é
+// cada foto). Os textos estão em tools/devocionais.mjs e as fotos em tools/fotos.mjs.
 //
 // Uso (na pasta do projeto):  node tools/gerar-devocionais.mjs
+// Depois, rode node tools/gerar-paginas.mjs: ele faz as páginas de devocional/, que o Google e a prévia do link leem.
 //
 // O gerador para com um aviso quando algo está errado: passagem que não existe, texto fora do tamanho, sinal ou
 // palavra que não entra, foto que falta, endereço repetido.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readBpmCorpus } from '../test/usfx-corpus.mjs';
 import { DEVOCIONAIS, SITUACOES } from './devocionais.mjs';
 import { FOTOS, LICENCAS, REGISTROS } from './fotos.mjs';
@@ -32,11 +32,8 @@ const corpus = readBpmCorpus(xml);
 const order = [...corpus.keys()];
 /** Os livros antes de Mateus são do Antigo Testamento. */
 const novoTestamento = order.indexOf('MAT');
-/** Endereço do site publicado, o mesmo da página inicial. */
-const site = /<meta property="og:url" content="([^"]+)">/.exec(readFileSync(new URL('index.html', root), 'utf8'))[1];
 
 const palavras = (text) => text.trim().split(/\s+/).filter(Boolean).length;
-const html = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Todos os arquivos do projeto terminam as linhas do mesmo jeito (CRLF). */
 const grava = (path, text) => writeFileSync(new URL(path, root), text.replace(/\r?\n/g, '\r\n'));
 
@@ -129,64 +126,6 @@ ${linhas(inOrder)}
 }
 `);
 
-/** Página do link: o WhatsApp lê a foto e o título daqui; quem toca vai direto para o devocional no app. */
-function pagina({ id, title, reference, situation, text, photo }) {
-  const address = `${site}devocional/${id}.html`;
-  const name = SITUACOES.find(([key]) => key === situation)[1];
-  const description = `${name}. ${text[0]}`;
-  const [shows, author, license] = FOTOS[photo];
-  const credit = `Foto: ${author ?? 'acervo Budgie Backgrounds'} (${license}${/^CC BY/.test(license) ? ', com corte' : ''})`;
-  return `<!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- Gerada por tools/gerar-devocionais.mjs. Serve para a prévia do link; o texto inteiro abre no app. -->
-    <title>${html(title)} · Bíblia Viva</title>
-    <meta name="description" content="${html(description)}">
-    <meta name="theme-color" content="#294b3b">
-    <link rel="canonical" href="${address}">
-    <meta property="og:type" content="article">
-    <meta property="og:locale" content="pt_BR">
-    <meta property="og:site_name" content="Bíblia Viva">
-    <meta property="og:title" content="${html(title)}">
-    <meta property="og:description" content="${html(description)}">
-    <meta property="og:url" content="${address}">
-    <meta property="og:image" content="${site}assets/fotos/link/${photo}.jpg">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="${html(`${shows}. ${credit}`)}">
-    <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png">
-    <script>location.replace('../?devocional=${id}');</script>
-    <style>
-      body { display: grid; min-height: 100vh; box-sizing: border-box; margin: 0; padding: 32px 24px; place-content: center; background: #294b3b; color: #fffefa; font-family: Georgia, "Times New Roman", serif; text-align: center; }
-      h1 { margin: 0 0 8px; font-size: 34px; font-weight: 400; line-height: 1.2; }
-      p { max-width: 520px; margin: 0 auto 22px; font-size: 19px; line-height: 1.6; }
-      a { color: #fffefa; font-size: 19px; }
-      small { display: block; margin-top: 36px; font-size: 14px; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>${html(title)}</h1>
-      <p>${html(reference)}</p>
-      <p>${html(text[0])}</p>
-      <a href="../?devocional=${id}">Ler o devocional</a>
-      <small>${html(credit)}</small>
-    </main>
-  </body>
-</html>
-`;
-}
-
-mkdirSync(new URL('devocional/', root), { recursive: true });
-// Devocional que saiu ou mudou de endereço não deixa página velha para trás.
-for (const file of readdirSync(new URL('devocional/', root))) {
-  if (!items.some(({ id }) => file === `${id}.html`)) rmSync(new URL(`devocional/${file}`, root));
-}
-for (const item of items) grava(`devocional/${item.id}.html`, pagina(item));
-
 // Créditos das fotos, para quem abrir a pasta.
 const usos = (name) => [
   ...items.filter(({ photo }) => photo === name).map(({ title }) => `abre "${title}"`),
@@ -200,6 +139,8 @@ Arquivo gerado por \`tools/gerar-devocionais.mjs\` a partir de \`tools/fotos.mjs
 - \`mini/<nome>.webp\`: 480 × 320, para os cartões. Vem na instalação e fica no lugar da grande quando não há internet.
 - \`link/<nome>.jpg\`: 1200 × 630, para a prévia do link enviado.
 
+As mesmas fotos abrem as páginas de \`livros/\`, \`versiculos/\`, \`passagens/\`, \`planos/\` e \`palavras/\`. O crédito está no fim de cada página.
+
 As fotos foram cortadas e diminuídas. A da plantação teve a cor suavizada. A do rio Nilo é CC BY-SA 4.0: o crédito dela aparece no fim do devocional, e as cópias mudadas daqui seguem a mesma licença.
 
 | Foto | O que mostra | Autor | Licença | Endereço | Registro da licença | Onde aparece |
@@ -210,4 +151,4 @@ ${Object.entries(FOTOS).map(([name, [shows, author, license, url, record]]) => {
   }).join('\n')}
 `);
 
-console.log(`${items.length} devocionais em data/devocionais.json, ${items.length} páginas em devocional/ e os créditos em assets/fotos/LEIA-ME.md`);
+console.log(`${items.length} devocionais em data/devocionais.json e os créditos em assets/fotos/LEIA-ME.md. Agora rode: node tools/gerar-paginas.mjs`);

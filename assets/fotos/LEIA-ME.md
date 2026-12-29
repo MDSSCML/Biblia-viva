@@ -6,6 +6,8 @@ Arquivo gerado por `tools/gerar-devocionais.mjs` a partir de `tools/fotos.mjs`. 
 - `mini/<nome>.webp`: 480 × 320, para os cartões. Vem na instalação e fica no lugar da grande quando não há internet.
 - `link/<nome>.jpg`: 1200 × 630, para a prévia do link enviado.
 
+As mesmas fotos abrem as páginas de `livros/`, `versiculos/`, `passagens/`, `planos/` e `palavras/`. O crédito está no fim de cada página.
+
 As fotos foram cortadas e diminuídas. A da plantação teve a cor suavizada. A do rio Nilo é CC BY-SA 4.0: o crédito dela aparece no fim do devocional, e as cópias mudadas daqui seguem a mesma licença.
 
 | Foto | O que mostra | Autor | Licença | Endereço | Registro da licença | Onde aparece |

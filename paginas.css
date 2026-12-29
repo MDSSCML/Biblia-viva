@@ -1,0 +1,826 @@
+/*
+ * Páginas que o Google lê: livros/, versiculos/, passagens/, devocional/, planos/, palavras/ e versiculo-do-dia/.
+ * O HTML é gerado por tools/gerar-paginas.mjs. O aplicativo (index.html) usa styles.css, e não este arquivo.
+ *
+ * Ideia da página: uma Bíblia com notas na margem. A referência, a pergunta ou a palavra ficam na margem; o texto
+ * fica ao lado, com um fio entre os dois. No celular, a margem sobe para cima do texto.
+ *
+ * As cores são as do aplicativo. O tema e o tamanho da letra seguem o que a pessoa escolheu lá (src/theme-boot.js).
+ */
+:root {
+  color-scheme: light;
+  --page: #f5f2e9;
+  --paper: #fffefa;
+  --ink: #25342d;
+  --soft: #56615a;
+  --line: #d9d4c5;
+  --green: #355d4b;
+  --green-dark: #294b3b;
+  --green-soft: #e4ece2;
+  --fill: #294b3b;
+  --on-fill: #fffefa;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --leitura: var(--reading-scale, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #121614;
+  --paper: #1a1f1c;
+  --ink: #e6e3d8;
+  --soft: #b0b5aa;
+  --line: #343d38;
+  --green: #9accab;
+  --green-dark: #17231d;
+  --green-soft: #1f2b24;
+  --fill: #3d6a53;
+  --on-fill: #f4f2ea;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--green);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid #c28b45;
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0 0 14px;
+}
+
+/* Fica fora da tela até receber o foco do teclado. */
+.pular {
+  position: absolute;
+  left: -9999px;
+  z-index: 5;
+  padding: 12px 18px;
+  background: var(--paper);
+}
+
+.pular:focus {
+  top: 8px;
+  left: 8px;
+}
+
+/* ---------- Topo ---------- */
+.topo {
+  background: var(--green-dark);
+  color: #f6f5ee;
+}
+
+.topo-dentro {
+  display: flex;
+  max-width: 1080px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 26px;
+  margin: 0 auto;
+  padding: 12px 24px;
+}
+
+.marca {
+  color: inherit;
+  font-family: var(--serif);
+  font-size: 22px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.marca-leve {
+  opacity: 0.86;
+}
+
+/* No celular, as partes do site ficam no rodapé. */
+.topo-partes {
+  display: none;
+}
+
+.topo-partes a {
+  color: inherit;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.topo-partes a:hover,
+.topo-partes a[aria-current="page"] {
+  text-decoration: underline;
+}
+
+.topo-abrir,
+.botao {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+}
+
+.topo-abrir {
+  background: #fffefa;
+  color: #294b3b;
+  font-size: 15px;
+}
+
+.botao {
+  border: 0;
+  background: var(--fill);
+  color: var(--on-fill);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 17px;
+}
+
+/* ---------- Caminho e capa ---------- */
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px 40px;
+}
+
+.trilha ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 16px 0 14px;
+  color: var(--soft);
+  font-size: 15px;
+  list-style: none;
+}
+
+.trilha li {
+  display: flex;
+  align-items: center;
+}
+
+.trilha li + li::before {
+  margin-right: 10px;
+  color: var(--soft);
+  content: "/";
+}
+
+.trilha a {
+  display: inline-block;
+  padding: 4px 0;
+}
+
+.capa {
+  position: relative;
+  display: flex;
+  min-height: 300px;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #294b3b;
+  color: #fffefa;
+  isolation: isolate;
+}
+
+.capa img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Escurece só onde o título fica, medido de baixo para cima. */
+.capa::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, rgba(14, 26, 20, 0.88) 0, rgba(14, 26, 20, 0.74) 120px, rgba(14, 26, 20, 0.42) 240px, rgba(14, 26, 20, 0.12) 380px);
+  content: "";
+}
+
+.capa-texto {
+  max-width: 860px;
+  padding: 28px 24px 26px;
+}
+
+.capa h1 {
+  margin: 0;
+  font-size: clamp(30px, 4.6vw, 46px);
+  line-height: 1.14;
+}
+
+.capa p {
+  margin: 10px 0 0;
+  font-size: 17px;
+}
+
+/* ---------- Notas na margem ---------- */
+.linha {
+  padding: 24px 0 10px;
+  scroll-margin-top: 12px;
+}
+
+.margem {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.margem p {
+  margin: 0 0 10px;
+}
+
+.margem h2,
+.margem h3 {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-size: 21px;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.texto {
+  max-width: 660px;
+  font-size: calc(18px * var(--leitura));
+}
+
+.texto h3 {
+  margin: 0 0 8px;
+  font-size: calc(22px * var(--leitura));
+  line-height: 1.3;
+}
+
+.bloco {
+  margin: 38px 0 6px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+/* Texto da Bíblia. */
+.biblia {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: calc(22px * var(--leitura));
+  line-height: 1.5;
+}
+
+.destaque .biblia {
+  font-size: calc(27px * var(--leitura));
+  line-height: 1.42;
+}
+
+.versos p {
+  margin: 0 0 10px;
+}
+
+.versos .n {
+  margin-right: 4px;
+  color: var(--soft);
+  font-family: var(--sans);
+  font-size: 0.62em;
+  font-weight: 600;
+  vertical-align: 0.42em;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.acoes a,
+.acoes button {
+  min-height: 32px;
+  padding: 4px 0;
+}
+
+.acoes span a {
+  padding: 0;
+}
+
+/* Botões que a página cria com o paginas.js (sem ele, não aparecem). */
+.acoes button {
+  border: 0;
+  background: none;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+cite {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* ---------- Listas ---------- */
+.lista {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.lista li:last-child,
+.dias li:last-child {
+  border-bottom: 0;
+}
+
+/* O primeiro item fica na mesma altura do nome que está na margem. */
+.texto > .lista > li:first-child,
+.texto > .dias > li:first-child,
+.texto > details > summary {
+  padding-top: 0;
+}
+
+.lista a {
+  display: inline-block;
+  padding: 3px 0;
+}
+
+.lista span {
+  display: block;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.numerada {
+  padding-left: 1.9em;
+  list-style: decimal;
+}
+
+.numerada li::marker {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.fatos ul {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+
+.atalhos a {
+  display: inline-block;
+  margin: 0 14px 4px 0;
+  padding: 5px 0;
+}
+
+.curtos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.curtos li {
+  padding: 0 0 14px;
+}
+
+.curtos .biblia {
+  margin-bottom: 4px;
+}
+
+.curtos p {
+  margin-bottom: 4px;
+}
+
+.conta {
+  font-weight: 600;
+}
+
+.nota {
+  color: var(--soft);
+  font-size: calc(16px * var(--leitura));
+}
+
+.conhecidos .biblia + .acoes {
+  margin-bottom: 24px;
+}
+
+/* ---------- Dias dos planos ---------- */
+.dias {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dias li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dias .dia {
+  display: inline-block;
+  min-width: 8.2em;
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.dias a {
+  display: inline-block;
+  padding: 3px 0;
+}
+
+.dias .assunto {
+  display: block;
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.dias .biblia {
+  display: block;
+  margin: 0;
+  font-size: calc(19px * var(--leitura));
+}
+
+.dias .hoje {
+  background: var(--green-soft);
+}
+
+summary {
+  padding: 8px 0;
+  color: var(--green);
+  cursor: pointer;
+}
+
+/* ---------- Versículo ou devocional de hoje (paginas.js preenche) ---------- */
+#hoje:empty {
+  display: none;
+}
+
+/* Enquanto o de hoje não chega, o que vem depois espera escondido, no máximo 3 segundos: assim nada pula na tela. */
+@media (scripting: enabled) {
+  #hoje:empty ~ * {
+    visibility: hidden;
+    animation: aparecer 0s linear 3s forwards;
+  }
+}
+
+@keyframes aparecer {
+  to {
+    visibility: visible;
+  }
+}
+
+#hoje {
+  margin: 26px 0 8px;
+  padding: 28px 24px 18px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+#hoje h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+#hoje .biblia {
+  font-size: calc(26px * var(--leitura));
+  line-height: 1.42;
+}
+
+#hoje p {
+  max-width: 660px;
+  font-size: calc(18px * var(--leitura));
+}
+
+/* ---------- Oração, convite e rodapé ---------- */
+.oracao {
+  margin: 34px 0 14px;
+  padding: 32px 24px 22px;
+  border-radius: 14px;
+  background: #294b3b;
+  color: #fffefa;
+}
+
+:root[data-theme="dark"] .oracao {
+  background: #1f3329;
+}
+
+.oracao h2 {
+  margin: 0 0 14px;
+  font-size: 24px;
+}
+
+.oracao p {
+  max-width: 680px;
+  font-family: var(--serif);
+  font-size: calc(21px * var(--leitura));
+  line-height: 1.55;
+}
+
+.oracao p + p {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 254, 250, 0.28);
+}
+
+.convite {
+  margin: 30px 0 0;
+  padding: 28px 24px;
+  border-radius: 14px;
+  background: var(--green-soft);
+}
+
+.convite h2 {
+  margin: 0 0 8px;
+  font-size: 25px;
+  line-height: 1.25;
+}
+
+.convite p {
+  max-width: 660px;
+}
+
+.rodape {
+  border-top: 1px solid var(--line);
+}
+
+.rodape-dentro {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 24px 34px;
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.rodape nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  margin-bottom: 14px;
+  font-size: 16px;
+}
+
+.rodape nav a {
+  padding: 7px 0;
+}
+
+.nao-achou {
+  padding-top: 40px;
+}
+
+.nao-achou h1 {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 4.6vw, 44px);
+  line-height: 1.15;
+}
+
+/* Modo simples do aplicativo: letra maior também aqui. */
+:root[data-simple="on"] body {
+  font-size: 19px;
+}
+
+:root[data-simple="on"] .margem,
+:root[data-simple="on"] .acoes,
+:root[data-simple="on"] .lista span,
+:root[data-simple="on"] .trilha ol {
+  font-size: 18px;
+}
+
+/* ---------- Telas largas: a margem vai para o lado, com um fio entre ela e o texto ---------- */
+@media (min-width: 820px) {
+  .capa {
+    min-height: 380px;
+  }
+
+  .capa-texto {
+    padding: 40px 44px 38px;
+  }
+
+  .linha {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .margem {
+    padding: 24px 28px 10px 0;
+  }
+
+  .texto {
+    max-width: none;
+    padding: 24px 0 10px 34px;
+    border-left: 1px solid var(--line);
+  }
+
+  .texto > * {
+    max-width: 660px;
+  }
+
+  .bloco {
+    margin: 0;
+    padding: 44px 0 10px 264px;
+  }
+
+  .oracao,
+  .convite {
+    padding-right: 44px;
+    padding-left: 264px;
+  }
+
+  #hoje {
+    padding: 34px 44px 22px;
+  }
+
+  .oracao {
+    padding-top: 42px;
+    padding-bottom: 30px;
+  }
+
+  .convite {
+    padding-top: 34px;
+    padding-bottom: 36px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .topo-partes {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 2px 20px;
+  }
+
+  .topo-partes a {
+    padding: 8px 0;
+  }
+}
+
+/* ---------- Papel: só o que interessa, com um quadradinho para marcar cada dia ---------- */
+@page {
+  margin: 16mm 15mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    --page: #fff;
+    --ink: #000;
+    --soft: #333;
+    --line: #bbb;
+    --green: #000;
+  }
+
+  .topo,
+  .trilha,
+  .capa img,
+  .capa::after,
+  .linha.veja,
+  .convite,
+  .rodape nav,
+  .acoes,
+  .pular {
+    display: none;
+  }
+
+  body {
+    font-size: 11pt;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .capa {
+    display: block;
+    min-height: 0;
+    background: none;
+    color: #000;
+  }
+
+  .capa-texto {
+    padding: 0 0 8pt;
+  }
+
+  .capa h1 {
+    font-size: 20pt;
+  }
+
+  .oracao {
+    padding: 10pt 0;
+    background: none !important;
+    color: #000;
+  }
+
+  .linha {
+    display: block;
+    padding: 6pt 0;
+    break-inside: avoid-page;
+  }
+
+  .texto {
+    padding: 0;
+    border: 0;
+    font-size: 11pt;
+  }
+
+  .biblia,
+  .oracao p {
+    font-size: 12.5pt;
+  }
+
+  .plano .mes {
+    break-inside: auto;
+  }
+
+  /* Título não fica sozinho no fim da folha. */
+  .bloco,
+  .plano .mes .margem {
+    break-after: avoid;
+  }
+
+  .plano .mes .margem h2 {
+    font-size: 13pt;
+  }
+
+  .plano .dias {
+    columns: 2;
+    column-gap: 24pt;
+  }
+
+  /* Leitura comprida continua embaixo do texto, e não do quadradinho. */
+  .plano .dias li {
+    padding: 2.5pt 0 2.5pt 14pt;
+    border: 0;
+    text-indent: -14pt;
+    break-inside: avoid;
+  }
+
+  .plano .dias a {
+    display: inline;
+    padding: 0;
+  }
+
+  .plano .dias li::before {
+    display: inline-block;
+    width: 8pt;
+    height: 8pt;
+    margin-right: 6pt;
+    border: 1px solid #000;
+    content: "";
+    vertical-align: -1pt;
+  }
+
+  .plano .dias .dia {
+    min-width: 0;
+    margin-right: 4pt;
+    font-size: 10pt;
+    text-indent: 0;
+  }
+
+  .plano .dias .assunto {
+    font-size: 9.5pt;
+    text-indent: 0;
+  }
+
+  a {
+    color: #000;
+    text-decoration: none;
+  }
+}

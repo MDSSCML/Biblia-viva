@@ -15,6 +15,8 @@
  * - Fotos grandes (assets/fotos/<nome>.webp, de 10 a 150 KB): não entram na instalação; cada uma é guardada
  *   quando aparece pela primeira vez. As pequenas, dos cartões, entram e servem de reserva.
  * - Link de devocional (devocional/<nome>.html): quem já tem o app vai direto para o texto, mesmo sem internet.
+ * - Páginas para ler (livros/, versiculos/, passagens/, planos/, palavras/, versiculo-do-dia/): não entram na instalação;
+ *   cada uma é guardada quando é aberta. Sem internet e sem cópia, a pessoa vai para o app.
  * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *
@@ -393,15 +395,24 @@ function isLongLived(url) {
     || url.pathname.includes('/data/referencias/') || url.pathname.includes('/data/versoes/');
 }
 
+/** Caminho dentro do site ("devocional/jesus-chorou.html"), ou null se for de fora dele. */
+function sitePath(url) {
+  const base = new URL(self.registration.scope).pathname;
+  return url.pathname.startsWith(base) ? url.pathname.slice(base.length) : null;
+}
+
 /**
- * Página de link de um devocional (devocional/<nome>.html). Ela existe para a prévia da conversa e para quem ainda não
- * tem o app; quem já tem vai direto para o texto.
+ * Página de link de um devocional (devocional/<nome>.html). Ela existe para o Google, para a prévia da conversa e para
+ * quem ainda não tem o app; quem já tem vai direto para o texto. A lista (devocional/) abre normalmente.
  */
 function sharedDevotional(url) {
-  const base = new URL(self.registration.scope);
-  const id = url.pathname.startsWith(base.pathname)
-    && /^devocional\/([a-z]+(?:-[a-z]+)*)\.html$/.exec(url.pathname.slice(base.pathname.length));
-  return id ? new URL(`./?devocional=${id[1]}`, base).href : null;
+  const id = /^devocional\/(?!index\.html)([a-z]+(?:-[a-z]+)*)\.html$/.exec(sitePath(url) ?? '');
+  return id ? new URL(`./?devocional=${id[1]}`, self.registration.scope).href : null;
+}
+
+/** É a página do próprio app? As páginas para ler ficam em pastas (livros/, versiculos/...). */
+function isAppPage(url) {
+  return ['', 'index.html'].includes(sitePath(url));
 }
 
 self.addEventListener('install', (event) => {
@@ -445,11 +456,14 @@ async function store(request, response) {
   }
 }
 
-/** Cópia guardada; para a página, vale a página inicial (o app abre e se vira sem rede). */
+/**
+ * Cópia guardada; para a página do app, vale a página inicial (o app abre e se vira sem rede). No lugar de uma página
+ * para ler, ela não serve: aberta dentro de uma pasta, não acharia os próprios arquivos.
+ */
 async function cachedCopy(request) {
   const cache = await caches.open(CACHE_NAME);
   const found = await cache.match(request, { ignoreSearch: true });
-  if (found || request.mode !== 'navigate') return found;
+  if (found || request.mode !== 'navigate' || !isAppPage(new URL(request.url))) return found;
   return cache.match('./', { ignoreSearch: true });
 }
 
@@ -468,8 +482,12 @@ async function networkFirst(request) {
     // Sem rede: segue para a cópia.
   }
   const cached = await cachedCopy(request);
-  // Sem cópia, espera a rede mesmo (ou mostra o erro do navegador).
-  return cached || network;
+  if (cached) return cached;
+  // Sem cópia, espera a rede mesmo (ou mostra o erro do navegador). Página para ler sem internet: abre o app.
+  if (request.mode === 'navigate' && !isAppPage(new URL(request.url))) {
+    return network.catch(() => Response.redirect(self.registration.scope, 302));
+  }
+  return network;
 }
 
 async function cacheFirst(event) {
