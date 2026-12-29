@@ -2,6 +2,7 @@
 import { validateHighlights } from './highlights.mjs';
 // Ofensiva, capítulos lidos e preferências também vão no backup (e na troca de aparelho).
 import { isKnownVersion, versionOf } from './bible-versions.mjs';
+import { normalizeDevotionals } from './devotionals.mjs';
 import { normalizePreferences } from './preferences.mjs';
 import { normalizeReadingLog } from './reading-log.mjs';
 import { normalizeStreak } from './streak.mjs';
@@ -673,13 +674,15 @@ export function validateBackup(value, availableBookIds = null) {
         availableBookIds,
       ),
     } : {}),
+    // Devocionais lidos, guardados e a direção escolhida (backups novos).
+    ...(value.devotionals !== undefined ? { devotionals: checkVersioned(value.devotionals, normalizeDevotionals, 'O backup contém devocionais inválidos.') } : {}),
     // Preferências (tema, letra, modo simples, conversa, voz): valor inválido só fica de fora.
     ...(value.preferences !== undefined ? { preferences: checkPreferences(value.preferences) } : {}),
   };
 }
 
 /**
- * Confere um bloco com "version: 1" (ofensiva, capítulos lidos) e passa pelo normalizador dele.
+ * Confere um bloco com "version: 1" (ofensiva, capítulos lidos, devocionais) e passa pelo normalizador dele.
  * @param {unknown} value Bloco do backup.
  * @param {(raw: unknown) => object} normalize Normalizador do módulo.
  * @param {string} message Mensagem se o formato não servir.
@@ -714,7 +717,7 @@ function checkPreferences(value) {
 
 /**
  * Cria uma representação de backup independente do estado mutável da aplicação.
- * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null, highlights?: Record<string, object>, streak?: object, readingLog?: object, preferences?: object}} data Dados locais.
+ * @param {{favorites: Array<object>, notes: Record<string, string>, completedDays: number[], position: object|null, highlights?: Record<string, object>, streak?: object, readingLog?: object, devotionals?: object, preferences?: object}} data Dados locais.
  * @param {string} exportedAt Data/hora do backup.
  * @returns {object} Objeto pronto para serialização JSON.
  */
@@ -733,6 +736,7 @@ export function createBackup(data, exportedAt = new Date().toISOString()) {
     // Ofensiva, capítulos lidos (mapa da leitura) e preferências do aparelho.
     ...(data.streak ? { streak: JSON.parse(JSON.stringify(data.streak)) } : {}),
     ...(data.readingLog ? { readingLog: JSON.parse(JSON.stringify(data.readingLog)) } : {}),
+    ...(data.devotionals ? { devotionals: JSON.parse(JSON.stringify(data.devotionals)) } : {}),
     ...(data.preferences ? { preferences: { ...data.preferences } } : {}),
   };
 }

@@ -12,6 +12,9 @@
  *   instalação; cada uma é guardada quando a pessoa a escolhe (a de 1911, também na primeira vez que ela
  *   procura uma frase que não está no texto), e daí em diante vale a CÓPIA PRIMEIRO (a atualização em
  *   segundo plano pergunta ao servidor e, sem mudança, quase não gasta dados).
+ * - Fotos grandes (assets/fotos/<nome>.webp, de 10 a 150 KB): não entram na instalação; cada uma é guardada
+ *   quando aparece pela primeira vez. As pequenas, dos cartões, entram e servem de reserva.
+ * - Link de devocional (devocional/<nome>.html): quem já tem o app vai direto para o texto, mesmo sem internet.
  * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *
@@ -62,6 +65,20 @@ const APP_FILES = [
   './src/moment-texts.mjs',
   './src/moment-learning.mjs',
   './src/daily-word.mjs',
+  './src/devotionals.mjs',
+  './data/devocionais.json',
+  './assets/fotos/mini/duna.webp',
+  './assets/fotos/mini/mar-agitado.webp',
+  './assets/fotos/mini/lago-parado.webp',
+  './assets/fotos/mini/barcos.webp',
+  './assets/fotos/mini/pegadas.webp',
+  './assets/fotos/mini/areia-e-estrelas.webp',
+  './assets/fotos/mini/estrelas.webp',
+  './assets/fotos/mini/nilo.webp',
+  './assets/fotos/mini/janela.webp',
+  './assets/fotos/mini/estrada.webp',
+  './assets/fotos/mini/capim-dourado.webp',
+  './assets/fotos/mini/nao-me-esquecas.webp',
   './src/notify.mjs',
   './src/notify-config.mjs',
   './data/versiculos-notificacao.json',
@@ -376,6 +393,17 @@ function isLongLived(url) {
     || url.pathname.includes('/data/referencias/') || url.pathname.includes('/data/versoes/');
 }
 
+/**
+ * Página de link de um devocional (devocional/<nome>.html). Ela existe para a prévia da conversa e para quem ainda não
+ * tem o app; quem já tem vai direto para o texto.
+ */
+function sharedDevotional(url) {
+  const base = new URL(self.registration.scope);
+  const id = url.pathname.startsWith(base.pathname)
+    && /^devocional\/([a-z]+(?:-[a-z]+)*)\.html$/.exec(url.pathname.slice(base.pathname.length));
+  return id ? new URL(`./?devocional=${id[1]}`, base).href : null;
+}
+
 self.addEventListener('install', (event) => {
   // Guarda tudo de uma vez; se algum arquivo faltar, tenta de novo na próxima visita.
   event.waitUntil(
@@ -401,6 +429,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
+  const devotional = request.mode === 'navigate' && sharedDevotional(url);
+  if (devotional) {
+    event.respondWith(Response.redirect(devotional, 302));
+    return;
+  }
   event.respondWith(isLongLived(url) ? cacheFirst(event) : networkFirst(request));
 });
 

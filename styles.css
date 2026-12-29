@@ -732,7 +732,7 @@ h1 {
   padding: clamp(24px, 4vw, 36px);
   border-radius: 22px;
   background-color: #294536;
-  background-image: linear-gradient(105deg, rgba(10, 26, 18, .86), rgba(10, 26, 18, .68)), url("assets/paisagem-diaria.jpg");
+  background-image: linear-gradient(105deg, rgba(10, 26, 18, .86), rgba(10, 26, 18, .68)), var(--moment-photo, none);
   background-position: center;
   background-size: cover;
   color: #fffefa;
@@ -12580,8 +12580,9 @@ button.verse-number:focus-visible {
   max-width: 760px;
 }
 
+/* A foto muda com o tema do versículo do dia (setMomentPhotos, em app.mjs). */
 .moment-card {
-  background-image: linear-gradient(rgba(19, 36, 29, .5), rgba(19, 36, 29, .82)), url("assets/paisagem-diaria.jpg");
+  background-image: linear-gradient(rgba(19, 36, 29, .56), rgba(19, 36, 29, .84)), var(--moment-photo, none);
 }
 
 .moment-card-title {
@@ -12922,10 +12923,16 @@ button.verse-number:focus-visible {
   --moment-mark-done: #ffffff;
 }
 
-.moment-dialog[data-step="respire"] {
-  background-image: linear-gradient(rgba(17, 33, 26, .66), rgba(17, 33, 26, .72) 40%, rgba(17, 33, 26, .88)), url("assets/paisagem-diaria.jpg");
+.moment-dialog[data-step="respire"],
+.moment-dialog[data-step="ore"] {
+  background-image: linear-gradient(rgba(17, 33, 26, .66), rgba(17, 33, 26, .72) 40%, rgba(17, 33, 26, .88)), var(--moment-photo, none);
   background-position: center;
   background-size: cover;
+}
+
+/* A oração tem a sua própria foto. */
+.moment-dialog[data-step="ore"] {
+  background-image: linear-gradient(rgba(17, 33, 26, .7), rgba(17, 33, 26, .76) 40%, rgba(17, 33, 26, .9)), var(--moment-prayer-photo, none);
 }
 
 .moment-dialog[data-step="pense"],
@@ -13221,7 +13228,7 @@ button.verse-number:focus-visible {
   gap: 10px;
   padding: 24px;
   background-color: #294b3b;
-  background-image: linear-gradient(rgba(19, 36, 29, .46), rgba(19, 36, 29, .74)), url("assets/paisagem-diaria.jpg");
+  background-image: linear-gradient(rgba(19, 36, 29, .5), rgba(19, 36, 29, .78)), var(--moment-photo, none);
   background-position: center 42%;
   background-size: cover;
 }
@@ -13932,4 +13939,997 @@ button.verse-number:focus-visible {
 :root[data-theme="dark"] .sermon-copy,
 :root[data-theme="dark"] .sermon-questions ol {
   color: var(--night-text);
+}
+
+/* ==========================================================================
+   Devocionais (regras em src/devotionals.mjs): página com os cartões, leitura em tela cheia e a direção que
+   fica na página "Hoje". As fotos entram por variáveis do CSS (setPhoto, em app.mjs).
+   ========================================================================== */
+
+/* A busca do topo também sai daqui: a página é só para escolher um texto. */
+:root[data-view="devotional"] .topbar {
+  display: none;
+}
+
+#devotional-view {
+  max-width: 760px;
+}
+
+.devotional-intro {
+  margin: 8px 0 22px;
+  color: #56615a;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.devotional-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #e6e3d7;
+}
+
+/* A largura de cada aba segue o nome dela: com as três, nenhuma quebra em duas linhas no celular. */
+.devotional-tabs button {
+  min-height: 44px;
+  flex: 1 1 auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #25382e;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.devotional-tabs button[hidden] {
+  display: none;
+}
+
+.devotional-tabs button[aria-pressed="true"] {
+  background: #fffefa;
+  box-shadow: 0 1px 3px rgba(37, 56, 46, .14);
+}
+
+.devotional-status {
+  margin: 20px 0 0;
+  color: #56615a;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.devotional-status[hidden] {
+  display: none;
+}
+
+.devotional-subtitle {
+  margin: 26px 0 12px;
+  color: #56615a;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.devotional-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.devotional-grid li {
+  display: grid;
+}
+
+/* Cartão de foto: a sombra de baixo garante a leitura do nome em qualquer foto. */
+.devotional-card {
+  position: relative;
+  display: flex;
+  min-height: 152px;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #294b3b;
+  color: #ffffff;
+  isolation: isolate;
+  text-align: left;
+}
+
+.devotional-card img {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms ease;
+}
+
+.devotional-card::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(rgba(16, 34, 25, .06), rgba(16, 34, 25, .16) 30%, rgba(16, 34, 25, .68) 62%, rgba(16, 34, 25, .82));
+  content: "";
+}
+
+.devotional-card:hover img {
+  transform: scale(1.04);
+}
+
+.devotional-card-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  letter-spacing: -.1px;
+  line-height: 1.28;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+.devotional-read-mark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(16, 34, 25, .78);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.devotional-card:focus-visible {
+  outline: 3px solid #c28b45;
+  outline-offset: 3px;
+}
+
+/* Listas "Pela Bíblia" e "Guardados" (esta sem título: a aba já diz). */
+.devotional-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.devotional-list:first-child {
+  margin-top: 14px;
+}
+
+.devotional-row {
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid #dfdccf;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.devotional-row img {
+  width: 78px;
+  height: 56px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.devotional-row-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.devotional-row-title {
+  color: #25382e;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.devotional-row-reference {
+  color: #56615a;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.devotional-row:hover .devotional-row-title {
+  color: var(--green);
+}
+
+.devotional-row:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.devotional-credit-note {
+  margin: 20px 0 0;
+  color: #56615a;
+  font-size: 13px;
+}
+
+/* ---------- Página "Hoje": a direção escolhida e o "Novo" ---------- */
+
+.new-tag {
+  margin-left: 6px;
+  padding: 2px 9px 3px;
+  border-radius: 999px;
+  background: #355d4b;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+
+.new-tag[hidden] {
+  display: none;
+}
+
+.devotional-now {
+  margin: 0 0 18px;
+  padding: 16px 18px 12px;
+  border: 1px solid #cfdccf;
+  border-radius: 16px;
+  background: #e9f0e9;
+}
+
+.devotional-now[hidden],
+.devotional-now [hidden] {
+  display: none;
+}
+
+.devotional-now-title {
+  margin: 0 0 4px;
+  color: #4a5a50;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.devotional-now-text {
+  margin: 0;
+  color: #25382e;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(20px * var(--reading-scale));
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.devotional-now-text:focus {
+  outline: none;
+}
+
+#devotional-now-thanks {
+  padding: 4px 0 8px;
+}
+
+.devotional-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 12px;
+}
+
+.devotional-now-actions button {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.devotional-now-actions .primary-button {
+  padding: 0 20px;
+  border-radius: 9px;
+}
+
+.devotional-now-actions .text-button {
+  padding: 0 10px;
+  color: #294b3b;
+  font-weight: 600;
+}
+
+.devotional-now-actions .text-button:hover {
+  background: #dbe6dc;
+}
+
+.devotional-now-actions .devotional-now-remove {
+  margin-left: auto;
+  color: #4a5a50;
+  font-weight: 500;
+}
+
+/* ---------- Leitura: tela cheia no celular, cartão alto no computador ---------- */
+
+.devotional-dialog {
+  --devotional-paper: #fffefa;
+  --devotional-ink: #2b3a32;
+  --devotional-heading: #25382e;
+  --devotional-soft: #56615a;
+  --devotional-line: #dfdccf;
+  --devotional-tint: #e9f0e9;
+  --devotional-link: #294b3b;
+  --devotional-number: #72551f;
+  --devotional-spoken: #f7ecd3;
+  position: fixed;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--devotional-paper);
+  color: var(--devotional-ink);
+}
+
+@supports (height: 100dvh) {
+  .devotional-dialog {
+    height: 100dvh;
+  }
+}
+
+.devotional-dialog[open] {
+  display: flex;
+}
+
+.devotional-dialog::backdrop {
+  background: rgba(20, 30, 24, .72);
+}
+
+.devotional-dialog [hidden] {
+  display: none;
+}
+
+.devotional-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Barra de cima: transparente sobre a foto; firme, com o título, quando a leitura passa dela. */
+.devotional-bar {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  border-bottom: 1px solid transparent;
+  transition: background 180ms ease;
+}
+
+.devotional-bar.is-solid {
+  border-bottom-color: var(--devotional-line);
+  background: var(--devotional-paper);
+}
+
+.devotional-bar-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  margin: 0;
+  color: var(--devotional-heading);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  opacity: 0;
+  text-overflow: ellipsis;
+  transition: opacity 180ms ease;
+  white-space: nowrap;
+}
+
+.devotional-bar.is-solid .devotional-bar-title {
+  opacity: 1;
+}
+
+.devotional-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(16, 34, 25, .55);
+  color: #ffffff;
+}
+
+.devotional-icon svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.devotional-bar.is-solid .devotional-icon {
+  background: transparent;
+  color: var(--devotional-heading);
+}
+
+.devotional-heart[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.devotional-bar.is-solid .devotional-heart {
+  color: #a44f47;
+}
+
+/* Um botão só para pausar e continuar: o desenho muda. */
+.devotional-dialog .icon-pause,
+.devotional-dialog .is-playing .icon-play {
+  display: none;
+}
+
+.devotional-dialog .is-playing .icon-pause {
+  display: inline;
+}
+
+.devotional-dialog .icon-play {
+  fill: currentColor;
+}
+
+.devotional-hero {
+  position: relative;
+  display: flex;
+  min-height: clamp(290px, 46vh, 430px);
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 84px 24px 26px;
+  background-color: #294b3b;
+  background-image: var(--devotional-mini, none);
+  background-position: center;
+  background-size: cover;
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.devotional-photo {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.devotional-photo.is-loaded {
+  opacity: 1;
+}
+
+.devotional-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  /* Medido de baixo para cima: o escuro acompanha o texto, mesmo com o título em três linhas. */
+  background: linear-gradient(to top, rgba(16, 34, 25, .84), rgba(16, 34, 25, .74) 120px, rgba(16, 34, 25, .6) 190px, rgba(16, 34, 25, .2) 270px, rgba(16, 34, 25, .08) 340px);
+  content: "";
+}
+
+.devotional-kicker {
+  margin: 0 0 6px;
+  color: #f8e3b9;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.devotional-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(33px, 9.4vw, 44px);
+  letter-spacing: -.9px;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.devotional-title:focus,
+.devotional-after h3:focus {
+  outline: none;
+}
+
+.devotional-article {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 24px 46px;
+}
+
+.devotional-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.devotional-meta {
+  margin: 0;
+  color: var(--devotional-soft);
+  font-size: 15px;
+}
+
+.devotional-listen {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 1px solid #b9c4b5;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--devotional-link);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.devotional-listen svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.6;
+}
+
+.devotional-note {
+  margin: 10px 0 0;
+  color: var(--devotional-soft);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.devotional-passage {
+  margin: 20px -10px 30px;
+  padding: 18px 18px 8px;
+  border-radius: 14px;
+  background: var(--devotional-tint);
+}
+
+.devotional-passage p {
+  margin: 0 0 9px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(18px * var(--reading-scale));
+  line-height: 1.6;
+}
+
+.devotional-verse-number {
+  color: var(--devotional-number);
+  font-family: Inter, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.devotional-passage-foot {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.devotional-whole {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--devotional-link);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.devotional-version {
+  margin-left: auto;
+  color: var(--devotional-soft);
+  font-size: 13px;
+}
+
+.devotional-text p {
+  margin: 0 0 21px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(19px * var(--reading-scale));
+  line-height: 1.68;
+  text-wrap: pretty;
+}
+
+/* O primeiro parágrafo entra maior: é o convite para continuar. */
+.devotional-text p:first-child {
+  margin-bottom: 24px;
+  color: var(--devotional-heading);
+  font-size: calc(23px * var(--reading-scale));
+  letter-spacing: -.2px;
+  line-height: 1.55;
+}
+
+.devotional-step {
+  margin-top: 34px;
+  padding-top: 28px;
+  border-top: 1px solid var(--devotional-line);
+}
+
+.devotional-step-title {
+  margin: 0 0 14px;
+  color: var(--devotional-heading);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -.4px;
+  line-height: 1.3;
+}
+
+.devotional-step-text p {
+  margin: 0 0 14px;
+  font-size: calc(17px * var(--reading-scale));
+  line-height: 1.6;
+}
+
+.devotional-step-choose {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 8px;
+  padding: 8px 18px;
+  border: 1px solid #355d4b;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--devotional-link);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.devotional-step-choose[aria-pressed="true"] {
+  background: var(--devotional-tint);
+}
+
+/* Oração sobre a segunda foto. O escuro por cima deixa a letra clara legível em qualquer uma. */
+.devotional-prayer {
+  background-color: #1f3a2d;
+  background-image: linear-gradient(rgba(16, 34, 25, .66), rgba(16, 34, 25, .7) 55%, rgba(16, 34, 25, .86)), var(--devotional-prayer-photo, none);
+  background-position: center;
+  background-size: cover;
+  color: #fffefa;
+}
+
+.devotional-prayer-inner {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 62px 24px 46px;
+}
+
+.devotional-prayer-title {
+  margin: 0 0 24px;
+  color: #eef2ea;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.devotional-prayer-text p {
+  margin: 0 0 20px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(clamp(22px, 6vw, 25px) * var(--reading-scale));
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.devotional-amen,
+.devotional-outline,
+.devotional-plain {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.devotional-amen {
+  margin-top: 16px;
+  border: 0;
+  background: #fffefa;
+  color: #294b3b;
+}
+
+.devotional-amen:hover {
+  background: #f1efe4;
+}
+
+.devotional-after {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 26px;
+  border-top: 1px solid rgba(255, 255, 255, .3);
+}
+
+.devotional-after h3 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.devotional-after .devotional-amen {
+  margin-top: 6px;
+}
+
+.devotional-send-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.devotional-outline {
+  border: 1px solid rgba(255, 255, 255, .6);
+  background: transparent;
+  color: #ffffff;
+  font-size: 16px;
+}
+
+.devotional-plain {
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: 16px;
+}
+
+.devotional-credit {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 24px calc(22px + env(safe-area-inset-bottom, 0px));
+  color: var(--devotional-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.devotional-credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.devotional-dialog button:focus-visible,
+.devotional-credit a:focus-visible {
+  outline: 3px solid #c28b45;
+  outline-offset: 2px;
+}
+
+/* Parágrafo que está sendo lido em voz alta. */
+.devotional-article .is-spoken {
+  border-radius: 4px;
+  background: var(--devotional-spoken);
+  box-shadow: 0 0 0 7px var(--devotional-spoken);
+}
+
+/* Na oração, o destaque escurece a foto: a letra clara fica ainda mais legível. */
+.devotional-prayer .is-spoken {
+  border-radius: 4px;
+  background: rgba(8, 20, 14, .55);
+  box-shadow: 0 0 0 9px rgba(8, 20, 14, .55);
+}
+
+@media (max-width: 360px) {
+  .devotional-tabs button {
+    padding: 0 3px;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 621px) {
+  .devotional-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .devotional-card {
+    min-height: 172px;
+    padding: 16px;
+  }
+
+  .devotional-card-name {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 721px) {
+  .devotional-dialog {
+    width: min(720px, calc(100% - 48px));
+    height: min(900px, calc(100vh - 48px));
+    margin: auto;
+    border-radius: 22px;
+  }
+
+  .devotional-bar {
+    padding: 14px 18px 12px;
+  }
+
+  .devotional-hero {
+    padding: 84px 40px 30px;
+  }
+
+  .devotional-article {
+    padding: 18px 40px 52px;
+  }
+
+  .devotional-prayer-inner {
+    padding: 70px 40px 52px;
+  }
+
+  .devotional-credit {
+    padding: 16px 40px 24px;
+  }
+
+  .devotional-amen,
+  .devotional-step-choose {
+    width: auto;
+    min-width: 220px;
+  }
+
+  .devotional-after .devotional-amen {
+    width: 100%;
+  }
+}
+
+/* Celular deitado: a foto encolhe para o texto aparecer. */
+@media (max-height: 560px) {
+  .devotional-hero {
+    min-height: 210px;
+    padding-top: 66px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .devotional-card img,
+  .devotional-photo,
+  .devotional-bar,
+  .devotional-bar-title {
+    transition: none;
+  }
+
+  .devotional-card:hover img {
+    transform: none;
+  }
+}
+
+:root[data-simple="on"] .devotional-card-name,
+:root[data-simple="on"] .devotional-row-title {
+  font-size: 21px;
+}
+
+:root[data-simple="on"] .devotional-intro,
+:root[data-simple="on"] .devotional-status,
+:root[data-simple="on"] .devotional-subtitle,
+:root[data-simple="on"] .devotional-tabs button,
+:root[data-simple="on"] .devotional-meta,
+:root[data-simple="on"] .devotional-listen,
+:root[data-simple="on"] .devotional-whole,
+:root[data-simple="on"] .devotional-row-reference {
+  font-size: 17px;
+}
+
+:root[data-simple="on"] .devotional-kicker,
+:root[data-simple="on"] .devotional-prayer-title,
+:root[data-simple="on"] .devotional-step-choose,
+:root[data-simple="on"] .devotional-amen,
+:root[data-simple="on"] .devotional-outline,
+:root[data-simple="on"] .devotional-plain {
+  font-size: 18px;
+}
+
+/* ---------- Modo noturno ---------- */
+
+:root[data-theme="dark"] .devotional-intro,
+:root[data-theme="dark"] .devotional-credit-note,
+:root[data-theme="dark"] .devotional-status,
+:root[data-theme="dark"] .devotional-subtitle,
+:root[data-theme="dark"] .devotional-row-reference {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .devotional-tabs {
+  background: var(--night-surface);
+}
+
+:root[data-theme="dark"] .devotional-tabs button {
+  color: var(--night-text);
+}
+
+:root[data-theme="dark"] .devotional-tabs button[aria-pressed="true"] {
+  background: var(--night-fill);
+  box-shadow: none;
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .devotional-row {
+  border-bottom-color: var(--night-border);
+}
+
+:root[data-theme="dark"] .devotional-row-title {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .devotional-row:hover .devotional-row-title {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .new-tag {
+  background: var(--night-fill);
+  color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .devotional-now {
+  border-color: var(--night-border);
+  background: #1f2b24;
+}
+
+:root[data-theme="dark"] .devotional-now-title,
+:root[data-theme="dark"] .devotional-now-actions .devotional-now-remove {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .devotional-now-text {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .devotional-now-actions .text-button {
+  color: var(--night-green-text);
+}
+
+:root[data-theme="dark"] .devotional-now-actions .text-button:hover {
+  background: var(--night-hover);
+}
+
+:root[data-theme="dark"] .devotional-dialog {
+  --devotional-paper: #161b18;
+  --devotional-ink: var(--night-text);
+  --devotional-heading: var(--night-heading);
+  --devotional-soft: var(--night-soft);
+  --devotional-line: var(--night-border);
+  --devotional-tint: #1f2b24;
+  --devotional-link: var(--night-green-text);
+  --devotional-number: #d9b878;
+  --devotional-spoken: #3a3322;
+}
+
+:root[data-theme="dark"] .devotional-title,
+:root[data-theme="dark"] .devotional-after h3 {
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .devotional-step-title {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .devotional-prayer-title {
+  color: #eef2ea;
+}
+
+:root[data-theme="dark"] .devotional-listen,
+:root[data-theme="dark"] .devotional-step-choose {
+  border-color: #4c5a51;
+}
+
+:root[data-theme="dark"] .devotional-bar.is-solid .devotional-heart {
+  color: #e0a39b;
 }

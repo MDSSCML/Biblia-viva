@@ -58,6 +58,21 @@ const PUBLIC_FILES = new Map([
   ['/src/moment-texts.mjs', ['./moment-texts.mjs', 'text/javascript; charset=utf-8']],
   ['/src/moment-learning.mjs', ['./moment-learning.mjs', 'text/javascript; charset=utf-8']],
   ['/src/daily-word.mjs', ['./daily-word.mjs', 'text/javascript; charset=utf-8']],
+  // Devocionais: regras, textos e as fotos pequenas dos cartões (as grandes ficam em photoFile, logo abaixo).
+  ['/src/devotionals.mjs', ['./devotionals.mjs', 'text/javascript; charset=utf-8']],
+  ['/data/devocionais.json', ['../data/devocionais.json', 'application/json; charset=utf-8']],
+  ['/assets/fotos/mini/duna.webp', ['../assets/fotos/mini/duna.webp', 'image/webp']],
+  ['/assets/fotos/mini/mar-agitado.webp', ['../assets/fotos/mini/mar-agitado.webp', 'image/webp']],
+  ['/assets/fotos/mini/lago-parado.webp', ['../assets/fotos/mini/lago-parado.webp', 'image/webp']],
+  ['/assets/fotos/mini/barcos.webp', ['../assets/fotos/mini/barcos.webp', 'image/webp']],
+  ['/assets/fotos/mini/pegadas.webp', ['../assets/fotos/mini/pegadas.webp', 'image/webp']],
+  ['/assets/fotos/mini/areia-e-estrelas.webp', ['../assets/fotos/mini/areia-e-estrelas.webp', 'image/webp']],
+  ['/assets/fotos/mini/estrelas.webp', ['../assets/fotos/mini/estrelas.webp', 'image/webp']],
+  ['/assets/fotos/mini/nilo.webp', ['../assets/fotos/mini/nilo.webp', 'image/webp']],
+  ['/assets/fotos/mini/janela.webp', ['../assets/fotos/mini/janela.webp', 'image/webp']],
+  ['/assets/fotos/mini/estrada.webp', ['../assets/fotos/mini/estrada.webp', 'image/webp']],
+  ['/assets/fotos/mini/capim-dourado.webp', ['../assets/fotos/mini/capim-dourado.webp', 'image/webp']],
+  ['/assets/fotos/mini/nao-me-esquecas.webp', ['../assets/fotos/mini/nao-me-esquecas.webp', 'image/webp']],
   ['/src/notify.mjs', ['./notify.mjs', 'text/javascript; charset=utf-8']],
   ['/src/notify-config.mjs', ['./notify-config.mjs', 'text/javascript; charset=utf-8']],
   ['/data/versiculos-notificacao.json', ['../data/versiculos-notificacao.json', 'application/json; charset=utf-8']],
@@ -133,6 +148,23 @@ function versionFile(path) {
     : null;
 }
 
+/**
+ * Fotos grandes (assets/fotos/<nome>.webp), as da prévia do link (assets/fotos/link/<nome>.jpg) e as páginas de link dos
+ * devocionais (devocional/<nome>.html). O nome só tem letras minúsculas e hífen: nada de caminho livre, nem "..".
+ * @param {string} path Caminho pedido (sem a query).
+ * @returns {[string, string]|null} Arquivo e tipo, ou null se não for um desses arquivos.
+ */
+function photoFile(path) {
+  const [, name] = /^\/(?:assets\/fotos|assets\/fotos\/link|devocional)\/([a-z]+(?:-[a-z]+)*)\.(?:webp|jpg|html)$/.exec(path) ?? [];
+  if (!name) return null;
+  const types = {
+    [`/assets/fotos/${name}.webp`]: 'image/webp',
+    [`/assets/fotos/link/${name}.jpg`]: 'image/jpeg',
+    [`/devocional/${name}.html`]: 'text/html; charset=utf-8',
+  };
+  return types[path] ? [`..${path}`, types[path]] : null;
+}
+
 export function checkRequest({ method, url, headers }, port) {
   const host = headers.host;
   // Os dois nomes locais preservam suas próprias origens sem permitir DNS rebinding.
@@ -145,7 +177,7 @@ export function checkRequest({ method, url, headers }, port) {
         || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) return 403;
     return 200;
   }
-  if (!PUBLIC_FILES.has(path) && !crossRefFile(path) && !versionFile(path)) return 404;
+  if (!PUBLIC_FILES.has(path) && !crossRefFile(path) && !versionFile(path) && !photoFile(path)) return 404;
   return method === 'GET' ? 200 : 405;
 }
 
@@ -180,7 +212,7 @@ export function createRequestListener({ port, generateStudy, generateAnswer }) {
     const path = request.url.split('?')[0];
     if (!API_PATHS.has(path)) {
       try {
-        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path) ?? versionFile(path);
+        const [file, type] = PUBLIC_FILES.get(path) ?? crossRefFile(path) ?? versionFile(path) ?? photoFile(path);
         const contents = await readFile(new URL(file, import.meta.url));
         response.writeHead(200, { 'Content-Type': type });
         response.end(contents);

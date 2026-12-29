@@ -137,7 +137,8 @@ test('respeita o movimento reduzido ao rolar até passagens e temas', () => {
   // 6: inclui a abertura da leitura do plano (topo do leitor).
   // 8: inclui abrir um capítulo pelo mapa da leitura e acompanhar o versículo lido em voz alta.
   // 9: inclui abrir um capítulo pela introdução do livro.
-  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 9);
+  // 10: inclui o que aparece depois do "Amém" num devocional.
+  assert.equal((app.match(/scrollIntoView\(\{ behavior: 'auto'/g) ?? []).length, 10);
   assert.doesNotMatch(app, /scrollIntoView\(\{ behavior: 'smooth'/);
 });
 

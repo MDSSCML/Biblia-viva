@@ -17,6 +17,29 @@ export const MOMENT_STORAGE_KEY = 'biblia-viva:momento';
 export const MOMENT_STEPS = ['respire', 'leia', 'pense', 'ore', 'amem'];
 
 /**
+ * Fotos de cada tema (nomes em assets/fotos): a primeira aparece no cartão, no passo "Respire" e no "Amém"; a
+ * segunda fica atrás da oração. Como o tema muda de um dia para o outro, a foto muda junto.
+ * Só entram fotos que não pedem crédito à vista (veja assets/fotos/LEIA-ME.md).
+ */
+export const MOMENT_PHOTOS = {
+  amor: ['nao-me-esquecas', 'mar-calmo'],
+  esperanca: ['barcos', 'luz-na-mata'],
+  confianca: ['vale', 'nuvens-no-mar'],
+  coragem: ['canion', 'mar-agitado'],
+  graca: ['sol-na-montanha', 'cachoeira'],
+  gratidao: ['campo', 'capim-dourado'],
+  oracao: ['trapiche', 'estrelas'],
+  direcao: ['estrada', 'pegadas'],
+  perdao: ['praia', 'clareira'],
+  servir: ['duna', 'plantacao'],
+  descanso: ['lago-parado', 'janela'],
+  palavra: ['areia-e-estrelas', 'sol-na-montanha'],
+};
+
+/** Foto que vem na instalação: vale quando a do tema ainda não foi guardada e não há internet. */
+export const FALLBACK_PHOTO = './assets/paisagem-diaria.jpg';
+
+/**
  * Textos do dia para um tema: o convite para respirar, a pergunta, a oração e a bênção. As quantidades são
  * diferentes (3, 5, 6 e 3), então a combinação demora a se repetir.
  * @param {string} theme Tema (chave de PRAYERS); tema desconhecido usa "confianca".

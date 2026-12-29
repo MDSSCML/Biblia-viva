@@ -22,6 +22,8 @@ import { OLD_VERSION, createBibleSearch, searchMessages, spokenName } from './bi
 import { knownPassageReference } from './known-passages.mjs';
 // "Seu momento de hoje": passos, textos por tema e o versículo do dia.
 import {
+  FALLBACK_PHOTO,
+  MOMENT_PHOTOS,
   MOMENT_STEPS,
   MOMENT_STORAGE_KEY,
   greeting,
@@ -109,6 +111,29 @@ import {
 } from './sermon.mjs';
 // Quem fala com quem: o que o app já sabe, para a mini pregação não depender da IA nisso.
 import { readVoice } from './voices.mjs';
+// Devocionais: o que já foi lido, guardado e escolhido, o link e a fila da leitura em voz alta.
+import {
+  DEVOTIONALS_STORAGE_KEY,
+  DEVOTIONALS_URL,
+  chooseStep,
+  clearStep,
+  devotionalLink,
+  devotionalMessage,
+  devotionalSpeech,
+  devotionalsByTestament,
+  emptyDevotionalState,
+  markDevotionalRead,
+  nextDevotional,
+  normalizeDevotionals,
+  openDevotionals,
+  parseDevotionalLink,
+  photoPath,
+  readDevotionals,
+  shownVerses,
+  showsWholePassage,
+  situationCards,
+  toggleSavedDevotional,
+} from './devotionals.mjs';
 // Passagens ligadas (referências cruzadas da OpenBible.info, filtradas e conferidas com a BPM).
 import {
   CROSS_REFS_PREVIEW,
@@ -1106,6 +1131,52 @@ const elements = {
   mapBookContinue: document.querySelector('#map-book-continue'),
   closeMapBook: document.querySelector('#close-map-book'),
   streakMap: document.querySelector('#streak-map'),
+  // Devocionais: cartão e linha da página "Hoje", página com os cartões e tela de leitura.
+  todayDevotional: document.querySelector('#today-devotional'),
+  todayDevotionalNew: document.querySelector('#today-devotional-new'),
+  devotionalNow: document.querySelector('#devotional-now'),
+  devotionalNowBody: document.querySelector('#devotional-now-body'),
+  devotionalNowText: document.querySelector('#devotional-now-text'),
+  devotionalNowDone: document.querySelector('#devotional-now-done'),
+  devotionalNowOpen: document.querySelector('#devotional-now-open'),
+  devotionalNowRemove: document.querySelector('#devotional-now-remove'),
+  devotionalNowThanks: document.querySelector('#devotional-now-thanks'),
+  devotionalTabs: document.querySelector('#devotional-tabs'),
+  devotionalStatus: document.querySelector('#devotional-status'),
+  devotionalMoments: document.querySelector('#devotional-moments'),
+  devotionalGrid: document.querySelector('#devotional-grid'),
+  devotionalLists: document.querySelector('#devotional-lists'),
+  devotionalDialog: document.querySelector('#devotional-dialog'),
+  devotionalBar: document.querySelector('#devotional-bar'),
+  devotionalBarTitle: document.querySelector('#devotional-bar-title'),
+  devotionalClose: document.querySelector('#devotional-close'),
+  devotionalPause: document.querySelector('#devotional-pause'),
+  devotionalSave: document.querySelector('#devotional-save'),
+  devotionalScroll: document.querySelector('#devotional-scroll'),
+  devotionalHero: document.querySelector('#devotional-hero'),
+  devotionalPhoto: document.querySelector('#devotional-photo'),
+  devotionalKicker: document.querySelector('#devotional-kicker'),
+  devotionalTitle: document.querySelector('#devotional-title'),
+  devotionalMeta: document.querySelector('#devotional-meta'),
+  devotionalListen: document.querySelector('#devotional-listen'),
+  devotionalListenLabel: document.querySelector('#devotional-listen-label'),
+  devotionalVoiceNote: document.querySelector('#devotional-voice-note'),
+  devotionalVerses: document.querySelector('#devotional-verses'),
+  devotionalWhole: document.querySelector('#devotional-whole'),
+  devotionalVersion: document.querySelector('#devotional-version'),
+  devotionalText: document.querySelector('#devotional-text'),
+  devotionalStepText: document.querySelector('#devotional-step-text'),
+  devotionalStepChoose: document.querySelector('#devotional-step-choose'),
+  devotionalPrayer: document.querySelector('#devotional-prayer'),
+  devotionalPrayerText: document.querySelector('#devotional-prayer-text'),
+  devotionalAmen: document.querySelector('#devotional-amen'),
+  devotionalAfter: document.querySelector('#devotional-after'),
+  devotionalAfterTitle: document.querySelector('#devotional-after-title'),
+  devotionalSend: document.querySelector('#devotional-send'),
+  devotionalSendNote: document.querySelector('#devotional-send-note'),
+  devotionalChapter: document.querySelector('#devotional-chapter'),
+  devotionalOthers: document.querySelector('#devotional-others'),
+  devotionalCredit: document.querySelector('#devotional-credit'),
 };
 
 const state = {
@@ -1171,6 +1242,12 @@ const state = {
   moment: null,
   // Andamento de hoje quando o navegador não deixa guardar (vale só enquanto a página está aberta).
   momentProgress: null,
+  // Devocionais: o que a pessoa leu, guardou e escolheu (mine), os textos (data, lidos ao abrir a página), a aba, o
+  // devocional aberto ({ item, passage, version, whole }) e a leitura em voz alta dele. unsaved: o navegador não
+  // deixou guardar; vale o que está na memória.
+  devotional: {
+    mine: emptyDevotionalState(), unsaved: false, data: null, loading: null, tab: 'momento', open: null, voice: null, thanksTimer: null,
+  },
   activeView: 'today',
   // Dia do versículo que está no cartão ("AAAA-MM-DD").
   dailyDay: null,
@@ -1780,9 +1857,11 @@ function renderMomentCard() {
     elements.momentStart.disabled = true;
     if (!state.dailyLoading) {
       elements.momentIntro.textContent = 'Não foi possível abrir o momento agora. Confira a internet e volte ao app. A leitura da Bíblia continua funcionando.';
+      setMomentPhotos(elements.momentCard, '');
     }
     return;
   }
+  setMomentPhotos(elements.momentCard, state.dailyItem.theme);
   const { done, step } = getMomentProgress();
   elements.momentCard.classList.toggle('is-done', done);
   elements.dailyTitle.textContent = done ? 'Você esteve com a Palavra hoje.' : 'Seu momento de hoje';
@@ -1812,6 +1891,7 @@ function openMoment() {
   const { breath, question, hint, prayer, blessing } = momentTexts(item.theme, themeTurn(state.learning, state.dailyList, item, state.dailyDay));
   state.moment = { item, verse, word: item.word, prayer, step, noteFailed: false };
 
+  setMomentPhotos(elements.momentDialog, item.theme);
   elements.momentBreath.textContent = breath;
   elements.momentVerse.textContent = tidyVerse(item.text);
   elements.momentVerse.classList.toggle('is-long', item.text.length > 130);
@@ -2098,6 +2178,730 @@ function renderPassageFavorite(button, passage, name) {
   button.textContent = saved ? '♥ Favoritado' : '♡ Favoritar';
   button.setAttribute('aria-pressed', String(saved));
   button.setAttribute('aria-label', saved ? `Remover ${name} dos favoritos` : `Adicionar ${name} aos favoritos`);
+}
+
+/* ---------- Fotos ---------- */
+
+/**
+ * Põe uma foto no fundo de um elemento, por uma variável do CSS. Se ela não abrir (sem internet e nunca vista
+ * neste aparelho), entra a de reserva, que já vem na instalação.
+ * @param {HTMLElement} element Elemento.
+ * @param {string} property Variável do CSS.
+ * @param {string} path Caminho da foto.
+ * @param {string} fallback Caminho da foto de reserva.
+ * @returns {void}
+ */
+function setPhoto(element, property, path, fallback) {
+  const { style } = element;
+  if (typeof style?.setProperty !== 'function') return;
+  // Endereço completo: dentro do styles.css, um caminho relativo valeria a partir de outro lugar.
+  const css = (file) => `url("${new URL(file, document.baseURI).href}")`;
+  const wanted = css(path);
+  if (style.getPropertyValue(property) === wanted) return;
+  style.setProperty(property, wanted);
+  if (typeof globalThis.Image !== 'function') return;
+  const probe = new globalThis.Image();
+  probe.addEventListener('error', () => {
+    // Só se ela ainda for a pedida: a pessoa pode ter aberto outro texto enquanto isso.
+    if (style.getPropertyValue(property) === wanted) style.setProperty(property, css(fallback));
+  });
+  probe.src = path;
+}
+
+/**
+ * Fotos do "Seu momento de hoje", que mudam com o tema do versículo (MOMENT_PHOTOS, em src/moment.mjs).
+ * @param {HTMLElement} element Cartão da página "Hoje" ou janela do momento.
+ * @param {string} theme Tema do versículo.
+ * @returns {void}
+ */
+function setMomentPhotos(element, theme) {
+  const [photo, prayerPhoto] = MOMENT_PHOTOS[theme] ?? [];
+  setPhoto(element, '--moment-photo', photo ? photoPath(photo) : FALLBACK_PHOTO, FALLBACK_PHOTO);
+  // A da oração só faz falta com a janela aberta.
+  if (prayerPhoto && element === elements.momentDialog) {
+    setPhoto(element, '--moment-prayer-photo', photoPath(prayerPhoto), FALLBACK_PHOTO);
+  }
+}
+
+/* ---------- Devocionais ----------
+ * Textos para ler com calma: a página com os cartões, a leitura em tela cheia e a direção que vai para a página
+ * "Hoje". Regras em src/devotionals.mjs; textos, versículos e fotos em data/devocionais.json, que só é lido quando a
+ * pessoa abre a página ou um link. Não usa IA nem internet. O "Amém" conta o dia na ofensiva, como no momento, mas
+ * não marca o capítulo como lido: a passagem é só uma parte dele.
+ */
+
+/**
+ * O que a pessoa leu, guardou e escolheu (outra aba pode ter mudado) ou, se o navegador não guarda, o da memória.
+ * @returns {object} Estado (normalizeDevotionals).
+ */
+function readDevotionalState() {
+  if (state.devotional.unsaved) return state.devotional.mine;
+  try {
+    return normalizeDevotionals(JSON.parse(localStorage.getItem(DEVOTIONALS_STORAGE_KEY) || 'null'));
+  } catch (error) {
+    console.warn('[devocional] Andamento guardado ignorado.', error);
+    return state.devotional.mine;
+  }
+}
+
+/**
+ * Muda o que está guardado e atualiza a página "Hoje".
+ * @param {(mine: object) => object} change Recebe o estado atual e devolve o novo.
+ * @returns {void}
+ */
+function changeDevotionals(change) {
+  const before = readDevotionalState();
+  const next = change(before);
+  state.devotional.mine = next;
+  if (next !== before) {
+    try {
+      localStorage.setItem(DEVOTIONALS_STORAGE_KEY, JSON.stringify(next));
+      state.devotional.unsaved = false;
+    } catch (error) {
+      // Navegador sem espaço ou em modo privado: vale até fechar a página.
+      console.warn('[devocional] O navegador não deixou guardar.', error);
+      state.devotional.unsaved = true;
+    }
+  }
+  renderDevotionalStep();
+}
+
+/**
+ * Lê o arquivo dos devocionais uma vez. Se falhar, o próximo pedido tenta de novo.
+ * @returns {Promise<{situations: Array<object>, photos: object, items: Array<object>}>} Devocionais.
+ */
+function loadDevotionals() {
+  const { devotional } = state;
+  devotional.loading ??= (async () => {
+    const response = await fetch(DEVOTIONALS_URL);
+    if (!response.ok) throw new Error(`O arquivo dos devocionais respondeu com erro (${response.status}).`);
+    devotional.data = readDevotionals(await response.json());
+    return devotional.data;
+  })().catch((error) => {
+    devotional.loading = null;
+    throw error;
+  });
+  return devotional.loading;
+}
+
+/**
+ * Página "Devocionais": abre o arquivo na primeira visita e mostra os cartões ou a lista.
+ * @returns {Promise<void>}
+ */
+async function renderDevotionalView() {
+  changeDevotionals((mine) => openDevotionals(mine));
+  if (!state.devotional.data) {
+    showDevotionalNotice('Abrindo os devocionais...');
+    try {
+      await loadDevotionals();
+    } catch (error) {
+      console.error('[devocional] Não foi possível abrir a lista.', error);
+      showDevotionalNotice('Não foi possível abrir os devocionais agora. Confira a internet e toque em Devocionais de novo.');
+      return;
+    }
+  }
+  elements.devotionalStatus.hidden = true;
+  renderDevotionalLists();
+}
+
+/**
+ * Aviso da página "Devocionais". Fica nela, e não no topo do app, porque a abertura do primeiro capítulo limpa o do
+ * topo. Fora dela (página "Hoje"), usa o do topo.
+ * @param {string} message Aviso.
+ * @returns {void}
+ */
+function showDevotionalNotice(message) {
+  if (state.activeView !== 'devotional') {
+    showStatus(message, true);
+    return;
+  }
+  elements.devotionalStatus.hidden = false;
+  elements.devotionalStatus.textContent = message;
+}
+
+/**
+ * Mostra a aba escolhida: cartões por momento, lista pela Bíblia ou os guardados.
+ * @returns {void}
+ */
+function renderDevotionalLists() {
+  const { data, mine } = state.devotional;
+  if (!data) return;
+  const saved = mine.saved.map((id) => data.items.find((item) => item.id === id)).filter(Boolean);
+  // Tirou o último guardado: a aba some e a página volta para o começo.
+  if (state.devotional.tab === 'guardados' && !saved.length) state.devotional.tab = 'momento';
+  const { tab } = state.devotional;
+  for (const button of elements.devotionalTabs.querySelectorAll('button')) {
+    const name = button.dataset.devotionalTab;
+    button.hidden = name === 'guardados' && !saved.length;
+    button.setAttribute('aria-pressed', String(name === tab));
+  }
+  elements.devotionalMoments.hidden = tab !== 'momento';
+  elements.devotionalLists.hidden = tab === 'momento';
+  if (tab === 'momento') {
+    elements.devotionalGrid.replaceChildren(...situationCards(data, mine).map(createDevotionalCard));
+    return;
+  }
+  // Os guardados não levam título: a aba já diz o que são.
+  const groups = tab === 'guardados' ? [{ name: '', items: saved }] : devotionalsByTestament(data.items);
+  elements.devotionalLists.replaceChildren(...groups.map((group) => {
+    const section = document.createElement('section');
+    const list = mapElement('ul', 'devotional-list');
+    list.append(...group.items.map(createDevotionalRow));
+    section.append(...(group.name ? [mapElement('h2', 'devotional-subtitle', group.name)] : []), list);
+    return section;
+  }));
+}
+
+/**
+ * Miniatura de uma foto (vem na instalação, então aparece sem internet).
+ * @param {string} name Foto.
+ * @returns {HTMLImageElement} Imagem, só de enfeite: o nome do cartão já diz do que se trata.
+ */
+function createDevotionalThumb(name) {
+  const image = document.createElement('img');
+  image.alt = '';
+  image.width = 480;
+  image.height = 320;
+  image.decoding = 'async';
+  image.src = photoPath(name, 'mini');
+  return image;
+}
+
+/**
+ * Cartão de uma situação: foto, nome e "Lido".
+ * @param {{id: string, name: string, photo: string, read: boolean}} card Cartão (situationCards).
+ * @returns {HTMLLIElement} Item da grade.
+ */
+function createDevotionalCard({ id, name, photo, read }) {
+  const line = document.createElement('li');
+  const button = mapElement('button', 'devotional-card');
+  button.type = 'button';
+  button.dataset.situation = id;
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.append(createDevotionalThumb(photo), mapElement('span', 'devotional-card-name', name));
+  if (read) button.append(mapElement('span', 'devotional-read-mark', '✓ Lido'));
+  button.addEventListener('click', () => {
+    const item = nextDevotional(state.devotional.data.items, state.devotional.mine, id);
+    if (item) openDevotional(item.id);
+  });
+  line.append(button);
+  return line;
+}
+
+/**
+ * Linha das listas "Pela Bíblia" e "Guardados".
+ * @param {object} item Devocional.
+ * @returns {HTMLLIElement} Item da lista.
+ */
+function createDevotionalRow(item) {
+  const line = document.createElement('li');
+  const button = mapElement('button', 'devotional-row');
+  button.type = 'button';
+  button.dataset.devotional = item.id;
+  button.setAttribute('aria-haspopup', 'dialog');
+  const copy = mapElement('span', 'devotional-row-copy');
+  copy.append(
+    mapElement('span', 'devotional-row-title', item.title),
+    mapElement('span', 'devotional-row-reference', `${item.reference}${state.devotional.mine.read[item.id] ? ' · ✓ Lido' : ''}`),
+  );
+  button.append(createDevotionalThumb(item.photo), copy);
+  button.addEventListener('click', () => openDevotional(item.id));
+  line.append(button);
+  return line;
+}
+
+/**
+ * Abre um devocional em tela cheia, do começo.
+ * @param {string} id Devocional.
+ * @returns {Promise<void>}
+ */
+async function openDevotional(id) {
+  let data;
+  try {
+    data = await loadDevotionals();
+  } catch (error) {
+    console.error('[devocional] Não foi possível abrir o texto.', error);
+    showDevotionalNotice('Não foi possível abrir o devocional agora. Confira a internet e tente de novo.');
+    return;
+  }
+  const item = data.items.find((entry) => entry.id === id);
+  if (!item) {
+    showDevotionalNotice('Este devocional não está mais no app. Escolha outro em Devocionais.');
+    return;
+  }
+  elements.devotionalStatus.hidden = true;
+  changeDevotionals((mine) => openDevotionals(mine));
+  const open = { item, passage: item.passage, version: DEFAULT_VERSION, whole: false };
+  state.devotional.open = open;
+  fillDevotional(data, open);
+  if (!elements.devotionalDialog.open) elements.devotionalDialog.showModal();
+  elements.devotionalScroll.scrollTop = 0;
+  updateDevotionalBar();
+  // O leitor de tela começa pelo título; a tecla Tab segue dali.
+  elements.devotionalTitle.focus({ preventScroll: true });
+
+  // A passagem abre na hora com a BPM, que vem no arquivo, e passa para a versão que a pessoa lê.
+  if (state.version === DEFAULT_VERSION) return;
+  const { version } = state;
+  try {
+    const verses = await readChapterVerses({ bookId: item.bookId, chapter: item.chapter, version });
+    const passage = verses.filter(({ number }) => number >= item.start && number <= item.end);
+    if (state.devotional.open !== open || !passage.length) return;
+    open.passage = passage;
+    open.version = version;
+    renderDevotionalPassage();
+  } catch (error) {
+    console.info('[devocional] A versão escolhida não abriu; a passagem fica na BPM.', error);
+  }
+}
+
+/**
+ * Preenche a tela de leitura.
+ * @param {{situations: Array<object>, photos: object}} data Devocionais.
+ * @param {{item: object}} open Devocional aberto.
+ * @returns {void}
+ */
+function fillDevotional({ situations, photos }, { item }) {
+  const paragraphs = (texts, part) => texts.map((text, index) => {
+    const line = mapElement('p', '', text);
+    line.dataset.part = `${part}-${index}`;
+    return line;
+  });
+  // A miniatura já está no aparelho; a foto grande entra por cima quando chega.
+  setPhoto(elements.devotionalHero, '--devotional-mini', photoPath(item.photo, 'mini'), FALLBACK_PHOTO);
+  setPhoto(elements.devotionalPrayer, '--devotional-prayer-photo', photoPath(item.prayerPhoto), photoPath(item.photo, 'mini'));
+  elements.devotionalPhoto.classList.remove('is-loaded');
+  elements.devotionalPhoto.src = photoPath(item.photo);
+  // Já estava aberta: o navegador pode não avisar de novo que ela carregou.
+  if (elements.devotionalPhoto.complete && elements.devotionalPhoto.naturalWidth > 0) elements.devotionalPhoto.classList.add('is-loaded');
+
+  elements.devotionalKicker.textContent = situations.find(({ id }) => id === item.situation).name;
+  elements.devotionalTitle.textContent = item.title;
+  elements.devotionalBarTitle.textContent = item.title;
+  elements.devotionalMeta.textContent = `${item.reference} · ${item.minutes} min`;
+  elements.devotionalListen.hidden = !speech;
+  renderDevotionalPassage();
+  elements.devotionalText.replaceChildren(...paragraphs(item.text, 'texto'));
+  elements.devotionalStepText.replaceChildren(...paragraphs(item.step, 'direcao'));
+  elements.devotionalPrayerText.replaceChildren(...paragraphs(item.prayer, 'oracao'));
+  elements.devotionalAmen.hidden = false;
+  elements.devotionalAfter.hidden = true;
+  elements.devotionalSendNote.hidden = true;
+  const whole = !item.reference.includes(':');
+  elements.devotionalChapter.textContent = `Ler ${item.bookName} ${item.chapter} ${whole ? 'na Bíblia' : 'inteiro'}`;
+  elements.devotionalCredit.replaceChildren(
+    'Foto de abertura: ', ...createPhotoCredit(photos[item.photo]),
+    '. Foto da oração: ', ...createPhotoCredit(photos[item.prayerPhoto]), '.',
+  );
+  renderDevotionalSaved();
+  renderDevotionalChoice();
+  renderDevotionalVoice();
+}
+
+/**
+ * Crédito de uma foto: autor e licença, com os links. A CC BY-SA pede os dois e o aviso de que ela foi mudada.
+ * @param {{author: string|null, license: string, licenseUrl: string|null, url: string}} photo Foto.
+ * @returns {Array<string|HTMLElement>} Pedaços da frase.
+ */
+function createPhotoCredit(photo) {
+  const link = (text, href) => {
+    const anchor = mapElement('a', '', text);
+    anchor.href = href;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    return anchor;
+  };
+  const license = photo.licenseUrl ? link(photo.license, photo.licenseUrl) : photo.license;
+  return [link(photo.author ?? 'acervo Budgie Backgrounds', photo.url), ' (', license, /^CC BY/.test(photo.license) ? ', com corte)' : ')'];
+}
+
+/**
+ * Passagem na tela: o trecho escolhido ou ela inteira, na versão aberta.
+ * @returns {void}
+ */
+function renderDevotionalPassage() {
+  const { item, passage, version, whole } = state.devotional.open;
+  elements.devotionalVerses.replaceChildren(...shownVerses(item, passage, whole).map(({ number, text }) => {
+    const line = document.createElement('p');
+    line.dataset.part = `verso-${number}`;
+    line.append(mapElement('span', 'devotional-verse-number', String(number)), ` ${text.replace(/\s+([,.;:!?])/g, '$1')}`);
+    return line;
+  }));
+  elements.devotionalWhole.hidden = showsWholePassage(item);
+  elements.devotionalWhole.textContent = whole ? 'Mostrar só o trecho' : 'Ler a passagem inteira';
+  elements.devotionalWhole.setAttribute('aria-expanded', String(whole));
+  elements.devotionalVersion.textContent = versionOf(version).sigla;
+}
+
+/** Coração do topo: guardado ou não. */
+function renderDevotionalSaved() {
+  const saved = state.devotional.mine.saved.includes(state.devotional.open.item.id);
+  elements.devotionalSave.setAttribute('aria-pressed', String(saved));
+  elements.devotionalSave.setAttribute('aria-label', saved ? 'Tirar dos guardados' : 'Guardar este devocional');
+}
+
+/** Botão "Quero fazer isto": mostra se a direção já está na página "Hoje". */
+function renderDevotionalChoice() {
+  const chosen = state.devotional.mine.step?.id === state.devotional.open.item.id;
+  elements.devotionalStepChoose.setAttribute('aria-pressed', String(chosen));
+  elements.devotionalStepChoose.textContent = chosen ? '✓ Está na sua página Hoje' : 'Quero fazer isto';
+}
+
+/**
+ * Barra de cima: transparente sobre a foto e firme, com o título, quando a leitura passa dela.
+ * @returns {void}
+ */
+function updateDevotionalBar() {
+  const passed = elements.devotionalScroll.scrollTop > elements.devotionalHero.offsetHeight - elements.devotionalBar.offsetHeight - 8;
+  elements.devotionalBar.classList.toggle('is-solid', passed);
+}
+
+/**
+ * "Amém": marca como lido, conta o dia na ofensiva e mostra o que dá para fazer depois.
+ * @returns {void}
+ */
+function finishDevotional() {
+  const { item } = state.devotional.open;
+  stopDevotionalVoice();
+  changeDevotionals((mine) => markDevotionalRead(mine, item.id, planToday()));
+  registerStreakReading({ quiet: true });
+  elements.devotionalAmen.hidden = true;
+  elements.devotionalAfter.hidden = false;
+  elements.devotionalAfterTitle.focus({ preventScroll: true });
+  elements.devotionalAfter.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+}
+
+/**
+ * Envia o devocional: menu do aparelho ou, sem ele, copia a mensagem. O link abre este mesmo texto.
+ * @returns {Promise<void>}
+ */
+async function sendDevotional() {
+  const { item } = state.devotional.open;
+  const link = devotionalLink(appBaseUrl(), item.id);
+  const canSend = typeof navigator.share === 'function';
+  // Asteriscos viram negrito no WhatsApp; no texto copiado, ficam de fora.
+  const text = devotionalMessage(item, link, { bold: canSend });
+  const note = (message) => {
+    elements.devotionalSendNote.hidden = false;
+    elements.devotionalSendNote.textContent = message;
+  };
+  try {
+    if (canSend) {
+      await navigator.share({ text });
+      return;
+    }
+    note(await copyStudyText(text) ? '✓ Copiado. Cole na conversa.' : `Copie e envie este link: ${link}`);
+  } catch (error) {
+    // Fechou o menu do aparelho sem escolher ninguém: não é erro.
+    if (error?.name === 'AbortError') return;
+    console.error('[devocional] Não foi possível abrir o menu de envio.', error);
+    note(`Copie e envie este link: ${link}`);
+  }
+}
+
+/* ---------- Ouvir o devocional ----------
+ * Fila de falas curtas (devotionalSpeech), com o parágrafo em destaque e a tela acompanhando. A voz e a velocidade são
+ * as escolhidas em "Voz e velocidade".
+ */
+
+/**
+ * Botão "Ouvir" e o de pausar, no topo: começa, pausa ou continua do mesmo parágrafo.
+ * @returns {void}
+ */
+function toggleDevotionalVoice() {
+  const { open, voice } = state.devotional;
+  if (!speech || !open) return;
+  if (voice?.playing) {
+    pauseDevotionalVoice();
+    return;
+  }
+  // Uma leitura por vez no app.
+  stopListening();
+  stopSpeaking();
+  const current = voice ?? {
+    pieces: devotionalSpeech(open.item, shownVerses(open.item, open.passage, open.whole)),
+    index: 0, token: 0, quickEnds: 0, timer: null, utterance: null,
+    // Confere de vez em quando se a voz continua (ela pode parar com a tela apagada).
+    watchdog: window.setInterval(checkDevotionalVoice, 1500),
+  };
+  current.playing = true;
+  current.note = '';
+  current.userScrolledAt = 0;
+  state.devotional.voice = current;
+  keepScreenOn(true);
+  speakDevotionalPiece();
+}
+
+/**
+ * Fala o pedaço atual da fila e destaca o parágrafo dele.
+ * @returns {void}
+ */
+function speakDevotionalPiece() {
+  const { voice } = state.devotional;
+  window.clearTimeout(voice.timer);
+  const piece = voice.pieces[voice.index];
+  if (!piece) {
+    stopDevotionalVoice();
+    return;
+  }
+  // Número novo: o fim de uma fala anterior (cancelada) será ignorado.
+  voice.token += 1;
+  const { token } = voice;
+  const current = () => state.devotional.voice === voice && token === voice.token && voice.playing;
+  if (speech.speaking || speech.pending) speech.cancel();
+  const utterance = new globalThis.SpeechSynthesisUtterance(piece.text);
+  applyListenVoice(utterance);
+  utterance.addEventListener('start', () => {
+    if (current()) voice.lastEventAt = Date.now();
+  });
+  utterance.addEventListener('end', () => {
+    if (!current()) return;
+    voice.lastEventAt = Date.now();
+    // Fala longa que "termina" na hora, três vezes seguidas: o aparelho não está lendo de verdade.
+    voice.quickEnds = voice.lastEventAt - voice.startedAt < LISTEN_TOO_FAST_MS && piece.text.length > 30 ? voice.quickEnds + 1 : 0;
+    if (voice.quickEnds >= 3) {
+      voice.quickEnds = 0;
+      pauseDevotionalVoice('A voz não saiu. Confira se há voz em português no aparelho.');
+      return;
+    }
+    voice.index += 1;
+    // Uma respirada entre um parágrafo e outro.
+    const pause = voice.pieces[voice.index]?.part === piece.part ? 0 : LISTEN_VERSE_GAP_MS * 2;
+    voice.timer = window.setTimeout(() => {
+      if (current()) speakDevotionalPiece();
+    }, pause);
+  });
+  utterance.addEventListener('error', (event) => {
+    if (!current() || event?.error === 'interrupted' || event?.error === 'canceled') return;
+    console.info('[devocional] A voz parou com erro:', event?.error);
+    pauseDevotionalVoice('A voz parou. Toque em Continuar.');
+  });
+  // Guarda a fala: alguns navegadores a descartam no meio se ninguém segura.
+  voice.utterance = utterance;
+  voice.startedAt = Date.now();
+  voice.lastEventAt = voice.startedAt;
+  speech.speak(utterance);
+  renderDevotionalVoice();
+  followDevotionalPart(piece.part);
+}
+
+/**
+ * Pausa a leitura; continuar recomeça o pedaço atual.
+ * @param {string} [note] Aviso para a pessoa.
+ * @returns {void}
+ */
+function pauseDevotionalVoice(note = '') {
+  const { voice } = state.devotional;
+  if (!voice) return;
+  voice.playing = false;
+  voice.note = note;
+  voice.token += 1;
+  window.clearTimeout(voice.timer);
+  speech.cancel();
+  keepScreenOn(false);
+  renderDevotionalVoice();
+}
+
+/**
+ * Para de vez: fim do texto, "Amém", janela fechada ou página escondida.
+ * @returns {void}
+ */
+function stopDevotionalVoice() {
+  const { voice } = state.devotional;
+  if (!voice) return;
+  state.devotional.voice = null;
+  window.clearTimeout(voice.timer);
+  window.clearInterval(voice.watchdog);
+  if (voice.playing) speech.cancel();
+  keepScreenOn(false);
+  clearDevotionalHighlight();
+  renderDevotionalVoice();
+}
+
+/** Sem nenhum sinal da voz por alguns segundos (tela apagada, por exemplo), a leitura fica pausada. */
+function checkDevotionalVoice() {
+  const { voice } = state.devotional;
+  if (!voice?.playing || speech.speaking || speech.pending || Date.now() - voice.lastEventAt < LISTEN_STALL_MS) return;
+  pauseDevotionalVoice('A leitura parou. Toque em Continuar.');
+}
+
+/** Botões de ouvir e de pausar, e o aviso da voz. */
+function renderDevotionalVoice() {
+  const { open, voice } = state.devotional;
+  const playing = Boolean(voice?.playing);
+  const label = playing ? 'Pausar' : voice ? 'Continuar' : 'Ouvir';
+  elements.devotionalListenLabel.textContent = label;
+  elements.devotionalListen.classList.toggle('is-playing', playing);
+  elements.devotionalListen.setAttribute('aria-pressed', String(playing));
+  elements.devotionalListen.setAttribute('aria-label', voice || !open ? `${label} a leitura em voz alta` : `Ouvir ${open.item.title} em voz alta`);
+  elements.devotionalPause.hidden = !voice;
+  elements.devotionalPause.classList.toggle('is-playing', playing);
+  elements.devotionalPause.setAttribute('aria-label', `${label} a leitura em voz alta`);
+  elements.devotionalVoiceNote.hidden = !voice?.note;
+  elements.devotionalVoiceNote.textContent = voice?.note ?? '';
+}
+
+/** Tira o destaque do parágrafo lido. */
+function clearDevotionalHighlight() {
+  for (const node of elements.devotionalDialog.querySelectorAll('.is-spoken')) node.classList.remove('is-spoken');
+}
+
+/**
+ * Destaca o parágrafo que a voz está lendo e rola até ele quando sai de vista, a não ser que a pessoa tenha acabado
+ * de rolar a tela por conta própria.
+ * @param {string} part Parte (data-part).
+ * @returns {void}
+ */
+function followDevotionalPart(part) {
+  clearDevotionalHighlight();
+  const node = elements.devotionalDialog.querySelector(`[data-part="${part}"]`);
+  if (!node) return;
+  node.classList.add('is-spoken');
+  if (Date.now() - state.devotional.voice.userScrolledAt < LISTEN_FOLLOW_PAUSE_MS) return;
+  const area = elements.devotionalScroll.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  const top = area.top + elements.devotionalBar.offsetHeight + 16;
+  if (box.top >= top && box.bottom <= area.bottom - 24) return;
+  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  elements.devotionalScroll.scrollBy({ top: box.top - top - 24, behavior: calm ? 'auto' : 'smooth' });
+}
+
+/* ---------- A direção na página "Hoje" e o link ---------- */
+
+/**
+ * Página "Hoje": o cartão "Sua direção", enquanto há uma escolhida, e o "Novo" da linha dos devocionais.
+ * @returns {void}
+ */
+function renderDevotionalStep() {
+  const { step, opened } = state.devotional.mine;
+  elements.todayDevotionalNew.hidden = opened;
+  if (step) {
+    window.clearTimeout(state.devotional.thanksTimer);
+    elements.devotionalNowBody.hidden = false;
+    elements.devotionalNowThanks.hidden = true;
+    elements.devotionalNowText.textContent = step.text;
+  }
+  // O "Que bom que você fez" fica uns segundos no lugar do cartão.
+  elements.devotionalNow.hidden = !step && elements.devotionalNowThanks.hidden !== false;
+}
+
+/**
+ * "Já fiz": agradece por alguns segundos e tira o cartão.
+ * @returns {void}
+ */
+function finishDevotionalStep() {
+  elements.devotionalNowBody.hidden = true;
+  elements.devotionalNowThanks.hidden = false;
+  changeDevotionals((mine) => clearStep(mine));
+  // O botão tocado sumiu: o foco (e o leitor de tela) vai para a frase.
+  elements.devotionalNowThanks.focus({ preventScroll: true });
+  window.clearTimeout(state.devotional.thanksTimer);
+  state.devotional.thanksTimer = window.setTimeout(() => {
+    elements.devotionalNowThanks.hidden = true;
+    renderDevotionalStep();
+  }, 6000);
+}
+
+/**
+ * Aberto por um link enviado (?devocional=...): vai direto para o texto, sem esperar a Bíblia carregar.
+ * @returns {void}
+ */
+function openDevotionalFromLink() {
+  const search = globalThis.location?.search ?? '';
+  if (!/[?&]devocional=/.test(search)) return;
+  const id = parseDevotionalLink(search);
+  // Tira o parâmetro do endereço: atualizar a página volta ao normal.
+  try {
+    globalThis.history?.replaceState(null, '', `${location.pathname}${location.hash}`);
+  } catch {
+    // Sem histórico: o parâmetro fica, sem problema.
+  }
+  activateView('devotional');
+  if (id) openDevotional(id);
+  // Sem o arquivo, a página já mostra o aviso de que não abriu.
+  else loadDevotionals().then(() => showDevotionalNotice('Este link de devocional está incompleto. Escolha um dos textos abaixo.'), () => {});
+}
+
+/**
+ * Liga os botões dos devocionais: página, leitura e cartão da página "Hoje".
+ * @returns {void}
+ */
+function bindDevotionalEvents() {
+  elements.todayDevotional.addEventListener('click', () => openViewFromMenu('devotional'));
+  elements.devotionalNowDone.addEventListener('click', finishDevotionalStep);
+  elements.devotionalNowOpen.addEventListener('click', () => {
+    if (state.devotional.mine.step) openDevotional(state.devotional.mine.step.id);
+  });
+  elements.devotionalNowRemove.addEventListener('click', () => changeDevotionals((mine) => clearStep(mine)));
+
+  elements.devotionalTabs.addEventListener('click', (event) => {
+    const tab = event.target.closest('button')?.dataset.devotionalTab;
+    if (!tab) return;
+    state.devotional.tab = tab;
+    renderDevotionalLists();
+  });
+
+  elements.devotionalClose.addEventListener('click', () => elements.devotionalDialog.close());
+  closeDialogOnBackdrop(elements.devotionalDialog);
+  // Fechar pela seta, pela tecla Esc ou pelo "voltar" do celular.
+  elements.devotionalDialog.addEventListener('close', () => {
+    const { open } = state.devotional;
+    stopDevotionalVoice();
+    state.devotional.open = null;
+    if (state.activeView !== 'devotional' || !open) return;
+    // A lista mostra o "Lido", e o foco volta para o cartão (ou a linha) de onde a pessoa saiu.
+    renderDevotionalLists();
+    const selector = state.devotional.tab === 'momento' ? `[data-situation="${open.item.situation}"]` : `[data-devotional="${open.item.id}"]`;
+    document.querySelector(`#devotional-view ${selector}`)?.focus({ preventScroll: true });
+  });
+  elements.devotionalScroll.addEventListener('scroll', updateDevotionalBar, { passive: true });
+  for (const name of ['wheel', 'touchmove']) {
+    elements.devotionalScroll.addEventListener(name, () => {
+      if (state.devotional.voice) state.devotional.voice.userScrolledAt = Date.now();
+    }, { passive: true });
+  }
+  elements.devotionalPhoto.addEventListener('load', () => elements.devotionalPhoto.classList.add('is-loaded'));
+  elements.devotionalListen.addEventListener('click', toggleDevotionalVoice);
+  elements.devotionalPause.addEventListener('click', toggleDevotionalVoice);
+  elements.devotionalSave.addEventListener('click', () => {
+    changeDevotionals((mine) => toggleSavedDevotional(mine, state.devotional.open.item.id));
+    renderDevotionalSaved();
+    announce(state.devotional.mine.saved.includes(state.devotional.open.item.id) ? 'Devocional guardado.' : 'Tirado dos guardados.');
+  });
+  elements.devotionalWhole.addEventListener('click', () => {
+    state.devotional.open.whole = !state.devotional.open.whole;
+    renderDevotionalPassage();
+  });
+  elements.devotionalStepChoose.addEventListener('click', () => {
+    const { item } = state.devotional.open;
+    changeDevotionals((mine) => (mine.step?.id === item.id ? clearStep(mine) : chooseStep(mine, item, planToday())));
+    renderDevotionalChoice();
+  });
+  elements.devotionalAmen.addEventListener('click', finishDevotional);
+  elements.devotionalSend.addEventListener('click', sendDevotional);
+  elements.devotionalChapter.addEventListener('click', () => {
+    const { bookId, chapter, start } = state.devotional.open.item;
+    elements.devotionalDialog.close();
+    openDailyChapter({ bookId, chapter, number: start });
+  });
+  elements.devotionalOthers.addEventListener('click', () => {
+    elements.devotionalDialog.close();
+    openViewFromMenu('devotional');
+  });
+  // De volta ao app com a leitura em andamento: pede de novo a tela acesa e confere a voz.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !state.devotional.voice?.playing) return;
+    keepScreenOn(true);
+    checkDevotionalVoice();
+  });
+  window.addEventListener('pagehide', stopDevotionalVoice);
+  window.addEventListener('storage', (event) => {
+    // Mudou em outra aba: a página "Hoje" e a lista acompanham.
+    if (event.key !== DEVOTIONALS_STORAGE_KEY && event.key !== null) return;
+    changeDevotionals((mine) => mine);
+    if (state.activeView === 'devotional' && !elements.devotionalDialog.open) renderDevotionalLists();
+  });
+  changeDevotionals((mine) => mine);
 }
 
 /**
@@ -7127,8 +7931,8 @@ function createEmptyState(message) {
 
 /**
  * Junta tudo o que é da pessoa neste aparelho num backup (o mesmo formato do arquivo e da troca
- * de aparelho): favoritos, anotações, marcas, planos, grupo, posição, ofensiva, capítulos lidos e
- * preferências.
+ * de aparelho): favoritos, anotações, marcas, planos, grupo, posição, ofensiva, capítulos lidos,
+ * devocionais e preferências.
  * @returns {object} Backup (createBackup).
  */
 function buildLocalBackup() {
@@ -7147,6 +7951,8 @@ function buildLocalBackup() {
     // Ofensiva, capítulos lidos (mapa da leitura) e preferências (tema, letra, modo simples, voz).
     streak: state.streak,
     readingLog: getReadingLog(),
+    // Devocionais lidos, guardados e a direção escolhida (de quem já usou).
+    devotionals: state.devotional.mine.updatedAt ? state.devotional.mine : null,
     preferences: collectPreferences(localStorage),
   });
 }
@@ -7235,6 +8041,7 @@ async function applyBackup(backup) {
     state.readingLog = backup.readingLog;
     saveReadingLog();
   }
+  if (backup.devotionals) changeDevotionals(() => backup.devotionals);
   if (backup.preferences) {
     applyPreferences(localStorage, backup.preferences);
   }
@@ -7781,12 +8588,12 @@ function closeMoodSheet() {
 
 /**
  * Alterna a seção visível e atualiza a navegação lateral.
- * @param {'today' | 'reader' | 'topics' | 'favorites' | 'plan' | 'progress'} view Seção a mostrar (em "plan", catálogo ou página do plano).
+ * @param {'today' | 'devotional' | 'reader' | 'topics' | 'favorites' | 'plan' | 'progress'} view Seção a mostrar (em "plan", catálogo ou página do plano).
  * @returns {void}
  */
 function activateView(view) {
   state.activeView = view;
-  // O CSS usa para esconder a busca do topo na página "Hoje".
+  // O CSS usa para esconder a busca do topo na página "Hoje" e nos devocionais.
   document.documentElement.dataset.view = view;
   if (view === 'today') renderTodayContinue();
   for (const section of document.querySelectorAll('.view')) {
@@ -7812,6 +8619,9 @@ function activateView(view) {
   }
   if (view === 'progress') {
     renderReadingMap();
+  }
+  if (view === 'devotional') {
+    renderDevotionalView();
   }
 }
 
@@ -14837,7 +15647,7 @@ async function keepScreenOn(on) {
   try {
     const lock = await wakeLock.request('screen');
     // Pausou ou parou enquanto o pedido estava em andamento: solta na hora.
-    if (!listen.playing || !listen.settings.keepAwake) {
+    if (!(listen.playing || state.devotional.voice?.playing) || !listen.settings.keepAwake) {
       lock.release().catch(() => {});
       return;
     }
@@ -15387,8 +16197,10 @@ bindGroupEvents();
 bindMapEvents();
 bindHighlightEvents();
 bindTodayEvents();
+bindDevotionalEvents();
 // Aberto por um link de versículo ou pela leitura do plano na notificação: vai direto para o leitor.
 if (/[?&](versiculo|leitura)=/.test(globalThis.location?.search ?? '')) activateView('reader');
+openDevotionalFromLink();
 initializeDailyVerse();
 // Estudos guardados: leitura rápida do aparelho, sem segurar a abertura do app.
 refreshStudies();

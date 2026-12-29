@@ -11,6 +11,7 @@
 // hash dele) e o envelope trancado: não consegue ler nada.
 import { COPY_MAX_CHARS, isCopyEnvelope } from './cloud-rules.mjs';
 import { TransferError, openEnvelope, sealEnvelope } from './device-transfer.mjs';
+import { mergeDevotionals } from './devotionals.mjs';
 import { TRANSFER_ALPHABET } from './transfer-rules.mjs';
 
 /** Chave do navegador com o estado da proteção (endereço, versão, quando copiou...). */
@@ -271,7 +272,7 @@ export function userDataWeight(backup) {
 /**
  * Junta os dados deste aparelho com os da nuvem, quando os dois mudaram desde a última cópia
  * (dois aparelhos com a mesma proteção) ou ao recuperar num aparelho que já tinha dados.
- * Nada some: favoritos, anotações, marcas, capítulos lidos e dias da ofensiva somam; no mesmo item,
+ * Nada some: favoritos, anotações, marcas, capítulos lidos, devocionais e dias da ofensiva somam; no mesmo item,
  * vale o deste aparelho. Duas anotações diferentes no mesmo versículo ficam as duas, uma embaixo da
  * outra (se couberem). Planos: vale o mexido por último. Posição, grupo e preferências: os deste aparelho.
  * Um item apagado num aparelho e mantido no outro volta (sem registro de apagados, não dá para saber).
@@ -338,6 +339,7 @@ export function mergeBackups(local, remote) {
     merged.readingLog = local.readingLog ?? remote.readingLog;
   }
 
+  if (local.devotionals || remote.devotionals) merged.devotionals = mergeDevotionals(local.devotionals, remote.devotionals);
   if (local.preferences || remote.preferences) merged.preferences = { ...(remote.preferences ?? {}), ...(local.preferences ?? {}) };
   return merged;
 }

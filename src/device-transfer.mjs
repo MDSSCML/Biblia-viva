@@ -9,6 +9,7 @@
 // tentar códigos às cegas ficar caro), 64 bytes: os 32 primeiros viram a chave AES-GCM e os 32
 // últimos viram o "id" com que o servidor guarda o envelope. Sem o código, ninguém abre os dados.
 import { DEFAULT_VERSION, versionOf } from './bible-versions.mjs';
+import { describeDevotionals } from './devotionals.mjs';
 import {
   MAX_TRANSFER_CHARS,
   TRANSFER_ALPHABET,
@@ -376,6 +377,8 @@ export function describeTransfer(backup, { planTitle = () => null } = {}) {
   if (backup.streak?.current > 0) lines.push(`Ofensiva de ${plural(backup.streak.current, 'dia', 'dias')}`);
   const chapters = Object.keys(backup.readingLog?.chapters ?? {}).length;
   if (chapters) lines.push(plural(chapters, 'capítulo lido', 'capítulos lidos'));
+  const devotionals = describeDevotionals(backup.devotionals);
+  if (devotionals) lines.push(devotionals);
   if (backup.group?.grupo?.nome) lines.push(`Grupo “${backup.group.grupo.nome}”`);
   if (backup.preferences && Object.keys(backup.preferences).some((key) => key !== 'notifyTime')) {
     // Com outra versão da Bíblia escolhida, ela aparece pelo nome (é o que a pessoa mais nota).

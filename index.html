@@ -53,6 +53,9 @@
           <button class="nav-item" type="button" data-view="reader">
             <span aria-hidden="true"><svg class="nav-book" viewBox="0 0 24 24" focusable="false"><path d="M12 6.5C10 5 7 4.5 3.5 4.8V18c3.5-.3 6.5.2 8.5 1.7 2-1.5 5-2 8.5-1.7V4.8C17 4.5 14 5 12 6.5zM12 6.5v13.200"/></svg></span> Ler a Bíblia
           </button>
+          <button class="nav-item" type="button" data-view="devotional">
+            <span aria-hidden="true"><svg class="nav-book" viewBox="0 0 24 24" focusable="false"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v3M4.900 9.900l2 2M19.100 9.900l-2 2"/></svg></span> Devocionais
+          </button>
           <button class="nav-item" type="button" data-view="topics">
             <span aria-hidden="true">✦</span> Temas bíblicos
           </button>
@@ -116,6 +119,21 @@
             </button>
           </div>
 
+          <!-- Direção escolhida num devocional ("Quero fazer isto"): fica aqui até a pessoa dizer que já fez. É a
+               única coisa acima do convite do dia, e só aparece porque ela pediu (renderDevotionalStep). -->
+          <section id="devotional-now" class="devotional-now" aria-labelledby="devotional-now-title" hidden>
+            <div id="devotional-now-body">
+              <h2 id="devotional-now-title" class="devotional-now-title">Sua direção</h2>
+              <p id="devotional-now-text" class="devotional-now-text"></p>
+              <div class="devotional-now-actions">
+                <button id="devotional-now-done" class="primary-button" type="button">Já fiz</button>
+                <button id="devotional-now-open" class="text-button" type="button" aria-haspopup="dialog" aria-controls="devotional-dialog">Ler de novo</button>
+                <button id="devotional-now-remove" class="text-button devotional-now-remove" type="button" aria-label="Tirar a direção da página Hoje">Tirar</button>
+              </div>
+            </div>
+            <p id="devotional-now-thanks" class="devotional-now-text" tabindex="-1" hidden>Que bom que você fez.</p>
+          </section>
+
           <!-- "Seu momento de hoje" (src/moment.mjs). Antes: o convite. Depois do "Amém": o versículo do dia
                com os botões de ler, favoritar, compartilhar e estudar. app.mjs troca (renderMomentCard). -->
           <section id="moment-card" class="daily-verse moment-card" aria-labelledby="daily-verse-title">
@@ -145,6 +163,14 @@
 
           <h2 class="today-links-title">Ou vá direto</h2>
           <div class="today-links">
+            <!-- Devocionais: "Novo" some depois da primeira visita. -->
+            <button id="today-devotional" class="today-link" type="button">
+              <span class="today-link-copy">
+                <strong>Devocional <span id="today-devotional-new" class="new-tag">Novo</span></strong>
+                <span>Para ler com calma, do jeito que você está</span>
+              </span>
+              <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
+            </button>
             <!-- Palavra do dia: sorteio na Bíblia inteira, com a frase completa (src/daily-word.mjs). Liga
                  quando a Bíblia do aparelho termina de carregar; o toque abre o trecho logo abaixo. -->
             <button id="today-word" class="today-link" type="button" aria-expanded="false" aria-controls="word-panel" disabled>
@@ -248,6 +274,26 @@
               <button id="cloud-card-dismiss" class="text-button" type="button">Agora não</button>
             </div>
           </section>
+        </section>
+
+        <!-- Devocionais (src/devotionals.mjs; textos e fotos em data/devocionais.json). Os cartões e a lista são
+             montados por app.mjs. A busca do topo não aparece aqui (styles.css), como na página "Hoje". -->
+        <section id="devotional-view" class="view" aria-labelledby="devotional-heading" hidden>
+          <h1 id="devotional-heading">Devocionais</h1>
+          <p class="devotional-intro">Um texto para ler com calma, uma direção e uma oração.</p>
+          <div id="devotional-tabs" class="devotional-tabs" role="group" aria-label="Escolher por">
+            <button type="button" data-devotional-tab="momento" aria-pressed="true">Pelo momento</button>
+            <button type="button" data-devotional-tab="biblia" aria-pressed="false">Pela Bíblia</button>
+            <!-- Só aparece quando há algum guardado. -->
+            <button type="button" data-devotional-tab="guardados" aria-pressed="false" hidden>Guardados</button>
+          </div>
+          <p id="devotional-status" class="devotional-status" role="status" hidden></p>
+          <section id="devotional-moments" aria-labelledby="devotional-moments-title" hidden>
+            <h2 id="devotional-moments-title" class="devotional-subtitle">O que você está vivendo?</h2>
+            <ul id="devotional-grid" class="devotional-grid"></ul>
+          </section>
+          <div id="devotional-lists" hidden></div>
+          <p class="devotional-credit-note">O crédito de cada foto está no fim do texto dela.</p>
         </section>
 
         <section id="reader-view" class="view" aria-labelledby="reader-heading" hidden>
@@ -1635,6 +1681,62 @@
       <div class="moment-footer">
         <button id="moment-next" class="moment-next" type="button">Continuar</button>
         <button id="moment-more" class="moment-more" type="button" hidden>Quero ler mais</button>
+      </div>
+    </dialog>
+
+    <!-- Devocional aberto: tela cheia no celular, cartão alto no computador. Tudo entra por app.mjs
+         (openDevotional). data-part marca o que a leitura em voz alta destaca. -->
+    <dialog id="devotional-dialog" class="devotional-dialog" aria-labelledby="devotional-title">
+      <div id="devotional-bar" class="devotional-bar">
+        <button id="devotional-close" class="devotional-icon" type="button" aria-label="Fechar o devocional"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <p id="devotional-bar-title" class="devotional-bar-title" aria-hidden="true"></p>
+        <!-- Aparece enquanto o texto está sendo lido em voz alta, para pausar de qualquer ponto da página. -->
+        <button id="devotional-pause" class="devotional-icon" type="button" aria-label="Pausar a leitura" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="icon-pause" d="M8 5v14M16 5v14"/><path class="icon-play" d="M7 4.500v15l12.500-7.500z"/></svg></button>
+        <button id="devotional-save" class="devotional-icon devotional-heart" type="button" aria-pressed="false" aria-label="Guardar este devocional"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7.500-4.700-7.500-10.200A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 7.500 2.800C19.500 15.300 12 20 12 20z"/></svg></button>
+      </div>
+      <div id="devotional-scroll" class="devotional-scroll">
+        <header id="devotional-hero" class="devotional-hero">
+          <!-- A foto miniatura (fundo do cabeçalho) já está no aparelho; a grande entra por cima quando chega. -->
+          <img id="devotional-photo" class="devotional-photo" alt="" decoding="async">
+          <p id="devotional-kicker" class="devotional-kicker"></p>
+          <h2 id="devotional-title" class="devotional-title" data-part="titulo" tabindex="-1"></h2>
+        </header>
+        <article class="devotional-article">
+          <div class="devotional-meta-row">
+            <p id="devotional-meta" class="devotional-meta"></p>
+            <button id="devotional-listen" class="devotional-listen" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="icon-pause" d="M8 5v14M16 5v14"/><path class="icon-play" d="M7 4.500v15l12.500-7.500z"/></svg><span id="devotional-listen-label">Ouvir</span></button>
+          </div>
+          <p id="devotional-voice-note" class="devotional-note" role="status" hidden></p>
+          <section class="devotional-passage" aria-label="Passagem da Bíblia">
+            <div id="devotional-verses"></div>
+            <div class="devotional-passage-foot">
+              <button id="devotional-whole" class="devotional-whole" type="button" aria-expanded="false" aria-controls="devotional-verses">Ler a passagem inteira</button>
+              <span id="devotional-version" class="devotional-version"></span>
+            </div>
+          </section>
+          <div id="devotional-text" class="devotional-text"></div>
+          <section class="devotional-step" aria-labelledby="devotional-step-title">
+            <h3 id="devotional-step-title" class="devotional-step-title" data-part="direcao">Uma direção</h3>
+            <div id="devotional-step-text" class="devotional-step-text"></div>
+            <button id="devotional-step-choose" class="devotional-step-choose" type="button" aria-pressed="false">Quero fazer isto</button>
+          </section>
+        </article>
+        <section id="devotional-prayer" class="devotional-prayer" aria-labelledby="devotional-prayer-title">
+          <div class="devotional-prayer-inner">
+            <h3 id="devotional-prayer-title" class="devotional-prayer-title" data-part="oracao">Ore com estas palavras, ou com as suas.</h3>
+            <div id="devotional-prayer-text" class="devotional-prayer-text"></div>
+            <button id="devotional-amen" class="devotional-amen" type="button">Amém</button>
+            <!-- Depois do "Amém". -->
+            <div id="devotional-after" class="devotional-after" hidden>
+              <h3 id="devotional-after-title" tabindex="-1">Conhece alguém que precisa ler isto?</h3>
+              <button id="devotional-send" class="devotional-amen" type="button">Enviar o devocional</button>
+              <p id="devotional-send-note" class="devotional-send-note" role="status" hidden></p>
+              <button id="devotional-chapter" class="devotional-outline" type="button"></button>
+              <button id="devotional-others" class="devotional-plain" type="button">Escolher outro devocional</button>
+            </div>
+          </div>
+        </section>
+        <p id="devotional-credit" class="devotional-credit"></p>
       </div>
     </dialog>
 
