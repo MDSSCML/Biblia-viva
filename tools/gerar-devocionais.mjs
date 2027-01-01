@@ -5,7 +5,7 @@
 // Depois, rode node tools/gerar-paginas.mjs: ele faz as páginas de devocional/, que o Google e a prévia do link leem.
 //
 // O gerador para com um aviso quando algo está errado: passagem que não existe, texto fora do tamanho, sinal ou
-// palavra que não entra, foto que falta, endereço repetido.
+// palavra que não entra, foto que falta, endereço repetido, leva incompleta.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readBpmCorpus } from '../test/usfx-corpus.mjs';
 import { DEVOCIONAIS, SITUACOES } from './devocionais.mjs';
@@ -42,7 +42,7 @@ function montar(item) {
   const { id, situacao, titulo, passagem: [bookId, chapter, start, end], mostra, foto, fotoOracao, texto, direcao, direcaoCurta, oracao } = item;
   const falha = (motivo) => { throw new Error(`${id}: ${motivo}`); };
   if (!/^[a-z]+(-[a-z]+)*$/.test(id) || id.length > 40) falha('o endereço só pode ter letras minúsculas sem acento e hífen.');
-  if (!SITUACOES.some(([situation]) => situation === situacao)) falha(`situação desconhecida (${situacao}).`);
+  if (!SITUACOES.some((momento) => momento.id === situacao)) falha(`situação desconhecida (${situacao}).`);
 
   const verses = corpus.get(bookId)?.get(chapter) ?? [];
   const passage = verses.filter(({ number }) => number >= start && number <= end);
@@ -76,6 +76,8 @@ function montar(item) {
   return {
     id,
     situation: situacao,
+    // Leva: 1 para o primeiro texto deste momento em tools/devocionais.mjs, 2 para o segundo e assim por diante.
+    round: DEVOCIONAIS.filter((outro) => outro.situacao === situacao).indexOf(item) + 1,
     title: titulo,
     reference: `${bookName} ${chapter}${whole ? '' : `:${start}–${end}`}`,
     bookId,
@@ -100,7 +102,16 @@ const items = DEVOCIONAIS.map(montar);
 for (const campo of ['id', 'title']) {
   if (new Set(items.map((item) => item[campo])).size !== items.length) throw new Error(`Há devocional com ${campo} repetido.`);
 }
-for (const [id, name] of SITUACOES) if (!items.some((item) => item.situation === id)) throw new Error(`Nenhum devocional para "${name}".`);
+// Cada leva tem um texto para cada momento: o app avisa "entraram 12 novos, um para cada momento".
+for (let round = 1; round <= Math.max(...items.map((item) => item.round)); round += 1) {
+  for (const { id, nome } of SITUACOES) {
+    if (!items.some((item) => item.situation === id && item.round === round)) throw new Error(`A leva ${round} não tem texto para "${nome}".`);
+  }
+}
+for (const { id, perto } of SITUACOES) {
+  const certo = perto.length > 0 && new Set(perto).size === perto.length && perto.every((outro) => outro !== id && SITUACOES.some((momento) => momento.id === outro));
+  if (!certo) throw new Error(`Os momentos perto de "${id}" precisam existir, sem repetir e sem ele mesmo.`);
+}
 // Ordem da lista "Pela Bíblia": a mesma dos livros, capítulos e versículos.
 const inOrder = [...items].sort((a, b) => order.indexOf(a.bookId) - order.indexOf(b.bookId) || a.chapter - b.chapter || a.start - b.start);
 
@@ -115,7 +126,7 @@ const linhas = (list) => list.map((value) => `    ${JSON.stringify(value)}`).joi
 grava('data/devocionais.json', `{
   "version": 1,
   "situations": [
-${linhas(SITUACOES.map(([id, name]) => ({ id, name })))}
+${linhas(SITUACOES.map(({ id, nome, perto, porUltimo }) => ({ id, name: nome, near: perto, ...(porUltimo ? { last: true } : {}) })))}
   ],
   "photos": {
 ${Object.entries(photos).map(([name, photo]) => `    ${JSON.stringify(name)}: ${JSON.stringify(photo)}`).join(',\n')}
@@ -125,6 +136,9 @@ ${linhas(inOrder)}
   ]
 }
 `);
+
+/** Aviso das fotos CC BY-SA: crédito à vista e a mesma licença nas cópias. */
+const seguemALicenca = (names) => `São CC BY-SA 4.0: ${new Intl.ListFormat('pt-BR').format(names)}. O crédito delas aparece no fim do devocional, e as cópias mudadas daqui seguem a mesma licença.`;
 
 // Créditos das fotos, para quem abrir a pasta.
 const usos = (name) => [
@@ -141,7 +155,7 @@ Arquivo gerado por \`tools/gerar-devocionais.mjs\` a partir de \`tools/fotos.mjs
 
 As mesmas fotos abrem as páginas de \`livros/\`, \`versiculos/\`, \`passagens/\`, \`planos/\` e \`palavras/\`. O crédito está no fim de cada página.
 
-As fotos foram cortadas e diminuídas. A da plantação teve a cor suavizada. A do rio Nilo é CC BY-SA 4.0: o crédito dela aparece no fim do devocional, e as cópias mudadas daqui seguem a mesma licença.
+As fotos foram cortadas e diminuídas. A da plantação teve a cor suavizada. Na da janela fechada, a parede foi esticada à direita, para a janela ficar no meio. ${seguemALicenca(Object.entries(FOTOS).filter(([, [, , license]]) => license.startsWith('CC BY-SA')).map(([name]) => `\`${name}\``))}
 
 | Foto | O que mostra | Autor | Licença | Endereço | Registro da licença | Onde aparece |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -111,24 +111,28 @@ import {
 } from './sermon.mjs';
 // Quem fala com quem: o que o app já sabe, para a mini pregação não depender da IA nisso.
 import { readVoice } from './voices.mjs';
-// Devocionais: o que já foi lido, guardado e escolhido, o link e a fila da leitura em voz alta.
+// Devocionais: o que já foi lido, guardado e escolhido, qual é o próximo, o link e a fila da leitura em voz alta.
 import {
   DEVOTIONALS_STORAGE_KEY,
   DEVOTIONALS_URL,
+  afterDevotional,
   chooseStep,
   clearStep,
+  devotionalIntro,
   devotionalLink,
   devotionalMessage,
   devotionalSpeech,
   devotionalsByTestament,
   emptyDevotionalState,
+  followingDevotional,
+  isNewDevotional,
   markDevotionalRead,
-  nextDevotional,
   normalizeDevotionals,
   openDevotionals,
   parseDevotionalLink,
   photoPath,
   readDevotionals,
+  shownDevotionals,
   shownVerses,
   showsWholePassage,
   situationCards,
@@ -1136,6 +1140,9 @@ const elements = {
   // Devocionais: cartão e linha da página "Hoje", página com os cartões e tela de leitura.
   todayDevotional: document.querySelector('#today-devotional'),
   todayDevotionalNew: document.querySelector('#today-devotional-new'),
+  todayDevotionalPhoto: document.querySelector('#today-devotional-photo'),
+  todayDevotionalTitle: document.querySelector('#today-devotional-title'),
+  todayDevotionalText: document.querySelector('#today-devotional-text'),
   devotionalNow: document.querySelector('#devotional-now'),
   devotionalNowBody: document.querySelector('#devotional-now-body'),
   devotionalNowText: document.querySelector('#devotional-now-text'),
@@ -1143,6 +1150,7 @@ const elements = {
   devotionalNowOpen: document.querySelector('#devotional-now-open'),
   devotionalNowRemove: document.querySelector('#devotional-now-remove'),
   devotionalNowThanks: document.querySelector('#devotional-now-thanks'),
+  devotionalIntro: document.querySelector('#devotional-intro'),
   devotionalTabs: document.querySelector('#devotional-tabs'),
   devotionalStatus: document.querySelector('#devotional-status'),
   devotionalMoments: document.querySelector('#devotional-moments'),
@@ -1174,6 +1182,9 @@ const elements = {
   devotionalAmen: document.querySelector('#devotional-amen'),
   devotionalAfter: document.querySelector('#devotional-after'),
   devotionalAfterTitle: document.querySelector('#devotional-after-title'),
+  devotionalAfterText: document.querySelector('#devotional-after-text'),
+  devotionalMosaic: document.querySelector('#devotional-mosaic'),
+  devotionalNext: document.querySelector('#devotional-next'),
   devotionalSend: document.querySelector('#devotional-send'),
   devotionalSendNote: document.querySelector('#devotional-send-note'),
   devotionalChapter: document.querySelector('#devotional-chapter'),
@@ -1244,11 +1255,12 @@ const state = {
   moment: null,
   // Andamento de hoje quando o navegador não deixa guardar (vale só enquanto a página está aberta).
   momentProgress: null,
-  // Devocionais: o que a pessoa leu, guardou e escolheu (mine), os textos (data, lidos ao abrir a página), a aba, o
-  // devocional aberto ({ item, passage, version, whole }) e a leitura em voz alta dele. unsaved: o navegador não
-  // deixou guardar; vale o que está na memória.
+  // Devocionais: o que a pessoa leu, guardou e escolheu (mine), os textos (data, lidos quando fazem falta), a aba, o
+  // próximo que está na página "Hoje" (today), o devocional aberto ({ item, passage, version, whole }) e a leitura em
+  // voz alta dele. unsaved: o navegador não deixou guardar; vale o que está na memória. wanted: a página "Hoje" já
+  // pediu os textos.
   devotional: {
-    mine: emptyDevotionalState(), unsaved: false, data: null, loading: null, tab: 'momento', open: null, voice: null, thanksTimer: null,
+    mine: emptyDevotionalState(), unsaved: false, data: null, loading: null, wanted: false, tab: 'momento', today: null, open: null, voice: null, thanksTimer: null,
   },
   activeView: 'today',
   // Dia do versículo que está no cartão ("AAAA-MM-DD").
@@ -2228,8 +2240,9 @@ function setMomentPhotos(element, theme) {
 /* ---------- Devocionais ----------
  * Textos para ler com calma: a página com os cartões, a leitura em tela cheia e a direção que vai para a página
  * "Hoje". Regras em src/devotionals.mjs; textos, versículos e fotos em data/devocionais.json, que só é lido quando a
- * pessoa abre a página ou um link. Não usa IA nem internet. O "Amém" conta o dia na ofensiva, como no momento, mas
- * não marca o capítulo como lido: a passagem é só uma parte dele.
+ * pessoa abre a página ou um link, ou quando ela já leu algum e a página "Hoje" mostra o próximo. Os cartões mostram 12
+ * textos, um por momento; quando a pessoa termina os 12, todos mudam juntos. Não usa IA nem internet. O "Amém" conta o
+ * dia na ofensiva, como no momento, mas não marca o capítulo como lido: a passagem é só uma parte dele.
  */
 
 /**
@@ -2337,6 +2350,7 @@ function renderDevotionalLists() {
     button.hidden = name === 'guardados' && !saved.length;
     button.setAttribute('aria-pressed', String(name === tab));
   }
+  elements.devotionalIntro.textContent = devotionalIntro(data, mine, tab);
   elements.devotionalMoments.hidden = tab !== 'momento';
   elements.devotionalLists.hidden = tab === 'momento';
   if (tab === 'momento') {
@@ -2344,7 +2358,7 @@ function renderDevotionalLists() {
     return;
   }
   // Os guardados não levam título: a aba já diz o que são.
-  const groups = tab === 'guardados' ? [{ name: '', items: saved }] : devotionalsByTestament(data.items);
+  const groups = tab === 'guardados' ? [{ name: '', items: saved }] : devotionalsByTestament(shownDevotionals(data.items, mine));
   elements.devotionalLists.replaceChildren(...groups.map((group) => {
     const section = document.createElement('section');
     const list = mapElement('ul', 'devotional-list');
@@ -2370,22 +2384,40 @@ function createDevotionalThumb(name) {
 }
 
 /**
- * Cartão de uma situação: foto, nome e "Lido".
- * @param {{id: string, name: string, photo: string, read: boolean}} card Cartão (situationCards).
+ * Título que não quebra a linha no hífen ("Levante-se"): o sinal invisível depois dele segura a palavra inteira.
+ * @param {string} title Título.
+ * @returns {string} Título para um cartão estreito.
+ */
+function keepHyphens(title) {
+  return title.replaceAll('-', '-\u2060');
+}
+
+/**
+ * Aviso de um cartão ou de uma linha: "✓ Lido", "Novo" ou nenhum.
+ * @param {string} className Classe.
+ * @param {{read: boolean, isNew: boolean}} mark O que avisar.
+ * @returns {HTMLSpanElement[]} O aviso, ou nada.
+ */
+function createDevotionalMark(className, { read, isNew }) {
+  if (!read && !isNew) return [];
+  return [mapElement('span', `${className} ${read ? 'is-read' : 'is-new'}`, read ? '✓ Lido' : 'Novo')];
+}
+
+/**
+ * Cartão de uma situação: a foto e o título do texto dela, com "✓ Lido" ou, quando ele acabou de entrar, "Novo".
+ * @param {{id: string, name: string, next: object, isNew: boolean, read: boolean}} card Cartão (situationCards).
  * @returns {HTMLLIElement} Item da grade.
  */
-function createDevotionalCard({ id, name, photo, read }) {
+function createDevotionalCard({ id, name, next, isNew, read }) {
   const line = document.createElement('li');
   const button = mapElement('button', 'devotional-card');
   button.type = 'button';
   button.dataset.situation = id;
   button.setAttribute('aria-haspopup', 'dialog');
-  button.append(createDevotionalThumb(photo), mapElement('span', 'devotional-card-name', name));
-  if (read) button.append(mapElement('span', 'devotional-read-mark', '✓ Lido'));
-  button.addEventListener('click', () => {
-    const item = nextDevotional(state.devotional.data.items, state.devotional.mine, id);
-    if (item) openDevotional(item.id);
-  });
+  const copy = mapElement('span', 'devotional-card-copy');
+  copy.append(mapElement('span', 'devotional-card-name', name), mapElement('span', 'devotional-card-title', keepHyphens(next.title)));
+  button.append(createDevotionalThumb(next.photo), copy, ...createDevotionalMark('devotional-card-mark', { read, isNew }));
+  button.addEventListener('click', () => openDevotional(next.id));
   line.append(button);
   return line;
 }
@@ -2396,17 +2428,19 @@ function createDevotionalCard({ id, name, photo, read }) {
  * @returns {HTMLLIElement} Item da lista.
  */
 function createDevotionalRow(item) {
+  const { data, mine } = state.devotional;
   const line = document.createElement('li');
   const button = mapElement('button', 'devotional-row');
   button.type = 'button';
   button.dataset.devotional = item.id;
   button.setAttribute('aria-haspopup', 'dialog');
   const copy = mapElement('span', 'devotional-row-copy');
-  copy.append(
-    mapElement('span', 'devotional-row-title', item.title),
-    mapElement('span', 'devotional-row-reference', `${item.reference}${state.devotional.mine.read[item.id] ? ' · ✓ Lido' : ''}`),
+  copy.append(mapElement('span', 'devotional-row-title', keepHyphens(item.title)), mapElement('span', 'devotional-row-reference', item.reference));
+  button.append(
+    createDevotionalThumb(item.photo),
+    copy,
+    ...createDevotionalMark('devotional-row-mark', { read: Boolean(mine.read[item.id]), isNew: isNewDevotional(data.items, mine, item) }),
   );
-  button.append(createDevotionalThumb(item.photo), copy);
   button.addEventListener('click', () => openDevotional(item.id));
   line.append(button);
   return line;
@@ -2432,6 +2466,8 @@ async function openDevotional(id) {
     return;
   }
   elements.devotionalStatus.hidden = true;
+  // Pelo cartão do próximo, um texto abre por cima do outro: a voz do anterior para aqui.
+  stopDevotionalVoice();
   changeDevotionals((mine) => openDevotionals(mine));
   const open = { item, passage: item.passage, version: DEFAULT_VERSION, whole: false };
   state.devotional.open = open;
@@ -2565,12 +2601,56 @@ function updateDevotionalBar() {
 function finishDevotional() {
   const { item } = state.devotional.open;
   stopDevotionalVoice();
-  changeDevotionals((mine) => markDevotionalRead(mine, item.id, planToday()));
+  let before = null;
+  changeDevotionals((mine) => {
+    before = mine;
+    return markDevotionalRead(mine, item.id, planToday());
+  });
   registerStreakReading({ quiet: true });
+  renderDevotionalAfter(afterDevotional(state.devotional.data, before, state.devotional.mine, item.id));
   elements.devotionalAmen.hidden = true;
   elements.devotionalAfter.hidden = false;
   elements.devotionalAfterTitle.focus({ preventScroll: true });
   elements.devotionalAfter.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+}
+
+/**
+ * Depois do "Amém": o cartão do próximo texto ou, para quem completou uma leva, as fotos dos que entraram.
+ * @param {ReturnType<typeof afterDevotional>} after O que mostrar.
+ * @returns {void}
+ */
+function renderDevotionalAfter({ kind, title, text, action, next, photos }) {
+  const renewed = kind === 'round';
+  elements.devotionalAfter.dataset.kind = kind;
+  elements.devotionalAfterTitle.textContent = title;
+  elements.devotionalAfterText.hidden = !text;
+  elements.devotionalAfterText.textContent = text;
+  elements.devotionalMosaic.hidden = !renewed;
+  elements.devotionalMosaic.replaceChildren(...photos.map(createDevotionalThumb));
+  elements.devotionalNext.hidden = renewed || !next;
+  elements.devotionalNext.replaceChildren(...(renewed || !next ? [] : [createDevotionalNextCard(next)]));
+  // Com os novos na tela, ver todos é o passo principal; senão, é só uma saída discreta.
+  elements.devotionalOthers.textContent = action;
+  elements.devotionalOthers.className = renewed ? 'devotional-amen' : 'devotional-plain';
+}
+
+/**
+ * Cartão grande do próximo devocional, que abre no mesmo lugar.
+ * @param {object} item Devocional.
+ * @returns {HTMLButtonElement} Cartão.
+ */
+function createDevotionalNextCard(item) {
+  const button = mapElement('button', 'devotional-next-card');
+  button.type = 'button';
+  const copy = mapElement('span', 'devotional-next-copy');
+  copy.append(
+    mapElement('span', 'devotional-next-situation', state.devotional.data.situations.find(({ id }) => id === item.situation).name),
+    mapElement('span', 'devotional-next-title', keepHyphens(item.title)),
+    mapElement('span', 'devotional-next-reference', `${item.reference} · ${item.minutes} min`),
+  );
+  button.append(createDevotionalThumb(item.photo), copy);
+  button.addEventListener('click', () => openDevotional(item.id));
+  return button;
 }
 
 /**
@@ -2771,12 +2851,58 @@ function followDevotionalPart(part) {
 /* ---------- A direção na página "Hoje" e o link ---------- */
 
 /**
- * Página "Hoje": o cartão "Sua direção", enquanto há uma escolhida, e o "Novo" da linha dos devocionais.
+ * Página "Hoje": a linha "Devocional". Quem já leu algum vê o próximo, com a foto e o título; quem está chegando vê o
+ * convite, com "Novo" até a primeira visita.
+ * @returns {void}
+ */
+function renderTodayDevotional() {
+  // Logo depois de uma publicação, o navegador pode juntar a página antiga, ainda guardada, com este arquivo novo.
+  if (!elements.todayDevotionalPhoto) return;
+  const { devotional } = state;
+  const { data, mine } = devotional;
+  const reader = Object.keys(mine.read).length > 0;
+  const next = reader && data ? followingDevotional(data, mine) : null;
+  devotional.today = next;
+  // A altura da linha com foto já fica reservada: nada pula quando ela chega.
+  elements.todayDevotional.classList.toggle('has-next', reader);
+  elements.todayDevotional.setAttribute('aria-haspopup', next ? 'dialog' : 'false');
+  elements.todayDevotionalPhoto.hidden = !next;
+  elements.todayDevotionalTitle.hidden = !next;
+  if (next) {
+    elements.todayDevotionalPhoto.src = photoPath(next.photo, 'mini');
+    elements.todayDevotionalTitle.textContent = keepHyphens(next.title);
+    elements.todayDevotionalText.textContent = `${next.reference}${mine.read[next.id] ? ' · ✓ Lido' : ''}`;
+    elements.todayDevotionalNew.hidden = !isNewDevotional(data.items, mine, next);
+    return;
+  }
+  elements.todayDevotionalText.textContent = 'Para ler com calma, do jeito que você está';
+  elements.todayDevotionalNew.hidden = mine.opened;
+  if (reader) preloadDevotionals();
+}
+
+/**
+ * Lê os textos com o aparelho parado, só para quem já usa os devocionais: a página "Hoje" mostra o próximo. Se não
+ * der certo, a linha continua com o convite.
+ * @returns {void}
+ */
+function preloadDevotionals() {
+  const { devotional } = state;
+  if (devotional.wanted) return;
+  devotional.wanted = true;
+  const whenIdle = globalThis.requestIdleCallback ?? ((run) => window.setTimeout(run, 1500));
+  whenIdle(() => loadDevotionals().then(renderTodayDevotional, (error) => {
+    devotional.wanted = false;
+    console.info('[devocional] O próximo texto não apareceu na página Hoje.', error);
+  }), { timeout: 4000 });
+}
+
+/**
+ * Página "Hoje": o cartão "Sua direção", enquanto há uma escolhida, e a linha dos devocionais.
  * @returns {void}
  */
 function renderDevotionalStep() {
-  const { step, opened } = state.devotional.mine;
-  elements.todayDevotionalNew.hidden = opened;
+  const { step } = state.devotional.mine;
+  renderTodayDevotional();
   if (step) {
     window.clearTimeout(state.devotional.thanksTimer);
     elements.devotionalNowBody.hidden = false;
@@ -2829,7 +2955,10 @@ function openDevotionalFromLink() {
  * @returns {void}
  */
 function bindDevotionalEvents() {
-  elements.todayDevotional.addEventListener('click', () => openViewFromMenu('devotional'));
+  elements.todayDevotional.addEventListener('click', () => {
+    if (state.devotional.today) openDevotional(state.devotional.today.id);
+    else openViewFromMenu('devotional');
+  });
   elements.devotionalNowDone.addEventListener('click', finishDevotionalStep);
   elements.devotionalNowOpen.addEventListener('click', () => {
     if (state.devotional.mine.step) openDevotional(state.devotional.mine.step.id);
@@ -2887,6 +3016,8 @@ function bindDevotionalEvents() {
     openDailyChapter({ bookId, chapter, number: start });
   });
   elements.devotionalOthers.addEventListener('click', () => {
+    // "Ver os 12 novos": eles estão nos cartões.
+    if (elements.devotionalAfter.dataset.kind === 'round') state.devotional.tab = 'momento';
     elements.devotionalDialog.close();
     openViewFromMenu('devotional');
   });

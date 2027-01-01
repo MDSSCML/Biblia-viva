@@ -356,6 +356,15 @@ export function montarSite(dados, { hoje, calendario = hoje, atual }) {
     }));
   }
 
+  /** Os devocionais de um momento, na ordem em que o app mostra. */
+  const doMomento = (id) => devocionais.items.filter((item) => item.situation === id).sort((a, b) => a.round - b.round);
+  /** "Leia também" de um devocional: primeiro, os outros do mesmo momento (até dois, a partir do seguinte). */
+  const irmaos = (item) => {
+    const todos = doMomento(item.situation);
+    const aqui = todos.indexOf(item);
+    return [...todos.slice(aqui + 1), ...todos.slice(0, aqui)].slice(0, 2).map(({ id }) => id);
+  };
+
   for (const item of devocionais.items) {
     const busca = DEVOCIONAIS_BUSCA[item.id];
     if (!busca) throw new Error(`Devocional sem título para o Google (tools/paginas/devocionais.mjs): ${item.id}`);
@@ -375,7 +384,7 @@ export function montarSite(dados, { hoje, calendario = hoje, atual }) {
       linha({ classe: 'leitura', margem: `<p>${html(situacao(item))}</p>`, texto: paragrafos(item.text.map(html)) }),
       linha({ classe: 'passo', margem: '<h2>Para fazer hoje</h2>', texto: paragrafos(item.step.map(html)) }),
       oracao('Oração', [item.prayer]),
-      veja(busca.veja, [itemLista(`../livros/${LIVROS[item.bookId][0]}.html`, LIVROS[item.bookId][1], 'Quem escreveu, resumo e contexto')]),
+      veja({ ...busca.veja, devocionais: irmaos(item) }, [itemLista(`../livros/${LIVROS[item.bookId][0]}.html`, LIVROS[item.bookId][1], 'Quem escreveu, resumo e contexto')]),
       convite({
         titulo: 'Ouça e guarde este devocional',
         texto: 'No aplicativo você escuta o texto, guarda no coração os que mais ajudaram e leva o passo de hoje para a página inicial. É grátis e sem cadastro.',
@@ -744,13 +753,15 @@ export function montarSite(dados, { hoje, calendario = hoje, atual }) {
 
   entrada('devocional', [
     `        <div id="hoje" data-devocionais aria-live="polite"></div>`,
-    linha({
-      margem: '<h2>Um para cada situação</h2>',
-      texto: `<ul class="lista" id="devocionais">
-              ${devocionais.items.map((item) => itemLista(`../devocional/${item.id}.html`, item.title, `${situacao(item)}. ${umSalmo(item.reference)}, ${item.minutes} minutos`)).join('\n              ')}
-            </ul>`,
-    }),
-  ], devocionais.items.map((item) => [item.title, `devocional/${item.id}.html`]), convite({
+    // Uma linha por momento: paginas.js escolhe daqui o de hoje, um por dia.
+    `        <h2 class="bloco">Um devocional para cada situação</h2>
+        <div id="devocionais">`,
+    ...devocionais.situations.map(({ id, name }) => linha({
+      margem: `<h3>${html(name)}</h3>`,
+      texto: lista(doMomento(id).map((item) => itemLista(`../devocional/${item.id}.html`, item.title, `${umSalmo(item.reference)}, ${item.minutes} minutos`))),
+    })),
+    '        </div>',
+  ], devocionais.situations.flatMap(({ id }) => doMomento(id)).map((item) => [item.title, `devocional/${item.id}.html`]), convite({
     titulo: 'Os devocionais também estão no aplicativo',
     texto: 'Lá você escuta o texto, guarda os que mais ajudaram e leva o passo do dia para a página inicial. É grátis e sem cadastro.',
   }));

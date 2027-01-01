@@ -14055,14 +14055,15 @@ button.verse-number:focus-visible {
   display: grid;
 }
 
-/* Cartão de foto: a sombra de baixo garante a leitura do nome em qualquer foto. */
+/* Cartão de foto. */
 .devotional-card {
   position: relative;
   display: flex;
-  min-height: 152px;
-  align-items: flex-end;
+  min-height: 172px;
+  flex-direction: column;
+  justify-content: flex-end;
   overflow: hidden;
-  padding: 14px;
+  padding: 0;
   border: 0;
   border-radius: 16px;
   background: #294b3b;
@@ -14081,15 +14082,22 @@ button.verse-number:focus-visible {
   transition: transform 400ms ease;
 }
 
-.devotional-card::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(rgba(16, 34, 25, .06), rgba(16, 34, 25, .16) 30%, rgba(16, 34, 25, .68) 62%, rgba(16, 34, 25, .82));
-  content: "";
+/* O escuro é do tamanho do texto, com uma subida suave por cima: a letra fica legível em qualquer foto, com uma linha
+   ou com quatro, e o resto da foto continua limpo. --devotional-fade é a altura da subida. */
+.devotional-card-copy,
+.devotional-next-copy {
+  --devotional-fade: 62px;
+  display: grid;
+  padding: var(--devotional-fade) 14px 14px;
+  background: linear-gradient(to top, rgba(16, 34, 25, .9), rgba(16, 34, 25, .78) calc(100% - var(--devotional-fade)), rgba(16, 34, 25, .5) calc(100% - var(--devotional-fade) * .68), rgba(16, 34, 25, .18) calc(100% - var(--devotional-fade) * .32), rgba(16, 34, 25, 0));
 }
 
-.devotional-card:hover img {
+.devotional-card-copy {
+  gap: 4px;
+}
+
+.devotional-card:hover img,
+.devotional-next-card:hover img {
   transform: scale(1.04);
 }
 
@@ -14102,16 +14110,36 @@ button.verse-number:focus-visible {
   text-wrap: balance;
 }
 
-.devotional-read-mark {
+/* O título do texto que abre. */
+.devotional-card-title {
+  color: #f4e6c6;
+  font-size: 14px;
+  line-height: 1.36;
+  text-wrap: balance;
+}
+
+/* "✓ Lido" e "Novo" (entrou quando a pessoa terminou os 12 anteriores). */
+.devotional-card-mark {
   position: absolute;
   top: 10px;
   right: 10px;
-  padding: 3px 9px;
+  padding: 2px 10px 3px;
   border-radius: 999px;
-  background: rgba(16, 34, 25, .78);
-  color: #ffffff;
   font-size: 12px;
   font-weight: 650;
+  line-height: 17px;
+}
+
+.devotional-card-mark.is-new {
+  background: #fffefa;
+  color: #294b3b;
+}
+
+.devotional-card-mark.is-read {
+  background: rgba(16, 34, 25, .78);
+  /* O fio claro separa o aviso da foto escura: é ele que mostra, de longe, quais ainda faltam. */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .3);
+  color: #ffffff;
 }
 
 .devotional-card:focus-visible {
@@ -14155,6 +14183,7 @@ button.verse-number:focus-visible {
 .devotional-row-copy {
   display: grid;
   min-width: 0;
+  flex: 1 1 auto;
   gap: 2px;
 }
 
@@ -14169,6 +14198,25 @@ button.verse-number:focus-visible {
   color: #56615a;
   font-size: 14px;
   line-height: 1.4;
+}
+
+.devotional-row-mark {
+  flex: 0 0 auto;
+  padding: 2px 9px 3px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.devotional-row-mark.is-new {
+  background: #355d4b;
+  color: #ffffff;
+}
+
+.devotional-row-mark.is-read {
+  background: #e6e3d7;
+  color: #3c4a42;
 }
 
 .devotional-row:hover .devotional-row-title {
@@ -14187,7 +14235,42 @@ button.verse-number:focus-visible {
   font-size: 13px;
 }
 
-/* ---------- Página "Hoje": a direção escolhida e o "Novo" ---------- */
+/* ---------- Página "Hoje": a linha com o próximo texto, o "Novo" e a direção escolhida ---------- */
+
+/* Quem já leu algum: a foto e o título do próximo. A altura vale desde a abertura, para nada pular. */
+.today-link.has-next {
+  min-height: 94px;
+}
+
+.today-link.has-next .today-link-copy {
+  flex: 1 1 auto;
+}
+
+.today-devotional-photo {
+  width: 84px;
+  height: 72px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.today-devotional-photo:not([hidden]) + .today-link-copy strong {
+  color: #4a5a50;
+  font-size: 15px;
+}
+
+.today-link-copy > .today-devotional-title {
+  overflow-wrap: normal;
+  color: #25382e;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+
+.today-link:hover .today-devotional-title {
+  color: var(--green);
+}
 
 .new-tag {
   margin-left: 6px;
@@ -14325,6 +14408,8 @@ button.verse-number:focus-visible {
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* O que a tela procura sozinha (o bloco depois do "Amém", um botão pelo teclado) para abaixo da barra. */
+  scroll-padding-top: calc(74px + env(safe-area-inset-top, 0px));
 }
 
 /* Barra de cima: transparente sobre a foto; firme, com o título, quando a leitura passa dela. */
@@ -14472,7 +14557,7 @@ button.verse-number:focus-visible {
 }
 
 .devotional-title:focus,
-.devotional-after h3:focus {
+.devotional-after-title:focus {
   outline: none;
 }
 
@@ -14685,10 +14770,24 @@ button.verse-number:focus-visible {
   background: #f1efe4;
 }
 
+/* Depois do "Amém": o próximo texto primeiro; enviar e ler o capítulo ficam embaixo, mais discretos. */
 .devotional-after {
   display: grid;
-  gap: 10px;
-  margin-top: 20px;
+  gap: 24px;
+  margin-top: 14px;
+  animation: devotional-after 320ms ease-out;
+}
+
+@keyframes devotional-after {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.devotional-after-part {
+  display: grid;
+  gap: 12px;
   padding-top: 26px;
   border-top: 1px solid rgba(255, 255, 255, .3);
 }
@@ -14696,13 +14795,105 @@ button.verse-number:focus-visible {
 .devotional-after h3 {
   margin: 0;
   color: #ffffff;
+  font-family: inherit;
   font-size: 18px;
   font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.45;
 }
 
+/* Completou uma leva, ou leu todos: merece o título maior. */
+.devotional-after:not([data-kind="next"]) .devotional-after-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 29px;
+  font-weight: 400;
+  letter-spacing: -.5px;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+.devotional-after-text {
+  margin: 0;
+  color: #eef2ea;
+  font-size: 17px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* As fotos dos 12 que entraram. */
+.devotional-mosaic {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+
+.devotional-mosaic img {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
 .devotional-after .devotional-amen {
-  margin-top: 6px;
+  width: 100%;
+  margin-top: 0;
+}
+
+/* O próximo texto, com a foto dele. */
+.devotional-next-card {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 176px;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .34);
+  border-radius: 16px;
+  background: #294b3b;
+  color: #ffffff;
+  isolation: isolate;
+  text-align: left;
+}
+
+.devotional-next-card img {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms ease;
+}
+
+.devotional-next-copy {
+  --devotional-fade: 72px;
+  gap: 2px;
+  padding: var(--devotional-fade) 18px 16px;
+}
+
+.devotional-next-situation {
+  color: #f8e3b9;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.devotional-next-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  letter-spacing: -.3px;
+  line-height: 1.26;
+  text-wrap: balance;
+}
+
+.devotional-next-reference {
+  color: #eef2ea;
+  font-size: 14.5px;
+  line-height: 1.45;
 }
 
 .devotional-send-note {
@@ -14720,10 +14911,17 @@ button.verse-number:focus-visible {
 }
 
 .devotional-plain {
+  min-height: 48px;
   border: 0;
   background: transparent;
   color: #ffffff;
   font-size: 16px;
+  font-weight: 600;
+}
+
+.devotional-outline:hover,
+.devotional-plain:hover {
+  background: rgba(255, 255, 255, .12);
 }
 
 .devotional-credit {
@@ -14765,6 +14963,27 @@ button.verse-number:focus-visible {
     padding: 0 3px;
     font-size: 14px;
   }
+
+  /* Celular estreito: cada cartão usa melhor a largura, e o aviso da lista desce para baixo da referência. */
+  .devotional-grid {
+    gap: 10px;
+  }
+
+  .devotional-card-copy {
+    padding: var(--devotional-fade) 12px 12px;
+  }
+
+  .devotional-card-name {
+    font-size: 18px;
+  }
+
+  .devotional-row {
+    gap: 12px;
+  }
+
+  .devotional-row-title {
+    font-size: 18px;
+  }
 }
 
 @media (min-width: 621px) {
@@ -14774,12 +14993,35 @@ button.verse-number:focus-visible {
   }
 
   .devotional-card {
-    min-height: 172px;
-    padding: 16px;
+    min-height: 196px;
+  }
+
+  .devotional-card-copy {
+    padding: var(--devotional-fade) 16px 16px;
   }
 
   .devotional-card-name {
     font-size: 20px;
+  }
+
+  .devotional-card-title {
+    font-size: 15px;
+  }
+
+  .devotional-mosaic {
+    gap: 8px;
+  }
+
+  .devotional-next-card {
+    min-height: 212px;
+  }
+
+  .devotional-next-copy {
+    padding: var(--devotional-fade) 22px 20px;
+  }
+
+  .devotional-next-title {
+    font-size: 30px;
   }
 }
 
@@ -14816,10 +15058,6 @@ button.verse-number:focus-visible {
     width: auto;
     min-width: 220px;
   }
-
-  .devotional-after .devotional-amen {
-    width: 100%;
-  }
 }
 
 /* Celular deitado: a foto encolhe para o texto aparecer. */
@@ -14832,20 +15070,47 @@ button.verse-number:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .devotional-card img,
+  .devotional-next-card img,
   .devotional-photo,
   .devotional-bar,
   .devotional-bar-title {
     transition: none;
   }
 
-  .devotional-card:hover img {
+  .devotional-card:hover img,
+  .devotional-next-card:hover img {
     transform: none;
+  }
+
+  .devotional-after {
+    animation: none;
   }
 }
 
 :root[data-simple="on"] .devotional-card-name,
 :root[data-simple="on"] .devotional-row-title {
   font-size: 21px;
+}
+
+:root[data-simple="on"] .today-link-copy > .today-devotional-title {
+  font-size: 22px;
+}
+
+:root[data-simple="on"] .devotional-card-title,
+:root[data-simple="on"] .devotional-next-situation,
+:root[data-simple="on"] .devotional-next-reference {
+  font-size: 16px;
+}
+
+:root[data-simple="on"] .devotional-card-mark,
+:root[data-simple="on"] .devotional-row-mark {
+  font-size: 14px;
+}
+
+:root[data-simple="on"] .devotional-after[data-kind="next"] .devotional-after-title,
+:root[data-simple="on"] .devotional-after #devotional-share-title,
+:root[data-simple="on"] .devotional-after-text {
+  font-size: 19px;
 }
 
 :root[data-simple="on"] .devotional-intro,
@@ -14904,9 +15169,27 @@ button.verse-number:focus-visible {
   color: var(--night-green-text);
 }
 
-:root[data-theme="dark"] .new-tag {
+:root[data-theme="dark"] .new-tag,
+:root[data-theme="dark"] .devotional-row-mark.is-new {
   background: var(--night-fill);
   color: var(--night-on-fill);
+}
+
+:root[data-theme="dark"] .devotional-row-mark.is-read {
+  background: var(--night-surface);
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .today-devotional-photo:not([hidden]) + .today-link-copy strong {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .today-link-copy > .today-devotional-title {
+  color: var(--night-heading);
+}
+
+:root[data-theme="dark"] .today-link:hover .today-devotional-title {
+  color: var(--night-green-text);
 }
 
 :root[data-theme="dark"] .devotional-now {

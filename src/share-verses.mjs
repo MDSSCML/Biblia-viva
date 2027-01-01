@@ -91,7 +91,7 @@ function curlQuotes(text) {
  * @param {string[]} texts Texto de cada versículo, em ordem.
  * @returns {{before: string, after: string}} Aspas para abrir antes do primeiro e fechar depois do último.
  */
-function missingQuotes(texts) {
+export function missingQuotes(texts) {
   // Aspas abertas que ainda não fecharam, da de fora para a de dentro.
   const open = [];
   let before = '';

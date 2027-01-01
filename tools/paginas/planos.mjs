@@ -80,7 +80,7 @@ export const PLANOS = {
       'Quarenta dias de leitura antes da Páscoa: o deserto, o arrependimento, a oração, o caminho da cruz e o amor que vai até o fim. É um capítulo por dia, uns três minutos.',
       'As igrejas protestantes vivem este tempo de jeitos diferentes, e algumas nem o marcam no calendário. O plano serve para qualquer pessoa que queira chegar à Páscoa com a Bíblia aberta.',
     ],
-    veja: { devocionais: ['levante-se-e-coma'], planos: ['semana-santa-8'], temas: ['santa-ceia'], passagens: ['salmo-91', 'galatas-2-20'] },
+    veja: { devocionais: ['levante-se-e-coma', 'ele-bate-na-porta'], planos: ['semana-santa-8'], temas: ['santa-ceia'], passagens: ['salmo-91', 'galatas-2-20'] },
   },
   'semana-santa-8': {
     id: 'semana-santa-em-8-dias',
@@ -93,7 +93,7 @@ export const PLANOS = {
       'Um capítulo para cada dia da última semana de Jesus em Jerusalém: a entrada na cidade, o templo, a ceia, a cruz, o silêncio do sábado e o túmulo vazio.',
       'Se puder, leia com alguém. São uns quatro minutos por dia.',
     ],
-    veja: { devocionais: ['brasas-na-praia'], planos: ['quaresma-40', 'marcos-16'], temas: ['santa-ceia', 'amor'], passagens: ['joao-3-16'] },
+    veja: { devocionais: ['brasas-na-praia', 'nos-esperavamos'], planos: ['quaresma-40', 'marcos-16'], temas: ['santa-ceia', 'amor'], passagens: ['joao-3-16'] },
   },
   'pentecostes-7': {
     id: 'pentecostes-em-7-dias',
@@ -106,7 +106,7 @@ export const PLANOS = {
       'Pentecostes lembra o dia em que o Espírito Santo desceu sobre os discípulos, cinquenta dias depois da Páscoa. Este plano segue a promessa desde os profetas até Atos 2.',
       'São sete capítulos, uns quatro minutos por dia, e o último cai no domingo de Pentecostes.',
     ],
-    veja: { devocionais: ['o-caminho-mais-comprido'], planos: ['nt-90'], temas: ['espirito-santo', 'batismo'], passagens: ['romanos-12-2'] },
+    veja: { devocionais: ['o-caminho-mais-comprido', 'duas-portas-fechadas'], planos: ['nt-90'], temas: ['espirito-santo', 'batismo'], passagens: ['romanos-12-2'] },
   },
   'maes-7': {
     id: 'dia-das-maes-em-7-dias',
@@ -157,7 +157,7 @@ export const PLANOS = {
       'Sete textos para dias pesados: o pastor que cuida, o convite a não viver pelo amanhã e a paz que guarda o coração.',
       'Leia sempre no mesmo horário, se conseguir. Dois minutos bastam.',
     ],
-    veja: { devocionais: ['jesus-dormia-no-barco', 'marta-marta'], planos: ['esperanca-7'], temas: ['ansiedade', 'paz'], passagens: ['salmo-23', 'salmo-46'] },
+    veja: { devocionais: ['jesus-dormia-no-barco', 'marta-marta', 'com-a-porta-trancada'], planos: ['esperanca-7'], temas: ['ansiedade', 'paz'], passagens: ['salmo-23', 'salmo-46'] },
   },
   'esperanca-7': {
     id: 'esperanca-em-7-dias',
@@ -169,6 +169,6 @@ export const PLANOS = {
       'Uma semana para criar espaço na rotina e voltar a ler a Bíblia. São sete capítulos conhecidos, um por dia, que falam de começo, coragem, amor e esperança.',
       'Se um dia ficar para trás, siga do ponto em que parou.',
     ],
-    veja: { devocionais: ['brasas-na-praia', 'uma-oracao-sem-voz'], planos: ['ansiedade-7', 'marcos-16'], temas: ['esperanca', 'forca'], passagens: ['jeremias-29-11', 'josue-1-9'] },
+    veja: { devocionais: ['brasas-na-praia', 'uma-oracao-sem-voz', 'dois-anos-inteiros'], planos: ['ansiedade-7', 'marcos-16'], temas: ['esperanca', 'forca'], passagens: ['jeremias-29-11', 'josue-1-9'] },
   },
 };

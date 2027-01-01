@@ -43,7 +43,7 @@ export const TEMAS = [
       'Leia em voz alta. Depois conte a Deus, com o nome certo, o que está preocupando você.',
     ],
     versiculos: ['1PE.5.7', 'PHP.4.6-7', 'MAT.6.34', 'PSA.94.19', 'JHN.14.27', 'PSA.55.22', 'ISA.26.3', 'PRO.12.25', 'PSA.46.10', '2TH.3.16', 'MAT.6.27', 'PSA.62.5'],
-    veja: { devocionais: ['jesus-dormia-no-barco', 'marta-marta'], planos: ['ansiedade-7'], temas: ['paz', 'medo', 'cansaco'], passagens: ['mateus-6-33', 'salmo-46'] },
+    veja: { devocionais: ['jesus-dormia-no-barco', 'marta-marta', 'com-a-porta-trancada'], planos: ['ansiedade-7'], temas: ['paz', 'medo', 'cansaco'], passagens: ['mateus-6-33', 'salmo-46'] },
   },
   {
     id: 'tristeza',
@@ -59,7 +59,7 @@ export const TEMAS = [
       'Não é preciso melhorar antes de ler. Fique com o versículo que mais parecer com o seu dia.',
     ],
     versiculos: ['PSA.34.18', 'MAT.5.4', 'PSA.147.3', 'LAM.3.22-23', 'PSA.42.11', 'PSA.56.8', 'PSA.126.5', 'ROM.15.13', 'PSA.40.1-2', '2CO.1.3-4', 'PSA.119.50', 'JHN.14.1'],
-    veja: { devocionais: ['uma-oracao-sem-voz', 'o-poco-que-ela-nao-via'], planos: ['esperanca-7'], temas: ['esperanca', 'luto', 'cansaco'], passagens: ['salmo-23'] },
+    veja: { devocionais: ['uma-oracao-sem-voz', 'o-poco-que-ela-nao-via', 'nos-esperavamos'], planos: ['esperanca-7'], temas: ['esperanca', 'luto', 'cansaco'], passagens: ['salmo-23'] },
   },
   {
     id: 'cansaco',
@@ -75,7 +75,7 @@ export const TEMAS = [
       'Leia um versículo, feche os olhos por um minuto e descanse. Deus continua trabalhando enquanto você para.',
     ],
     versiculos: ['MAT.11.28', 'MAT.11.29-30', 'ISA.40.29', 'ISA.40.30-31', 'PSA.23.2-3', 'PSA.4.8', 'GAL.6.9', '2CO.4.16', 'PSA.127.2', 'JER.31.25', 'PSA.62.1', 'EXO.33.14'],
-    veja: { devocionais: ['levante-se-e-coma', 'marta-marta'], planos: ['esperanca-7'], temas: ['forca', 'ansiedade', 'paz'], passagens: ['salmo-23', 'salmo-121'] },
+    veja: { devocionais: ['levante-se-e-coma', 'marta-marta', 'seguraram-as-maos-dele'], planos: ['esperanca-7'], temas: ['forca', 'ansiedade', 'paz'], passagens: ['salmo-23', 'salmo-121'] },
   },
   {
     id: 'medo',
@@ -91,7 +91,7 @@ export const TEMAS = [
       'Diga em voz alta o nome do seu medo e leia um destes versículos por cima dele.',
     ],
     versiculos: ['ISA.41.10', 'PSA.56.3', 'PSA.23.4', 'JOS.1.9', '2TI.1.7', 'PSA.27.1', 'PSA.34.4', 'PSA.46.1', 'DEU.31.6', 'PSA.118.6', 'ROM.8.31', 'PSA.91.4', 'PSA.121.7-8', 'ISA.43.2'],
-    veja: { devocionais: ['jesus-dormia-no-barco'], planos: ['ansiedade-7'], temas: ['forca', 'fe', 'ansiedade'], passagens: ['salmo-91', 'isaias-41-10', 'josue-1-9'] },
+    veja: { devocionais: ['jesus-dormia-no-barco', 'com-a-porta-trancada'], planos: ['ansiedade-7'], temas: ['forca', 'fe', 'ansiedade'], passagens: ['salmo-91', 'isaias-41-10', 'josue-1-9'] },
   },
   {
     id: 'raiva',
@@ -107,7 +107,7 @@ export const TEMAS = [
       'Leia antes de responder aquela mensagem.',
     ],
     versiculos: ['JAS.1.19-20', 'PRO.15.1', 'PSA.37.8', 'PRO.14.29', 'EPH.4.26-27', 'EPH.4.31', 'EPH.4.32', 'PRO.16.32', 'PRO.19.11', 'ROM.12.18', 'PRO.15.18', 'ROM.12.21'],
-    veja: { devocionais: ['jose-chorou-alto'], planos: ['proverbios-31'], temas: ['paz', 'familia', 'amor'], passagens: ['salmo-7', 'dez-mandamentos'] },
+    veja: { devocionais: ['jose-chorou-alto', 'receba-como-se-fosse-eu'], planos: ['proverbios-31'], temas: ['paz', 'familia', 'amor'], passagens: ['salmo-7', 'dez-mandamentos'] },
   },
   {
     id: 'direcao',
@@ -123,7 +123,7 @@ export const TEMAS = [
       'Leia, ore e escreva num papel o que ficou mais claro. Se nada ficou claro ainda, esperar também é um passo.',
     ],
     versiculos: ['PRO.3.5-6', 'PSA.32.8', 'PSA.119.105', 'PSA.25.4', 'JAS.1.5', 'PRO.16.9', 'PSA.37.23', 'PSA.143.8', 'PSA.16.11', 'PRO.19.21', 'ISA.42.16', 'PSA.73.23-24'],
-    veja: { devocionais: ['o-caminho-mais-comprido'], planos: ['proverbios-31'], temas: ['fe', 'oracao', 'esperanca'], passagens: ['romanos-12-2', 'jeremias-29-11'] },
+    veja: { devocionais: ['o-caminho-mais-comprido', 'duas-portas-fechadas'], planos: ['proverbios-31'], temas: ['fe', 'oracao', 'esperanca'], passagens: ['romanos-12-2', 'jeremias-29-11'] },
   },
   {
     id: 'luto',
@@ -139,7 +139,7 @@ export const TEMAS = [
     ],
     versiculos: ['JHN.11.25', 'JHN.11.35', 'PSA.34.18', 'MAT.5.4', 'PSA.23.4', '1TH.4.13', 'REV.21.4', 'ISA.25.8', 'PSA.116.15', 'LUK.7.13', '2CO.1.3-4', 'JHN.14.2-3'],
     oracao: ['Senhor, a saudade hoje está grande.', 'Tu conheces quem partiu e conheces o meu coração.', 'Fica comigo nesta noite, e na próxima também. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['jesus-chorou'], planos: ['esperanca-7'], temas: ['tristeza', 'esperanca', 'volta-de-jesus'], passagens: ['salmo-23'] },
+    veja: { devocionais: ['jesus-chorou', 'nos-esperavamos'], planos: ['esperanca-7'], temas: ['tristeza', 'esperanca', 'volta-de-jesus'], passagens: ['salmo-23'] },
   },
   {
     id: 'cura',
@@ -155,7 +155,7 @@ export const TEMAS = [
     ],
     versiculos: ['JER.17.14', 'PSA.103.2-5', 'PSA.147.3', 'JAS.5.14-15', 'PSA.30.2', 'MRK.5.34', 'MAT.8.2-3', 'MAT.8.16-17', 'PSA.41.3', '2KI.20.5', 'ISA.53.5', 'JHN.9.3', '2CO.12.9'],
     oracao: ['Senhor, tu conheces este corpo, porque foste tu quem o fez.', 'Eu te peço cura para quem está doente, e alívio para esta noite.', 'Fica perto, seja qual for a resposta de amanhã. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['uma-oracao-sem-voz', 'levante-se-e-coma'], planos: ['esperanca-7'], temas: ['oracao', 'fe', 'forca'], passagens: ['salmo-91', 'salmo-121'] },
+    veja: { devocionais: ['uma-oracao-sem-voz', 'levante-se-e-coma', 'so-um-voltou'], planos: ['esperanca-7'], temas: ['oracao', 'fe', 'forca'], passagens: ['salmo-91', 'salmo-121'] },
   },
   {
     id: 'gratidao',
@@ -171,7 +171,7 @@ export const TEMAS = [
     ],
     versiculos: ['PSA.103.2', '1TH.5.16-18', 'PSA.107.1', 'PSA.100.5', 'PSA.118.24', 'JAS.1.17', '1SA.7.12', 'LUK.17.15-16', 'PSA.28.7', '1CH.29.14', 'HAB.3.17-18', 'COL.3.17'],
     oracao: ['Senhor, hoje eu não vim pedir. Vim agradecer.', 'Eu te agradeço pelo que recebi e notei, e pelo que recebi sem perceber.', 'Ajuda-me a lembrar disso quando o dia ficar difícil. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['nao-esqueca-nenhum'], planos: ['salmos-30'], temas: ['aniversario', 'abertura-de-culto', 'curtos'], passagens: ['salmo-139'] },
+    veja: { devocionais: ['nao-esqueca-nenhum', 'so-um-voltou'], planos: ['salmos-30'], temas: ['aniversario', 'abertura-de-culto', 'curtos'], passagens: ['salmo-139'] },
   },
 
   /* ===================== Para firmar a fé ===================== */
@@ -189,7 +189,7 @@ export const TEMAS = [
     ],
     versiculos: ['HEB.11.1', 'HEB.11.6', 'PRO.3.5-6', 'PSA.37.5', 'MRK.9.24', 'MRK.10.27', 'LUK.1.37', 'ROM.10.17', '2CO.5.6-7', 'JHN.20.29', 'MAT.17.20', 'PSA.56.3', 'JER.17.7'],
     oracao: ['Senhor, eu creio. Ajuda a minha falta de fé.', 'Eu te entrego o que não entendo e o que não controlo.', 'Segura a minha mão no passo de hoje. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-caminho-mais-comprido', 'jesus-dormia-no-barco'], planos: ['marcos-16'], temas: ['esperanca', 'oracao', 'forca'], passagens: ['galatas-2-20', 'mateus-6-33'] },
+    veja: { devocionais: ['o-caminho-mais-comprido', 'jesus-dormia-no-barco', 'pao-para-um-dia-so'], planos: ['marcos-16'], temas: ['esperanca', 'oracao', 'forca'], passagens: ['galatas-2-20', 'mateus-6-33'] },
   },
   {
     id: 'forca',
@@ -205,7 +205,7 @@ export const TEMAS = [
     ],
     versiculos: ['ISA.41.10', 'ISA.40.30-31', 'PHP.4.13', 'JOS.1.9', '2CO.12.9', 'PSA.46.1', 'NEH.8.10', 'DEU.31.8', 'EPH.6.10', 'PSA.73.26', '2CO.4.8', 'GAL.6.9', '2TI.1.7'],
     oracao: ['Senhor, a minha força acabou.', 'Empresta a tua, só para hoje, e amanhã eu peço de novo.', 'Fica ao meu lado enquanto eu atravesso. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['levante-se-e-coma'], planos: ['esperanca-7'], temas: ['cansaco', 'medo', 'esperanca'], passagens: ['josue-1-9', 'isaias-41-10', 'salmo-27'] },
+    veja: { devocionais: ['levante-se-e-coma', 'seguraram-as-maos-dele'], planos: ['esperanca-7'], temas: ['cansaco', 'medo', 'esperanca'], passagens: ['josue-1-9', 'isaias-41-10', 'salmo-27'] },
   },
   {
     id: 'esperanca',
@@ -221,7 +221,7 @@ export const TEMAS = [
     ],
     versiculos: ['ROM.15.13', 'JER.29.11', 'LAM.3.22-23', 'PSA.42.11', 'PSA.30.5', 'ISA.43.19', 'ROM.5.3-5', 'HEB.6.19', 'PSA.40.1', 'PSA.130.5', '1PE.5.10', 'MIC.7.7', 'ROM.8.28'],
     oracao: ['Deus da esperança, a minha anda pequena.', 'Acende de novo a luz e ajuda-me a esperar sem desistir.', 'Eu confio que tu ainda não terminaste. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['uma-oracao-sem-voz', 'brasas-na-praia'], planos: ['esperanca-7'], temas: ['fe', 'forca', 'tristeza'], passagens: ['jeremias-29-11', 'salmo-27'] },
+    veja: { devocionais: ['uma-oracao-sem-voz', 'brasas-na-praia', 'dois-anos-inteiros'], planos: ['esperanca-7'], temas: ['fe', 'forca', 'tristeza'], passagens: ['jeremias-29-11', 'salmo-27'] },
   },
   {
     id: 'paz',
@@ -237,7 +237,7 @@ export const TEMAS = [
     ],
     versiculos: ['JHN.14.27', 'ISA.26.3', 'PHP.4.7', 'PSA.4.8', 'NUM.6.24-26', 'COL.3.15', '2TH.3.16', 'JHN.16.33', 'PSA.29.11', 'ROM.5.1', 'MAT.5.9', 'ISA.9.6', 'PSA.119.165', 'ROM.12.18'],
     oracao: ['Senhor da paz, acalma o que está agitado em mim.', 'Guarda os meus pensamentos enquanto eu descanso.', 'E faz da minha casa um lugar de paz. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['jesus-dormia-no-barco', 'marta-marta'], planos: ['ansiedade-7'], temas: ['ansiedade', 'familia', 'cansaco'], passagens: ['salmo-46', 'salmo-121'] },
+    veja: { devocionais: ['jesus-dormia-no-barco', 'marta-marta', 'com-a-porta-trancada'], planos: ['ansiedade-7'], temas: ['ansiedade', 'familia', 'cansaco'], passagens: ['salmo-46', 'salmo-121'] },
   },
   {
     id: 'oracao',
@@ -329,7 +329,7 @@ export const TEMAS = [
     ],
     versiculos: ['1CO.13.4-7', '1CO.13.13', '1JN.4.8', '1JN.4.19', 'JHN.3.16', 'JHN.13.34', 'ROM.5.8', 'ROM.8.38-39', '1PE.4.8', '1CO.16.14', 'MAT.22.37-39', 'JER.31.3'],
     oracao: ['Senhor, tu me amaste antes de eu saber o teu nome.', 'Enche de amor o meu jeito de falar, de ouvir e de corrigir.', 'Que alguém perto de mim perceba hoje o teu amor. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['quando-ainda-estava-longe', 'jose-chorou-alto'], planos: ['esperanca-7'], temas: ['casamento', 'amizade', 'familia'], passagens: ['joao-3-16', 'galatas-2-20'] },
+    veja: { devocionais: ['quando-ainda-estava-longe', 'jose-chorou-alto', 'ele-bate-na-porta'], planos: ['esperanca-7'], temas: ['casamento', 'amizade', 'familia'], passagens: ['joao-3-16', 'galatas-2-20'] },
   },
   {
     id: 'casamento',
@@ -345,7 +345,7 @@ export const TEMAS = [
     ],
     versiculos: ['GEN.2.18', 'GEN.2.24', 'ECC.4.9-10', 'ECC.4.12', 'SNG.8.7', 'SNG.2.16', 'EPH.5.25-27', 'COL.3.14', { ref: '1CO.13.4-7', por: ['Paulo explica o amor a uma igreja cheia de brigas.', '“Tudo sofre” não quer dizer aceitar ser maltratado. Fala do amor que não desiste no primeiro dia ruim e que volta a acreditar depois da tempestade.'] }, 'PRO.18.22', 'EPH.4.26-27', 'EPH.4.32', 'MRK.10.9'],
     oracao: ['Senhor, cuida de nós dois.', 'Ensina a gente a ouvir antes de responder e a perdoar antes de dormir.', 'Que a nossa casa seja um lugar de paz. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['marta-marta', 'jose-chorou-alto'], planos: ['proverbios-31'], temas: ['amor', 'familia', 'filhos'], passagens: ['dez-mandamentos'] },
+    veja: { devocionais: ['marta-marta', 'jose-chorou-alto', 'acabou-o-vinho'], planos: ['proverbios-31'], temas: ['amor', 'familia', 'filhos'], passagens: ['dez-mandamentos'] },
   },
   {
     id: 'familia',
@@ -361,7 +361,7 @@ export const TEMAS = [
     ],
     versiculos: ['JOS.24.15', 'PSA.133.1', 'PSA.128.1', 'PSA.127.1', 'EXO.20.12', 'ACT.16.31', 'RUT.1.16', 'PRO.24.3-4', '1TI.5.8', 'PRO.15.17', 'COL.3.12-13', 'PSA.68.6', 'JHN.19.27'],
     oracao: ['Senhor, entra na nossa casa.', 'Cura o que foi dito com raiva, aproxima quem se afastou e cuida de quem está sem companhia.', 'Que a nossa mesa tenha lugar para ti. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['jose-chorou-alto', 'marta-marta'], planos: ['maes-7', 'pais-7'], temas: ['filhos', 'casamento', 'amor'], passagens: ['dez-mandamentos'] },
+    veja: { devocionais: ['jose-chorou-alto', 'marta-marta', 'acabou-o-vinho'], planos: ['maes-7', 'pais-7'], temas: ['filhos', 'casamento', 'amor'], passagens: ['dez-mandamentos'] },
   },
   {
     id: 'filhos',
@@ -409,7 +409,7 @@ export const TEMAS = [
     ],
     versiculos: ['PRO.17.17', 'PRO.18.24', 'PRO.27.17', 'JHN.15.13', 'JHN.15.15', 'PRO.27.9', 'PRO.27.6', '1SA.18.1', 'GAL.6.2', 'JOB.2.13', 'PRO.13.20', 'ROM.12.15'],
     oracao: ['Senhor, eu te agradeço pelos amigos que ficaram.', 'Faz de mim alguém em quem se pode confiar.', 'E dá companhia a quem hoje não tem com quem conversar. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-poco-que-ela-nao-via'], planos: ['proverbios-31'], temas: ['amor', 'aniversario', 'familia'], passagens: ['joao-3-16'] },
+    veja: { devocionais: ['o-poco-que-ela-nao-via', 'traga-a-capa', 'seguraram-as-maos-dele'], planos: ['proverbios-31'], temas: ['amor', 'aniversario', 'familia'], passagens: ['joao-3-16'] },
   },
   {
     id: 'aniversario',
@@ -459,7 +459,7 @@ export const TEMAS = [
     ],
     versiculos: ['1CO.11.23-26', 'LUK.22.15-16', 'LUK.22.19', 'MAT.26.27-28', '1CO.11.28', '1CO.10.16-17', '1CO.5.7', 'ISA.53.5', 'JHN.6.35', 'JHN.19.30', 'LUK.24.30-31', 'REV.19.9'],
     oracao: ['Senhor Jesus, eu me lembro de ti.', 'Do teu corpo entregue, do teu sangue derramado, do teu amor que não desistiu de mim.', 'Recebe a minha gratidão e une-me aos meus irmãos. Amém.'],
-    veja: { devocionais: ['brasas-na-praia'], planos: ['semana-santa-8'], temas: ['abertura-de-culto', 'volta-de-jesus', 'batismo'], passagens: ['joao-3-16', 'galatas-2-20'] },
+    veja: { devocionais: ['brasas-na-praia', 'nos-esperavamos'], planos: ['semana-santa-8'], temas: ['abertura-de-culto', 'volta-de-jesus', 'batismo'], passagens: ['joao-3-16', 'galatas-2-20'] },
   },
   {
     id: 'batismo',
@@ -495,7 +495,7 @@ export const TEMAS = [
     ],
     versiculos: ['ACT.1.8', 'JHN.14.16-17', 'JHN.14.26', 'GAL.5.22-23', 'EPH.5.18-21', '1CO.6.19-20', 'LUK.11.13', 'ACT.2.4', 'ROM.8.14', 'ROM.8.26', 'ZEC.4.6', 'EZK.36.26-27', 'ROM.8.15', 'JOL.2.28'],
     oracao: ['Espírito Santo, enche a minha vida.', 'Lembra-me das palavras de Jesus quando eu esquecer, e guia os meus passos quando eu hesitar.', 'Faz crescer em mim o teu fruto. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-caminho-mais-comprido'], planos: ['pentecostes-7'], temas: ['batismo', 'oracao', 'fe'], passagens: ['romanos-12-2'] },
+    veja: { devocionais: ['o-caminho-mais-comprido', 'duas-portas-fechadas'], planos: ['pentecostes-7'], temas: ['batismo', 'oracao', 'fe'], passagens: ['romanos-12-2'] },
   },
   {
     id: 'volta-de-jesus',
@@ -527,6 +527,6 @@ export const TEMAS = [
     ],
     versiculos: ['JHN.3.16', 'ROM.3.23', 'ROM.6.23', 'ROM.5.8', 'JHN.14.6', 'ACT.4.12', 'EPH.2.8-9', 'ROM.10.9', 'JHN.1.12', 'ACT.16.31', 'MAT.11.28', 'REV.3.20', 'ROM.1.16', 'MRK.16.15'],
     oracao: ['Senhor, põe no meu caminho quem precisa ouvir de ti.', 'Dá-me palavras simples, respeito e coragem.', 'E faz tu o que só tu podes fazer no coração. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['quando-ainda-estava-longe'], planos: ['marcos-16'], temas: ['batismo', 'amor', 'espirito-santo'], passagens: ['joao-3-16', 'galatas-2-20'] },
+    veja: { devocionais: ['quando-ainda-estava-longe', 'ele-bate-na-porta', 'pela-segunda-vez'], planos: ['marcos-16'], temas: ['batismo', 'amor', 'espirito-santo'], passagens: ['joao-3-16', 'galatas-2-20'] },
   },
 ];

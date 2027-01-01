@@ -12,7 +12,7 @@
  *   instalação; cada uma é guardada quando a pessoa a escolhe (a de 1911, também na primeira vez que ela
  *   procura uma frase que não está no texto), e daí em diante vale a CÓPIA PRIMEIRO (a atualização em
  *   segundo plano pergunta ao servidor e, sem mudança, quase não gasta dados).
- * - Fotos grandes (assets/fotos/<nome>.webp, de 10 a 150 KB): não entram na instalação; cada uma é guardada
+ * - Fotos grandes (assets/fotos/<nome>.webp, de 10 a 160 KB): não entram na instalação; cada uma é guardada
  *   quando aparece pela primeira vez. As pequenas, dos cartões, entram e servem de reserva.
  * - Link de devocional (devocional/<nome>.html): quem já tem o app vai direto para o texto, mesmo sem internet.
  * - Páginas para ler (livros/, versiculos/, passagens/, planos/, palavras/, versiculo-do-dia/) e a de quem criou (sobre/):
@@ -82,6 +82,18 @@ const APP_FILES = [
   './assets/fotos/mini/estrada.webp',
   './assets/fotos/mini/capim-dourado.webp',
   './assets/fotos/mini/nao-me-esquecas.webp',
+  './assets/fotos/mini/montanha-na-neblina.webp',
+  './assets/fotos/mini/janela-fechada.webp',
+  './assets/fotos/mini/arvore-ao-entardecer.webp',
+  './assets/fotos/mini/enseada.webp',
+  './assets/fotos/mini/barco-no-cais.webp',
+  './assets/fotos/mini/lago-de-inverno.webp',
+  './assets/fotos/mini/beira-da-janela.webp',
+  './assets/fotos/mini/caderno-antigo.webp',
+  './assets/fotos/mini/gota-de-agua.webp',
+  './assets/fotos/mini/banco-na-calcada.webp',
+  './assets/fotos/mini/deserto.webp',
+  './assets/fotos/mini/rosa-branca.webp',
   './src/notify.mjs',
   './src/notify-config.mjs',
   './data/versiculos-notificacao.json',
@@ -437,9 +449,20 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys
         .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
         .map((key) => caches.delete(key))))
+      .then(dropOldAppPages)
       .then(() => self.clients.claim()),
   );
 });
+
+/** Tira as páginas do app que ficaram guardadas com parâmetro no endereço, uma para cada link aberto (veja store). */
+async function dropOldAppPages() {
+  const cache = await caches.open(CACHE_NAME);
+  const old = (await cache.keys()).filter((request) => {
+    const url = new URL(request.url);
+    return url.search !== '' && isAppPage(url);
+  });
+  await Promise.all(old.map((request) => cache.delete(request)));
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -454,11 +477,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(isLongLived(url) ? cacheFirst(event) : networkFirst(request));
 });
 
-/** Guarda uma resposta boa do próprio site. */
+/**
+ * Guarda uma resposta boa do próprio site. A página do app é uma só, com qualquer parâmetro no endereço (?versiculo=,
+ * ?devocional=...), então vale uma cópia só, sempre a mais nova. Com uma por endereço, uma página antiga ficava
+ * esquecida no aparelho e voltava sem internet, no meio dos arquivos novos.
+ */
 async function store(request, response) {
   if (response && response.ok && response.type === 'basic') {
     const cache = await caches.open(CACHE_NAME);
-    await cache.put(request, response);
+    await cache.put(isAppPage(new URL(request.url)) ? './' : request, response);
   }
 }
 
@@ -468,9 +495,8 @@ async function store(request, response) {
  */
 async function cachedCopy(request) {
   const cache = await caches.open(CACHE_NAME);
-  const found = await cache.match(request, { ignoreSearch: true });
-  if (found || request.mode !== 'navigate' || !isAppPage(new URL(request.url))) return found;
-  return cache.match('./', { ignoreSearch: true });
+  const home = isAppPage(new URL(request.url)) && await cache.match('./');
+  return home || cache.match(request, { ignoreSearch: true });
 }
 
 async function networkFirst(request) {

@@ -3,6 +3,8 @@
 ## [Não lançado]
 
 ### Adicionado
+- **Devocionais que se renovam**: mais 12 textos, um para cada situação. Quem termina os 12 vê entrar outros 12: os cartões mudam todos juntos, com fotos e títulos novos e o aviso **Novo**, e os lidos ficam em **Pela Bíblia**. Até lá, os cartões continuam os mesmos, com **✓ Lido** nos que a pessoa leu, e a frase no alto da página diz quantos faltam. Depois do **Amém** aparece o próximo, com a foto, e ele abre ali mesmo. A linha "Devocional" da página Hoje mostra o próximo a quem já leu algum. Textos novos: Seguraram as mãos dele (Êxodo 17), Com a porta trancada (João 20), Nós esperávamos (Lucas 24), Pela segunda vez (Jonas 3), Duas portas fechadas (Atos 16), Traga a capa (2 Timóteo 4), Dois anos inteiros (Gênesis 40), Receba como se fosse eu (Filemom), Acabou o vinho (João 2), Ele bate na porta (Apocalipse 3), Pão para um dia só (Êxodo 16) e Só um voltou (Lucas 17). São 24 fotos livres novas.
+- Páginas para o Google: uma para cada devocional novo (são 162), a lista de `devocional/` separada por situação, e os assuntos, passagens e planos ligados aos textos novos.
 - **Folhas para imprimir, em PDF**: cada plano de leitura tem uma folha A4 com um quadradinho para cada dia, pronta para baixar na página dele. A da Bíblia em 1 ano cabe numa folha, frente e verso, com as datas do ano e os domingos em negrito, e dobra até caber dentro da Bíblia; tem também sem datas e com letra grande. As dos planos curtos têm linhas para anotar uma frase. O código QR abre o plano no aplicativo. No app, o link **Baixar para imprimir** fica ao lado da lista de dias. O assunto veio de uma busca que apareceu no Search Console ("plano de leitura da Bíblia PDF para imprimir 2027").
 - **O ano das páginas e dos PDFs troca sozinho**: quando o ano vira, a página mostra o ano novo e monta o PDF no aparelho de quem baixa. Ninguém precisa mais trocar o ano nos textos em dezembro; basta rodar o gerador e publicar, para o Google ler.
 - **Quem criou e contato** (`sobre/`): página com o nome de quem fez o app, o motivo e o e-mail para contato. **Mandar uma sugestão** e **Avisar de um erro** abrem o e-mail com o assunto pronto (o de erro, com as perguntas que ajudam a achar o problema), e **Copiar o e-mail** serve para quem não tem programa de e-mail no aparelho. O link **Contato e sugestões** fica no fim de toda tela do app, também no modo simples, e no rodapé de todas as páginas do site.
@@ -64,6 +66,7 @@
 - Corpus BPM local para busca textual e testes automatizados.
 
 ### Alterado
+- Devocionais: em 14 textos, o que estava na leitura e o texto não dizia agora entra nele, como o envio dos discípulos em **Com a porta trancada** e a rede cheia em **Brasas na praia**.
 - Link de um devocional: quem ainda não tem o app vê a página com o texto inteiro e o botão "Abrir no aplicativo"; antes, a página passava direto para o app, e o Google não tinha o que ler nela. Quem já tem o app continua indo direto para o texto.
 - `tools/gerar-devocionais.mjs` não escreve mais as páginas de `devocional/`: agora são feitas por `tools/gerar-paginas.mjs`, com as outras.
 - Resultados da busca: "Estudar capítulo com IA", "Perguntas com IA" e o aviso de capítulo já lido saem da tela, porque são do capítulo que estava aberto. O leitor de tela passa a ouvir o resumo da busca.
@@ -88,6 +91,8 @@
 - Separa o envio do cartão PNG do compartilhamento de texto, sem enviar os dois juntos.
 
 ### Corrigido
+- Devocionais: no trecho mostrado antes do texto, uma fala que continua depois dele agora fecha as aspas, como já acontecia no compartilhar.
+- Sem internet, um link aberto com parâmetro (`?devocional=`, `?versiculo=`) podia trazer uma página antiga do app, guardada em outra visita, no meio dos arquivos novos. Agora a página do app tem uma cópia só, sempre a mais nova.
 - Resultados da busca: o versículo com o mesmo número do que estava aberto antes aparecia destacado por engano.
 - Texto da Bíblia sem espaço antes de vírgula e ponto: João 3:16 aparecia como "o seu Filho unigênito , para que". Na BPM, também João 15:26 e mais três versículos do momento de hoje e da notificação (João 1:5, Lucas 12:6 e Salmos 1:2); na Bíblia Livre, 809; na Almeida de 1911, 16; na ONBV, 14. Vale também para a Bíblia online, que traz ali uma quebra de linha, e para a aspa de fechar solta (Lucas 12:59 e mais quatro). Nenhuma letra nem sinal mudou.
 - Texto da BPM: 31 versículos mostravam restos do trabalho de tradução no fim, como "Aqui está a tradução do texto... formatação USFM:" em Lucas 7:50, Números 13:33, Jeremias 1:19 e Lamentações 2:22, marcas "```" e os títulos das estrofes do Salmo 119. Saíram do leitor, da busca, do "Ouvir" e dos planos (três minutos de leitura corrigidos).

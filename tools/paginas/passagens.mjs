@@ -38,7 +38,7 @@ export const PASSAGENS = [
       ['O Salmo 91 promete que nada de ruim vai acontecer?', 'Não desse jeito. A própria Bíblia mostra gente fiel que adoeceu, foi presa e morreu. O salmo fala do cuidado de Deus com quem confia nele e de uma salvação que nenhum perigo consegue tirar.'],
     ],
     oracao: ['Senhor, tu és o meu refúgio e a minha fortaleza.', 'Cobre a minha casa com as tuas asas nesta noite.', 'Quando o medo vier, lembra-me de que tu estás comigo na angústia. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['jesus-dormia-no-barco'], planos: ['salmos-30'], temas: ['medo', 'fe'], passagens: ['salmo-121', 'salmo-23', 'salmo-46'] },
+    veja: { devocionais: ['jesus-dormia-no-barco', 'com-a-porta-trancada'], planos: ['salmos-30'], temas: ['medo', 'fe'], passagens: ['salmo-121', 'salmo-23', 'salmo-46'] },
   },
   {
     id: 'salmo-23',
@@ -81,7 +81,7 @@ export const PASSAGENS = [
       ['O socorro vem dos montes?', 'Não. O versículo 1 faz a pergunta, e o 2 responde: o socorro vem do SENHOR, que fez o céu e a terra. É comum citar só a primeira frase e perder a melhor parte.'],
     ],
     oracao: ['Senhor, guarda a minha saída e a minha entrada.', 'Cuida de quem eu amo e hoje está na estrada.', 'Eu vou dormir, porque tu não dormes. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-caminho-mais-comprido'], planos: ['salmos-30'], temas: ['medo', 'cansaco'], passagens: ['salmo-91', 'salmo-46', 'salmo-23'] },
+    veja: { devocionais: ['o-caminho-mais-comprido', 'seguraram-as-maos-dele'], planos: ['salmos-30'], temas: ['medo', 'cansaco'], passagens: ['salmo-91', 'salmo-46', 'salmo-23'] },
   },
   {
     id: 'salmo-139',
@@ -103,7 +103,7 @@ export const PASSAGENS = [
       ['O que é o Seol, no versículo 8?', 'É a palavra hebraica para o lugar dos mortos. No salmo, ela aparece como o ponto mais distante que Davi consegue imaginar. Nem lá ele estaria longe de Deus.'],
     ],
     oracao: ['Sonda-me, ó Deus, e conhece o meu coração.', 'Mostra-me o que eu não vejo em mim e guia-me pelo teu caminho.', 'Eu te agradeço porque foste tu quem me fez. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-poco-que-ela-nao-via'], planos: ['salmos-30'], temas: ['aniversario', 'oracao'], passagens: ['salmo-23', 'salmo-27', 'salmo-121'] },
+    veja: { devocionais: ['o-poco-que-ela-nao-via', 'traga-a-capa'], planos: ['salmos-30'], temas: ['aniversario', 'oracao'], passagens: ['salmo-23', 'salmo-27', 'salmo-121'] },
   },
   {
     id: 'salmo-70',
@@ -167,7 +167,7 @@ export const PASSAGENS = [
       ['O que quer dizer buscar a face de Deus?', 'É procurar a presença dele, e não só a ajuda. Na Bíblia, estar diante da face de alguém é estar com a pessoa e ser recebido por ela.'],
     ],
     oracao: ['Senhor, tu és a minha luz.', 'Eu digo diante de ti o nome daquilo que me dá medo.', 'Enquanto a resposta não vem, fortalece o meu coração para esperar. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['uma-oracao-sem-voz'], planos: ['salmos-30'], temas: ['medo', 'esperanca'], passagens: ['salmo-23', 'salmo-91', 'josue-1-9'] },
+    veja: { devocionais: ['uma-oracao-sem-voz', 'dois-anos-inteiros'], planos: ['salmos-30'], temas: ['medo', 'esperanca'], passagens: ['salmo-23', 'salmo-91', 'josue-1-9'] },
   },
   {
     id: 'salmo-7',
@@ -189,7 +189,7 @@ export const PASSAGENS = [
       ['É certo pedir que Deus castigue alguém?', 'Davi pede justiça, e não licença para se vingar. Ele deixa a decisão com Deus. Jesus foi além e ensinou a orar também por quem nos persegue (Mateus 5:44).'],
     ],
     oracao: ['Senhor, tu sabes a verdade.', 'Examina o meu coração e corrige o que houver de errado em mim.', 'O que disseram de mim, eu deixo nas tuas mãos. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['jose-chorou-alto'], planos: ['salmos-30'], temas: ['raiva', 'oracao'], passagens: ['salmo-27', 'salmo-70', 'salmo-91'] },
+    veja: { devocionais: ['jose-chorou-alto', 'receba-como-se-fosse-eu'], planos: ['salmos-30'], temas: ['raiva', 'oracao'], passagens: ['salmo-27', 'salmo-70', 'salmo-91'] },
   },
   {
     id: 'dez-mandamentos',
@@ -306,7 +306,7 @@ export const PASSAGENS = [
       ['Como buscar primeiro o Reino na prática?', 'Comece pelo começo do dia, com uma oração curta antes das mensagens. Depois, nas decisões, pergunte o que agrada a Deus antes de perguntar quanto custa.'],
     ],
     oracao: ['Pai, tu sabes do que a minha casa precisa.', 'Põe em ordem o meu coração e fica no primeiro lugar.', 'Dá-nos hoje o pão de hoje. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-que-voce-tem-em-casa', 'marta-marta'], planos: ['ansiedade-7'], temas: ['ansiedade', 'fe'], passagens: ['jeremias-29-11', 'romanos-12-2'] },
+    veja: { devocionais: ['o-que-voce-tem-em-casa', 'marta-marta', 'pao-para-um-dia-so'], planos: ['ansiedade-7'], temas: ['ansiedade', 'fe'], passagens: ['jeremias-29-11', 'romanos-12-2'] },
   },
   {
     id: 'galatas-2-20',
@@ -371,6 +371,6 @@ export const PASSAGENS = [
       ['Não se conformar é se afastar das pessoas?', 'Não. Jesus vivia no meio de todo tipo de gente. O que Paulo pede é outro jeito de pensar e de viver, no mesmo lugar.'],
     ],
     oracao: ['Senhor, eu te ofereço este dia comum.', 'Renova a minha mente e guarda-me de viver no automático.', 'Mostra-me a tua vontade, e dá-me gosto em fazê-la. Em nome de Jesus, amém.'],
-    veja: { devocionais: ['o-caminho-mais-comprido'], planos: ['nt-90'], temas: ['direcao', 'espirito-santo'], passagens: ['galatas-2-20', 'mateus-6-33'] },
+    veja: { devocionais: ['o-caminho-mais-comprido', 'duas-portas-fechadas'], planos: ['nt-90'], temas: ['direcao', 'espirito-santo'], passagens: ['galatas-2-20', 'mateus-6-33'] },
   },
 ];

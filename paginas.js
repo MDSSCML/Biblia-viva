@@ -177,17 +177,24 @@
     abrirMesDeHoje();
   }
 
-  /** Devocional sugerido para hoje: um por dia, na ordem da lista. */
+  /** Lugar de um devocional na lista do momento dele: 0 para o primeiro. */
+  function lugarNaLista(item) {
+    return Array.prototype.indexOf.call(item.parentNode.children, item);
+  }
+
+  /** Devocional sugerido para hoje: um por dia. Passa pelo primeiro de cada momento, depois pelo segundo... */
   if (lugar && 'devocionais' in lugar.dataset) {
-    var itens = document.querySelectorAll('#devocionais li');
+    var itens = Array.from(document.querySelectorAll('#devocionais li')).sort(function (a, b) { return lugarNaLista(a) - lugarNaLista(b); });
     if (itens.length) {
       var escolhido = itens[numeroDoDia % itens.length];
       var nome = escolhido.querySelector('a');
+      var momento = escolhido.closest('.linha').querySelector('h3');
       var ler = elemento('a', 'Ler agora', 'botao');
       ler.href = nome.href;
       var final = elemento('p');
       final.append(ler);
-      lugar.replaceChildren(elemento('h2', 'Para hoje: ' + nome.textContent), elemento('p', escolhido.querySelector('span').textContent), final);
+      var resumo = (momento ? momento.textContent + '. ' : '') + escolhido.querySelector('span').textContent;
+      lugar.replaceChildren(elemento('h2', 'Para hoje: ' + nome.textContent), elemento('p', resumo), final);
     }
   }
 

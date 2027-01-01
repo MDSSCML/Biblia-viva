@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { canUseLocalCopy, connectionNotice, localBibleResponse } from '../src/offline-bible.mjs';
 import { INSTALL_SNOOZE_DAYS, installOffer, isIosDevice } from '../src/install.mjs';
 import { checkRequest } from '../src/study-server.mjs';
@@ -88,6 +89,55 @@ test('service worker: guarda exatamente os arquivos que o servidor publica, e to
   assert.match(sw, /\/corpus\/por-bpm\.usfx\.xml/);
   assert.match(sw, /isLongLived\(url\) \? cacheFirst\(event\) : networkFirst\(request\)/);
   assert.match(sw, /const CACHE_PREFIX = 'biblia-viva-'/);
+});
+
+test('service worker: a página do app tem uma cópia só, a mais nova, com qualquer parâmetro no endereço', async () => {
+  const scope = 'https://exemplo.com/Biblia-viva/';
+  const full = (key) => new URL(typeof key === 'string' ? key : key.url, scope).href;
+  const copies = new Map();
+  const cache = {
+    addAll: async () => {},
+    keys: async () => [...copies.keys()].map((url) => ({ url })),
+    delete: async (request) => copies.delete(full(request)),
+    put: async (request, response) => { copies.delete(full(request)); copies.set(full(request), response); },
+    // Como no navegador: sem olhar os parâmetros, vale a primeira cópia que foi guardada.
+    match: async (request, { ignoreSearch = false } = {}) => {
+      const clean = (url) => (ignoreSearch ? url.split('?')[0] : url);
+      return copies.get([...copies.keys()].find((url) => clean(url) === clean(full(request))));
+    },
+  };
+  let online = true;
+  let version = 'antiga';
+  const listeners = new Map();
+  const context = vm.createContext({
+    self: { location: new URL('sw.js', scope), registration: { scope }, clients: { claim: async () => {} }, addEventListener: (name, callback) => listeners.set(name, callback) },
+    URL, Date, Math, Promise, setTimeout, clearTimeout,
+    Response: { redirect: (url, code) => ({ url, code }) },
+    caches: { open: async () => cache, keys: async () => ['biblia-viva-v1'], delete: async () => true },
+    fetch: async () => {
+      if (!online) throw new Error('sem rede');
+      return { ok: true, type: 'basic', version, clone() { return this; } };
+    },
+  });
+  vm.runInContext(read('sw.js'), context);
+  const visit = (path) => {
+    let answer;
+    listeners.get('fetch')({ request: { method: 'GET', mode: 'navigate', url: new URL(path, scope).href }, respondWith: (value) => { answer = value; }, waitUntil() {} });
+    return answer;
+  };
+  // Cópias de antes desta regra, uma por link aberto.
+  for (const path of ['?devocional=jesus-chorou', './', '?versiculo=JHN.3.16', 'livros/rute.html']) copies.set(full(path), { version: 'esquecida' });
+  let done;
+  listeners.get('activate')({ waitUntil: (promise) => { done = promise; } });
+  await done;
+  assert.deepEqual([...copies.keys()], [scope, `${scope}livros/rute.html`], 'as páginas com parâmetro saem; as para ler ficam');
+
+  await visit('?devocional=jesus-chorou');
+  version = 'nova';
+  await visit('?versiculo=JHN.3.16');
+  assert.equal([...copies.keys()].filter((url) => url.startsWith(`${scope}?`) || url === scope).length, 1);
+  online = false;
+  for (const path of ['', 'index.html', '?devocional=jesus-chorou', '?plano=salmos-30']) assert.equal((await visit(path)).version, 'nova', path);
 });
 
 test('servidor local publica o service worker, o manifesto e os ícones com o tipo certo', () => {

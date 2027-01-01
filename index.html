@@ -194,11 +194,14 @@
 
           <h2 class="today-links-title">Ou vá direto</h2>
           <div class="today-links">
-            <!-- Devocionais: "Novo" some depois da primeira visita. -->
+            <!-- Devocionais: para quem está chegando, o convite ("Novo" some depois da primeira visita). Quem já leu
+                 algum vê aqui o próximo, com a foto e o título, e o toque abre o texto (renderTodayDevotional). -->
             <button id="today-devotional" class="today-link" type="button">
+              <img id="today-devotional-photo" class="today-devotional-photo" alt="" width="84" height="72" decoding="async" hidden>
               <span class="today-link-copy">
                 <strong>Devocional <span id="today-devotional-new" class="new-tag">Novo</span></strong>
-                <span>Para ler com calma, do jeito que você está</span>
+                <span id="today-devotional-title" class="today-devotional-title" hidden></span>
+                <span id="today-devotional-text">Para ler com calma, do jeito que você está</span>
               </span>
               <svg class="today-link-arrow" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path d="M7 4l5 5-5 5"/></svg>
             </button>
@@ -311,7 +314,8 @@
              montados por app.mjs. A busca do topo não aparece aqui (styles.css), como na página "Hoje". -->
         <section id="devotional-view" class="view" aria-labelledby="devotional-heading" hidden>
           <h1 id="devotional-heading">Devocionais</h1>
-          <p class="devotional-intro">Um texto para ler com calma, uma direção e uma oração.</p>
+          <!-- Quando entram textos novos no lugar dos já lidos, é esta frase que avisa (devotionalIntro). -->
+          <p id="devotional-intro" class="devotional-intro">Um texto para ler com calma, uma direção e uma oração.</p>
           <div id="devotional-tabs" class="devotional-tabs" role="group" aria-label="Escolher por">
             <button type="button" data-devotional-tab="momento" aria-pressed="true">Pelo momento</button>
             <button type="button" data-devotional-tab="biblia" aria-pressed="false">Pela Bíblia</button>
@@ -1785,13 +1789,22 @@
             <h3 id="devotional-prayer-title" class="devotional-prayer-title" data-part="oracao">Ore com estas palavras, ou com as suas.</h3>
             <div id="devotional-prayer-text" class="devotional-prayer-text"></div>
             <button id="devotional-amen" class="devotional-amen" type="button">Amém</button>
-            <!-- Depois do "Amém". -->
+            <!-- Depois do "Amém": o próximo texto (ou as fotos dos novos, para quem completou uma leva), enviar este e
+                 ler o capítulo inteiro. O conteúdo entra por renderDevotionalAfter, em app.mjs. -->
             <div id="devotional-after" class="devotional-after" hidden>
-              <h3 id="devotional-after-title" tabindex="-1">Conhece alguém que precisa ler isto?</h3>
-              <button id="devotional-send" class="devotional-amen" type="button">Enviar o devocional</button>
-              <p id="devotional-send-note" class="devotional-send-note" role="status" hidden></p>
-              <button id="devotional-chapter" class="devotional-outline" type="button"></button>
-              <button id="devotional-others" class="devotional-plain" type="button">Escolher outro devocional</button>
+              <section class="devotional-after-part" aria-labelledby="devotional-after-title">
+                <h3 id="devotional-after-title" class="devotional-after-title" tabindex="-1"></h3>
+                <p id="devotional-after-text" class="devotional-after-text" hidden></p>
+                <div id="devotional-mosaic" class="devotional-mosaic" aria-hidden="true" hidden></div>
+                <div id="devotional-next" class="devotional-next" hidden></div>
+                <button id="devotional-others" class="devotional-plain" type="button">Escolher outro</button>
+              </section>
+              <section class="devotional-after-part" aria-labelledby="devotional-share-title">
+                <h3 id="devotional-share-title">Conhece alguém que precisa ler isto?</h3>
+                <button id="devotional-send" class="devotional-outline" type="button">Enviar o devocional</button>
+                <p id="devotional-send-note" class="devotional-send-note" role="status" hidden></p>
+                <button id="devotional-chapter" class="devotional-plain" type="button"></button>
+              </section>
             </div>
           </div>
         </section>
