@@ -15,8 +15,8 @@
  * - Fotos grandes (assets/fotos/<nome>.webp, de 10 a 150 KB): não entram na instalação; cada uma é guardada
  *   quando aparece pela primeira vez. As pequenas, dos cartões, entram e servem de reserva.
  * - Link de devocional (devocional/<nome>.html): quem já tem o app vai direto para o texto, mesmo sem internet.
- * - Páginas para ler (livros/, versiculos/, passagens/, planos/, palavras/, versiculo-do-dia/): não entram na instalação;
- *   cada uma é guardada quando é aberta. Sem internet e sem cópia, a pessoa vai para o app.
+ * - Páginas para ler (livros/, versiculos/, passagens/, planos/, palavras/, versiculo-do-dia/) e a de quem criou (sobre/):
+ *   não entram na instalação; cada uma é guardada quando é aberta. Sem internet e sem cópia, a pessoa vai para o app.
  * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *

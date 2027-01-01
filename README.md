@@ -130,13 +130,16 @@ O app é uma página só, montada pelo navegador, e o Google quase não tem o qu
 | `palavras/` | dicionário bíblico: palavras difíceis e medidas | 9 |
 | `versiculo-do-dia/` | o versículo de hoje, o mesmo do aviso diário, e o de cada dia do ano | 1 |
 
+Além delas, `sobre/` diz quem criou o app e traz o e-mail para contato e sugestões.
+
 - **De onde vêm os textos:** quase tudo é do próprio app (introduções, devocionais, palavras difíceis, planos, versículos do momento). O que foi escrito para as páginas está em `tools/paginas/`: temas, passagens, explicações, títulos e descrições. O texto da Bíblia é sempre lido da BPM.
 - **Como os assuntos foram escolhidos:** pelas sugestões da busca do Google no Brasil, em 29/12/2026 ("versículos para abertura de culto com explicação", "quanto vale um talento na Bíblia", "plano de leitura bíblica 2027 para imprimir").
-- **Refazer as páginas:** `node tools/gerar-paginas.mjs`. Rode sempre que mudar um texto do app usado nelas (introduções, devocionais, palavras difíceis, planos, versículos) ou um texto de `tools/paginas/`. O teste avisa quando as páginas ficaram para trás. Só são regravadas as que mudaram, e a data de cada uma só muda junto com o conteúdo. Não edite à mão os arquivos dessas pastas, o `sitemap.xml` nem o `404.html`.
+- **Refazer as páginas:** `node tools/gerar-paginas.mjs`. Rode sempre que mudar um texto do app usado nelas (introduções, devocionais, palavras difíceis, planos, versículos) ou um texto de `tools/paginas/`. O teste avisa quando as páginas ficaram para trás. Só são regravadas as que mudaram, e a data de cada uma só muda junto com o conteúdo (mudar o topo ou o rodapé, iguais em todas, não conta). Não edite à mão os arquivos dessas pastas, o `sitemap.xml` nem o `404.html`.
 - **O gerador para e avisa** quando um título ou uma descrição não cabe no resultado do Google, quando dois são iguais, quando um link não leva a lugar nenhum ou quando um versículo ficou pela metade.
 - **Todo mês de dezembro:** em `tools/paginas/planos.mjs`, troque o `ANO`; troque o ano também nos títulos e nas descrições que o citam, ali e em `tools/paginas/indices.mjs` (o teste mostra os que faltam); rode o gerador e publique. O versículo do dia continua certo mesmo sem isso.
 - **Endereço não muda:** depois de publicada, uma página não troca de endereço. O Google e quem guardou o link perderiam o caminho.
 - **No app:** as páginas usam o mesmo tema e o mesmo tamanho de letra escolhidos no app. No fim da página Hoje, **Para ler e compartilhar** leva a cada parte. Elas não são instaladas com o app: ficam guardadas quando a pessoa abre. No computador, `node server.mjs` também as mostra (http://localhost:4173/livros/).
+- **Quem criou e contato (`sobre/`):** o link **Contato e sugestões** fica no fim de toda tela do app, também no modo simples, e no rodapé de todas as páginas. O nome, o e-mail e os textos estão em `tools/paginas/sobre.mjs`: mude lá e rode o gerador (o nome também está no rodapé do `index.html`; o teste avisa se ficarem diferentes). O e-mail é guardado em duas partes e sai em código no HTML: quem visita vê e copia normalmente, e robôs simples de spam não o reconhecem.
 - **`sitemap.xml`** é a lista dos endereços para os buscadores. **`404.html`** é a página que o GitHub mostra quando o endereço não existe.
 
 ### Avisar o Google (uma vez só)
@@ -431,6 +434,7 @@ O arquivo `src/devtools-guard.mjs` dificulta abrir as ferramentas do desenvolved
 - Planos de leitura com andamento local (veja "Planos de leitura", acima).
 - Devocionais para o que a pessoa está vivendo, com foto, passagem, direção e oração, para ler ou ouvir (veja "Devocionais", acima).
 - 150 páginas prontas para quem procura a Bíblia no Google, cada uma com o caminho para o app (veja "Páginas para o Google", acima).
+- Página de quem criou o app, com e-mail para contato, sugestões e aviso de erro (`sobre/`).
 - Passagens ligadas de cada versículo, com o texto da BPM (veja "Passagens ligadas", acima).
 - Retoma o último livro e capítulo lidos após recarregar a página.
 - Exporta e importa um arquivo JSON com favoritos, anotações, marcas do marca-texto, andamento dos planos, grupo, ofensiva, capítulos lidos, devocionais, preferências e posição de leitura. A importação valida o arquivo, pede confirmação antes de substituir os dados atuais e recarrega a página.

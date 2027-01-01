@@ -18,6 +18,7 @@ import { PALAVRAS } from '../tools/paginas/palavras.mjs';
 import { PASSAGENS } from '../tools/paginas/passagens.mjs';
 import { ANO, PLANOS } from '../tools/paginas/planos.mjs';
 import { LIMITES, acertaAspas, lerDados, montarSite } from '../tools/paginas/site.mjs';
+import { CRIADOR, EMAIL, LINK_CONTATO, SOBRE } from '../tools/paginas/sobre.mjs';
 import { GRUPOS_DE_TEMAS, TEMAS } from '../tools/paginas/temas.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -39,7 +40,7 @@ const capitulo = (livro, numero) => dados.corpus.get(livro).get(numero).map(({ t
 
 test('as páginas publicadas são as que o gerador faz (se falhar, rode: node tools/gerar-paginas.mjs)', () => {
   for (const [path, texto] of arquivos) assert.equal(existe(path) && read(path), texto, path);
-  for (const pasta of PARTES) {
+  for (const pasta of [...PARTES, 'sobre']) {
     for (const nome of readdirSync(new URL(`${pasta}/`, root))) assert.ok(arquivos.has(`${pasta}/${nome}`), `sobrou ${pasta}/${nome}`);
   }
 });
@@ -53,7 +54,8 @@ test('nada ficou de fora: livros, planos, devocionais, grupos de palavras e emo�
   // "Com gratidão" divide a página com o tema da gratidão.
   assert.deepEqual([...TEMAS.map(({ emocao }) => emocao).filter(Boolean), 'grato'].sort(), emotions.map(({ id }) => id).sort());
   for (const { id, grupo } of TEMAS) assert.ok(GRUPOS_DE_TEMAS.some(([nome]) => nome === grupo), id);
-  assert.equal(enderecos.length, 1 + 66 + PALAVRAS.length + dados.planos.length + dados.devocionais.items.length + TEMAS.length + PASSAGENS.length + PARTES.length);
+  assert.equal(enderecos.length, 1 + 66 + PALAVRAS.length + dados.planos.length + dados.devocionais.items.length + TEMAS.length + PASSAGENS.length + PARTES.length + 1);
+  assert.ok(arquivos.has('sobre/index.html'), 'quem criou e contato');
 });
 
 /* ---------- O que o Google e a prévia do link leem ---------- */
@@ -79,7 +81,7 @@ test('cada página: um título, uma descrição, um endereço oficial, uma foto 
     const trilha = grafo.find((item) => item['@type'] === 'BreadcrumbList').itemListElement;
     assert.deepEqual(trilha.map(({ position }) => position), trilha.map((_, index) => index + 1), path);
     assert.equal(trilha.at(-1).item, `${site}${caminho}`);
-    const conteudo = grafo.find((item) => ['Article', 'CollectionPage'].includes(item['@type']));
+    const conteudo = grafo.find((item) => ['Article', 'CollectionPage', 'AboutPage'].includes(item['@type']));
     assert.ok(conteudo.datePublished <= conteudo.dateModified && conteudo.dateModified < '2099-01-01', path);
     for (const [, endereco] of JSON.stringify(grafo).matchAll(/"(?:url|item)":"([^"]+)"/g)) assert.ok(endereco.startsWith(site), `${path}: ${endereco}`);
     // Nada manda a pessoa embora sozinho, e os links que abrem o app não viram páginas repetidas na busca.
@@ -108,6 +110,65 @@ test('página inicial: o nome continua Bíblia Viva, com o que as pessoas procur
   assert.deepEqual([dadosDoSite['@type'], dadosDoSite.name, dadosDoSite.url, dadosDoSite.description], ['WebSite', 'Bíblia Viva', site, descricao]);
   const nav = /<nav class="site-pages"[^>]*data-advanced>(.+?)<\/nav>/s.exec(inicio)[1];
   assert.deepEqual([...nav.matchAll(/<a href="\.\/([^"]+)\/">([^<]+)<\/a>/g)].map((item) => [item[1], item[2]]), PARTES.map((pasta) => [pasta, INDICES[pasta].nome]));
+});
+
+/* ---------- Quem criou e contato ---------- */
+
+const email = `${EMAIL.antes}@${EMAIL.depois}`;
+const semCodigo = (text) => text.replace(/&#(\d+);/g, (_, numero) => String.fromCodePoint(Number(numero)));
+
+test('quem criou: nome, e-mail certo e mensagens com o assunto pronto', () => {
+  const pagina = arquivos.get('sobre/index.html');
+  assert.match(email, /^[a-z0-9._-]+@[a-z0-9-]+(?:\.[a-z]+)+$/);
+  assert.match(pagina, new RegExp(`<h2>${CRIADOR}</h2>`));
+  assert.equal(semCodigo(/<a id="email" href="[^"]+">([^<]+)<\/a>/.exec(pagina)[1]), email);
+  const enviar = [...pagina.matchAll(/<a (?:id="email" )?href="(&#[^"]+)">/g)].map((item) => new URL(semCodigo(item[1])));
+  assert.equal(enviar.length, 1 + SOBRE.mensagens.length);
+  for (const endereco of enviar) {
+    assert.deepEqual([endereco.protocol, endereco.pathname], ['mailto:', email]);
+    assert.match(endereco.searchParams.get('subject'), /Bíblia Viva$/);
+  }
+  const erro = SOBRE.mensagens.findIndex(({ perguntas }) => perguntas);
+  for (const pergunta of SOBRE.mensagens[erro].perguntas) assert.ok(enviar[1 + erro].searchParams.get('body').split('\r\n').includes(pergunta), pergunta);
+  // O código de recuperação abre a cópia na nuvem: a página pede para não mandar.
+  assert.match(pagina, /não mande o seu código de recuperação/);
+});
+
+test('quem criou: o e-mail inteiro não fica escrito em nenhum arquivo do projeto', () => {
+  const escritos = new Map([...arquivos, ...['index.html', 'paginas.js', 'tools/paginas/sobre.mjs', 'README.md', 'AGENTS.md', 'CHANGELOG.md'].map((path) => [path, read(path)])]);
+  for (const [path, texto] of escritos) assert.ok(!texto.includes(email) && !/mailto:(?!\$|seu@|x@)/.test(texto.replace(/`[^`]*`/g, '')), path);
+});
+
+test('quem criou: o link está no fim de toda tela do app e de toda página, com o mesmo nome', () => {
+  const rodape = /<footer class="main-footer">(.+?)<\/footer>/s.exec(inicio)[1];
+  const assinatura = /<p class="main-footer-author">(.+?)<\/p>/s.exec(rodape);
+  assert.equal(assinatura[1], `Criado por ${CRIADOR}. <a href="./sobre/">${LINK_CONTATO}</a>`);
+  // Também no modo simples: nada de data-advanced nem de escondido por tela.
+  assert.doesNotMatch(assinatura[0], /data-advanced|hidden/);
+  assert.doesNotMatch(read('styles.css'), /\.main-footer(?:-author)?[^{,]*\{[^}]*display: none/);
+  for (const [path, texto] of paginas) assert.match(texto, new RegExp(`<p class="autoria">Criado por ${CRIADOR}\\. <a href="\\.\\./sobre/"(?: aria-current="page")?>${LINK_CONTATO}</a></p>`), path);
+  assert.ok(read('404.html').includes(`<a href="${site}sobre/">${LINK_CONTATO}</a>`));
+  // A parte da página em que está o e-mail tem o mesmo nome do link.
+  assert.match(arquivos.get('sobre/index.html'), new RegExp(`id="contato">\\s*<div class="margem"><h2>${LINK_CONTATO}</h2>`));
+});
+
+test('quem criou: os dados para o Google dizem o mesmo na página e no app', () => {
+  const { '@graph': grafo } = JSON.parse(/<script type="application\/ld\+json">(.+?)<\/script>/s.exec(arquivos.get('sobre/index.html'))[1]);
+  const pessoa = grafo.find((item) => item['@type'] === 'Person');
+  assert.equal(pessoa.name, CRIADOR);
+  assert.equal(grafo.find((item) => item['@type'] === 'AboutPage').mainEntity['@id'], pessoa['@id']);
+  assert.equal(grafo.find((item) => item['@type'] === 'Organization').founder['@id'], pessoa['@id']);
+  const doApp = JSON.parse(/<script type="application\/ld\+json">(.+?)<\/script>/s.exec(inicio)[1]).publisher.founder;
+  assert.deepEqual([doApp['@id'], doApp.name, doApp.url], [pessoa['@id'], CRIADOR, `${site}sobre/`]);
+});
+
+test('mudar só o rodapé ou o topo não muda a data de nenhuma página; mudar o texto muda', () => {
+  const doMapa = (mapa) => new Map([...mapa.matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]+)</g)].map((item) => [item[1], item[2]]));
+  const antes = doMapa(read('sitemap.xml'));
+  const rodape = montarSite(dados, { hoje: '2099-01-01', atual: (path) => atual(path)?.replace(/Criado por/g, 'Obra de').replace(/Abrir o aplicativo<\/a>/, 'Entrar</a>') ?? null });
+  assert.deepEqual(doMapa(rodape.arquivos.get('sitemap.xml')), antes);
+  const texto = montarSite(dados, { hoje: '2099-01-01', atual: (path) => (path === 'livros/rute.html' ? atual(path).replace('<h2>', '<h2>Outro ') : atual(path)) });
+  assert.deepEqual([...doMapa(texto.arquivos.get('sitemap.xml'))].filter(([, data]) => data === '2099-01-01'), [[`${site}livros/rute.html`, '2099-01-01']]);
 });
 
 /* ---------- Textos ---------- */
@@ -317,8 +378,8 @@ test('visual das páginas: tema claro e escuro, papel e nada buscado de fora', (
 
 test('servidor local: abre as páginas e nega o que não é delas', () => {
   const status = (url) => checkRequest({ method: 'GET', url, headers: { host: 'localhost:4173' } }, 4173);
-  for (const url of ['/livros/', '/livros/1-samuel.html', '/versiculos/gratidao.html', '/passagens/joao-3-16.html', '/planos/biblia-em-1-ano.html', '/palavras/', '/versiculo-do-dia/', '/versiculo-do-dia/versiculos.json', '/paginas.css', '/paginas.js', '/sitemap.xml']) assert.equal(status(url), 200, url);
-  for (const url of ['/livros', '/livros/../.env', '/livros/..%2f.env', '/livros/genesis', '/livros/a/b.html', '/tools/paginas/temas.mjs', '/tools/', '/versiculo-do-dia/outro.json', '/outra/']) assert.equal(status(url), 404, url);
+  for (const url of ['/livros/', '/livros/1-samuel.html', '/versiculos/gratidao.html', '/passagens/joao-3-16.html', '/planos/biblia-em-1-ano.html', '/palavras/', '/versiculo-do-dia/', '/sobre/', '/versiculo-do-dia/versiculos.json', '/paginas.css', '/paginas.js', '/sitemap.xml']) assert.equal(status(url), 200, url);
+  for (const url of ['/livros', '/sobre', '/livros/../.env', '/livros/..%2f.env', '/livros/genesis', '/livros/a/b.html', '/tools/paginas/temas.mjs', '/tools/', '/versiculo-do-dia/outro.json', '/outra/']) assert.equal(status(url), 404, url);
 });
 
 test('service worker: página para ler abre da rede; sem internet vale a cópia ou, sem cópia, o app', async () => {

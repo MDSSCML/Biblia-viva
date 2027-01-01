@@ -180,7 +180,7 @@ const SITE_FILES = new Map([
  */
 function pageFile(path) {
   if (SITE_FILES.has(path)) return [`..${path}`, SITE_FILES.get(path)];
-  const [, folder, name = 'index'] = /^\/(versiculos|passagens|devocional|livros|planos|palavras|versiculo-do-dia)\/(?:([a-z0-9]+(?:-[a-z0-9]+)*)\.html)?$/.exec(path) ?? [];
+  const [, folder, name = 'index'] = /^\/(versiculos|passagens|devocional|livros|planos|palavras|versiculo-do-dia|sobre)\/(?:([a-z0-9]+(?:-[a-z0-9]+)*)\.html)?$/.exec(path) ?? [];
   return folder ? [`../${folder}/${name}.html`, 'text/html; charset=utf-8'] : null;
 }
 

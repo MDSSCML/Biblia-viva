@@ -43,7 +43,13 @@
           "@id": "https://mdsscml.github.io/Biblia-viva/#organizacao",
           "name": "Bíblia Viva",
           "url": "https://mdsscml.github.io/Biblia-viva/",
-          "logo": "https://mdsscml.github.io/Biblia-viva/assets/icons/icon-512.png"
+          "logo": "https://mdsscml.github.io/Biblia-viva/assets/icons/icon-512.png",
+          "founder": {
+            "@type": "Person",
+            "@id": "https://mdsscml.github.io/Biblia-viva/sobre/#criador",
+            "name": "Márcio Trovão",
+            "url": "https://mdsscml.github.io/Biblia-viva/sobre/"
+          }
         }
       }
     </script>
@@ -899,6 +905,9 @@
             <button id="import-backup" class="text-button" type="button" disabled aria-disabled="true">Importar backup</button>
             <input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Selecionar arquivo de backup">
           </div>
+          <!-- Quem criou e o e-mail para contato e sugestões (página sobre/, feita por tools/gerar-paginas.mjs).
+               Aparece no fim de toda tela, também no modo simples. -->
+          <p class="main-footer-author">Criado por Márcio Trovão. <a href="./sobre/">Contato e sugestões</a></p>
         </footer>
       </main>
 

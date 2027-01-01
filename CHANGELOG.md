@@ -3,6 +3,7 @@
 ## [Não lançado]
 
 ### Adicionado
+- **Quem criou e contato** (`sobre/`): página com o nome de quem fez o app, o motivo e o e-mail para contato. **Mandar uma sugestão** e **Avisar de um erro** abrem o e-mail com o assunto pronto (o de erro, com as perguntas que ajudam a achar o problema), e **Copiar o e-mail** serve para quem não tem programa de e-mail no aparelho. O link **Contato e sugestões** fica no fim de toda tela do app, também no modo simples, e no rodapé de todas as páginas do site.
 - **Páginas para o Google**: 150 páginas com o texto inteiro, para quem procura a Bíblia na busca e ainda não conhece o app. São os 66 livros (`livros/`), 28 temas de versículos com explicação (`versiculos/`), 16 das passagens mais procuradas (`passagens/`), os 13 planos para imprimir (`planos/`), os 12 devocionais (`devocional/`), 8 páginas de dicionário bíblico (`palavras/`), o versículo do dia (`versiculo-do-dia/`) e a entrada de cada parte. Os assuntos saíram do que as pessoas digitam no Google no Brasil. Cada página tem botão de copiar o versículo, links para o app no lugar certo, o tema e o tamanho de letra escolhidos no app e folha pronta para imprimir. Com `sitemap.xml`, `404.html` e dados estruturados. Feitas por `node tools/gerar-paginas.mjs`, a partir dos dados do app e dos textos de `tools/paginas/`.
 - Página Hoje: no fim, **Para ler e compartilhar**, com links para as páginas (fora do modo simples).
 - Título e descrição do site com o que as pessoas mais procuram: "Bíblia Viva: Bíblia Sagrada online grátis, para ler e ouvir".

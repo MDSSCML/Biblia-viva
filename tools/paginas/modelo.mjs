@@ -1,8 +1,9 @@
-// Modelo das páginas que o Google lê (livros/, versiculos/, passagens/, devocional/, planos/, palavras/ e
-// versiculo-do-dia/): cabeça da página, topo, capa com foto, rodapé e os dados que os buscadores entendem.
+// Modelo das páginas que o Google lê (livros/, versiculos/, passagens/, devocional/, planos/, palavras/,
+// versiculo-do-dia/ e sobre/): cabeça da página, topo, capa com foto, rodapé e os dados que os buscadores entendem.
 // Só monta texto: quem lê os dados e grava os arquivos é tools/paginas/site.mjs e tools/gerar-paginas.mjs.
 import { FOTOS, LICENCAS } from '../fotos.mjs';
 import { INDICES } from './indices.mjs';
+import { CRIADOR, LINK_CONTATO } from './sobre.mjs';
 
 /** Letras de sinais que têm significado no HTML. */
 export const html = (text) => String(text)
@@ -14,13 +15,14 @@ export const PARTES = ['versiculos', 'passagens', 'devocional', 'livros', 'plano
 /** Dados para buscadores (JSON-LD). O "<" vira código para o texto nunca fechar a etiqueta script. */
 const dados = (grafo) => JSON.stringify({ '@context': 'https://schema.org', '@graph': grafo }).replace(/</g, '\\u003c');
 
-/** Quem publica as páginas. */
-const organizacao = (site) => ({
+/** Quem publica as páginas. A página sobre/ diz também quem criou (fundador). */
+const organizacao = (site, fundador) => ({
   '@type': 'Organization',
   '@id': `${site}#organizacao`,
   name: 'Bíblia Viva',
   url: site,
   logo: { '@type': 'ImageObject', url: `${site}assets/icons/icon-512.png`, width: 512, height: 512 },
+  ...(fundador ? { founder: fundador } : {}),
 });
 
 /**
@@ -85,6 +87,7 @@ export function convite({ titulo = 'Continue no aplicativo Bíblia Viva', texto,
  * @param {{publicada: string, alterada: string}} p.datas Datas AAAA-MM-DD.
  * @param {'article'|'website'} [p.tipo] Tipo para a prévia do link.
  * @param {Array<object>} [p.grafo] Dados a mais para buscadores.
+ * @param {object} [p.sobre] Só na página sobre/: o que muda nos dados da página ("AboutPage", mainEntity).
  * @param {string} [p.classe] Classe do corpo da página.
  * @param {string} [p.previa] Título da prévia do link (por padrão, o título grande).
  * @returns {string} HTML.
@@ -97,7 +100,7 @@ export function pagina(p) {
   const daFoto = /^CC BY/.test(licenca) ? `${mostra}. Foto: ${autor} (${licenca}, com corte)` : mostra;
   const trilha = [['Bíblia Viva', ''], ...p.trilha];
   const grafo = [
-    organizacao(p.site),
+    organizacao(p.site, p.sobre?.mainEntity),
     {
       '@type': 'BreadcrumbList',
       itemListElement: [...trilha, [p.nome, p.caminho]].map(([name, path], index) => ({
@@ -129,6 +132,7 @@ export function pagina(p) {
       inLanguage: 'pt-BR',
       isPartOf: { '@id': `${p.site}#site` },
       publisher: { '@id': `${p.site}#organizacao` },
+      ...p.sobre,
     }]),
   ];
   /** Links para as partes do site; a parte atual vai marcada para leitores de tela. */
@@ -200,6 +204,7 @@ ${p.corpo}
           <a href="../">Aplicativo Bíblia Viva</a>
           ${menu('nome')}
         </nav>
+        <p class="autoria">Criado por ${html(CRIADOR)}. <a href="../sobre/"${p.caminho === 'sobre/' ? ' aria-current="page"' : ''}>${html(LINK_CONTATO)}</a></p>
         <p>Texto bíblico: Bíblia Portuguesa Mundial (BPM), domínio público. ${credito(p.foto)}</p>
       </div>
     </footer>

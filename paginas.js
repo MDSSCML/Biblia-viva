@@ -72,6 +72,12 @@
     if (acoes) acoes.prepend(botaoCopiar(inteiro ? 'Copiar o texto' : 'Copiar o versículo', function () { return textoDoVersiculo(bloco); }));
   });
 
+  // Página de quem criou: copiar o e-mail, para quem não tem um programa de e-mail no aparelho.
+  document.querySelectorAll('[data-copiar]').forEach(function (acoes) {
+    var origem = document.getElementById(acoes.dataset.copiar);
+    acoes.append(botaoCopiar('Copiar o e-mail', function () { return origem.textContent.trim(); }));
+  });
+
   document.querySelectorAll('[data-imprimir]').forEach(function (acoes) {
     var botao = document.createElement('button');
     botao.type = 'button';

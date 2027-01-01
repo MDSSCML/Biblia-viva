@@ -16,6 +16,7 @@ import { convite, html, linha, oracao, pagina, paragrafos, PARTES } from './mode
 import { PALAVRAS } from './palavras.mjs';
 import { PASSAGENS } from './passagens.mjs';
 import { ANO, PLANOS } from './planos.mjs';
+import { CRIADOR, EMAIL, LINK_CONTATO, SOBRE } from './sobre.mjs';
 import { GRUPOS_DE_TEMAS, TEMAS } from './temas.mjs';
 
 /** Tamanho do título e da descrição no Google, em letras: mais do que isso, ele corta. */
@@ -165,7 +166,7 @@ export function montarSite(dados, { hoje, atual }) {
     const publicada = lida('datePublished') ?? PRIMEIRA_DATA[caminho.split('/')[0]] ?? hoje;
     let datas = { publicada: arquivo.endsWith('index.html') && !antiga ? hoje : publicada, alterada: lida('dateModified') ?? hoje };
     let texto = monta(datas);
-    if (texto !== antiga) {
+    if (miolo(texto) !== miolo(antiga)) {
       datas = { ...datas, alterada: hoje };
       texto = monta(datas);
     }
@@ -711,6 +712,50 @@ export function montarSite(dados, { hoje, atual }) {
     })),
   ], PALAVRAS.map((grupo) => [grupo.titulo, `palavras/${grupo.id}.html`]), convite({ titulo: 'As palavras difíceis, explicadas durante a leitura', texto: 'No aplicativo, é só tocar numa palavra difícil do versículo para ver o que ela quer dizer. É grátis e sem cadastro.' }));
 
+  /* ---------- Quem criou e contato ---------- */
+
+  {
+    const email = `${EMAIL.antes}@${EMAIL.depois}`;
+    /** Endereço que abre o e-mail da pessoa com o assunto pronto e, no aviso de erro, com as perguntas. */
+    const escrever = (assunto, perguntas = []) => emCodigo(`mailto:${email}?subject=${encodeURIComponent(assunto)}${perguntas.length ? `&body=${encodeURIComponent(`${perguntas.join('\r\n\r\n\r\n')}\r\n`)}` : ''}`);
+    /** "[palavras](endereço)" vira link; o resto é texto. */
+    const comEnderecos = (texto) => html(texto).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    const criador = `${site}sobre/#criador`;
+    guardar('sobre/', (datas) => pagina({
+      site,
+      datas,
+      caminho: 'sobre/',
+      trilha: [],
+      tipo: 'website',
+      classe: 'sobre',
+      nome: SOBRE.nome,
+      titulo: SOBRE.titulo,
+      busca: SOBRE.busca,
+      descricao: SOBRE.descricao,
+      foto: SOBRE.foto,
+      corpo: [
+        linha({ id: 'criador', margem: `<h2>${html(CRIADOR)}</h2>`, texto: `<p>${comEnderecos(SOBRE.quem)}</p>` }),
+        linha({
+          id: 'contato',
+          margem: `<h2>${html(LINK_CONTATO)}</h2>`,
+          texto: `<p>${html(SOBRE.contato)}</p>
+            <p class="email"><a id="email" href="${escrever('Bíblia Viva')}">${emCodigo(email)}</a></p>
+            <p class="acoes" data-copiar="email">${SOBRE.mensagens.map(({ botao, assunto, perguntas }) => `<a href="${escrever(assunto, perguntas)}">${html(botao)}</a>`).join(' ')}</p>`,
+        }),
+        linha({
+          id: 'erro',
+          margem: `<h2>${html(SOBRE.erro.titulo)}</h2>`,
+          texto: `<p>${html(SOBRE.erro.abertura)}</p>
+            <ul>${SOBRE.erro.itens.map((item) => `<li>${html(item)}</li>`).join('')}</ul>
+            <p>${html(SOBRE.erro.final)}</p>`,
+        }),
+        linha({ id: 'aplicativo', margem: `<h2>${html(SOBRE.aplicativo.titulo)}</h2>`, texto: `<p>${comEnderecos(SOBRE.aplicativo.texto)}</p>` }),
+      ].join('\n'),
+      grafo: [{ '@type': 'Person', '@id': criador, name: CRIADOR, description: 'Criador do aplicativo Bíblia Viva, formado em Sistemas de Informação.', url: `${site}sobre/` }],
+      sobre: { '@type': 'AboutPage', mainEntity: { '@id': criador } },
+    }));
+  }
+
   /* ---------- Mapa do site e página não encontrada ---------- */
 
   arquivos.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
@@ -753,12 +798,27 @@ function paginaNaoEncontrada(site) {
       <ul class="lista">
         <li><a href="${site}">Abrir o aplicativo Bíblia Viva</a></li>
         ${PARTES.map((pasta) => `<li><a href="${site}${pasta}/">${html(INDICES[pasta].nome)}</a></li>`).join('\n        ')}
+        <li><a href="${site}sobre/">${html(LINK_CONTATO)}</a></li>
       </ul>
     </main>
   </body>
 </html>
 `;
 }
+
+/**
+ * O conteúdo da página, sem o topo e o rodapé, que são iguais em todas: mudar só neles não muda a data de ninguém.
+ * @param {string|null} texto HTML da página.
+ * @returns {string|null} HTML sem essas partes.
+ */
+function miolo(texto) {
+  return texto?.replace(/<header class="topo">[\s\S]*?<\/header>|<footer class="rodape">[\s\S]*?<\/footer>/g, '') ?? null;
+}
+
+/** Escreve cada letra como código do HTML: o navegador mostra igual, e robôs simples não reconhecem um e-mail. */
+const emCodigo = (texto) => [...texto].map((letra) => `&#${letra.codePointAt(0)};`).join('');
+/** O contrário, para conferir. */
+const semCodigo = (texto) => texto.replace(/&#(\d+);/g, (_, numero) => String.fromCodePoint(Number(numero)));
 
 /**
  * Confere o site inteiro: títulos e descrições únicos e do tamanho certo, um título grande por página, links que
@@ -782,8 +842,9 @@ function conferir({ arquivos, enderecos, site, corpus, devocional, plano }) {
     if (texto.split('<h1>').length !== 2) erro('precisa de um título grande, e só um');
     const ids = [...texto.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     if (new Set(ids).size !== ids.length) erro('id repetido');
-    for (const [, href] of texto.matchAll(/ href="([^"]+)"/g)) {
-      if (/^https:\/\//.test(href)) continue;
+    for (const [, escrito] of texto.matchAll(/ href="([^"]+)"/g)) {
+      const href = semCodigo(escrito);
+      if (/^(https:\/\/|mailto:)/.test(href)) continue;
       const alvo = new URL(href.replace(/&amp;/g, '&'), new URL(path, 'https://x.invalid/'));
       const destino = decodeURIComponent(alvo.pathname.slice(1));
       if (alvo.search) {

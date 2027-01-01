@@ -1,5 +1,6 @@
 /*
- * Páginas que o Google lê: livros/, versiculos/, passagens/, devocional/, planos/, palavras/ e versiculo-do-dia/.
+ * Páginas que o Google lê: livros/, versiculos/, passagens/, devocional/, planos/, palavras/, versiculo-do-dia/ e
+ * sobre/ (quem criou e contato).
  * O HTML é gerado por tools/gerar-paginas.mjs. O aplicativo (index.html) usa styles.css, e não este arquivo.
  *
  * Ideia da página: uma Bíblia com notas na margem. A referência, a pergunta ou a palavra ficam na margem; o texto
@@ -598,6 +599,42 @@ summary {
 
 .rodape nav a {
   padding: 7px 0;
+}
+
+/* Assinatura: quem criou e o link para falar com ele. */
+.rodape .autoria {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.autoria a {
+  display: inline-block;
+  padding: 7px 0;
+}
+
+/* ---------- Quem criou e contato (sobre/) ---------- */
+
+/* Capa mais baixa: no celular, o e-mail aparece logo na primeira tela. */
+.sobre .capa {
+  min-height: 190px;
+}
+
+.sobre .capa::after {
+  background: linear-gradient(to top, rgba(14, 26, 20, 0.86) 0, rgba(14, 26, 20, 0.66) 100px, rgba(14, 26, 20, 0.2) 200px);
+}
+
+.email {
+  margin: 0 0 6px;
+  font-size: calc(clamp(20px, 5.6vw, 26px) * var(--leitura));
+  line-height: 1.3;
+}
+
+/* Endereço comprido quebra em vez de sair da tela. */
+.email a {
+  display: inline-block;
+  padding: 6px 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .nao-achou {

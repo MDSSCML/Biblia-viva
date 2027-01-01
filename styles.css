@@ -14992,3 +14992,41 @@ button.verse-number:focus-visible {
 :root[data-theme="dark"] .site-pages a {
   color: var(--night-green-text);
 }
+
+/*
+ * Assinatura no fim de toda tela: quem criou e o link para falar com ele (página sobre/). Ocupa uma linha só dela,
+ * depois dos botões de backup: fica onde se procura contato, sem entrar no meio da leitura.
+ */
+.main-footer-author {
+  width: 100%;
+  margin: 0;
+  color: #56615a;
+  font-size: 15px;
+}
+
+.main-footer-author a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--green);
+  text-underline-offset: 3px;
+}
+
+:root[data-simple="on"] .main-footer-author {
+  font-size: 17px;
+}
+
+:root[data-theme="dark"] .main-footer-author {
+  color: var(--night-soft);
+}
+
+:root[data-theme="dark"] .main-footer-author a {
+  color: var(--night-green-text);
+}
+
+/* No celular o rodapé é uma coluna no meio da tela. */
+@media (max-width: 720px) {
+  .main-footer-author {
+    text-align: center;
+  }
+}

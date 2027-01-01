@@ -1,5 +1,5 @@
-// Gera as páginas que o Google lê (livros/, versiculos/, passagens/, devocional/, planos/, palavras/ e
-// versiculo-do-dia/), o mapa do site (sitemap.xml) e a página de endereço não encontrado (404.html).
+// Gera as páginas que o Google lê (livros/, versiculos/, passagens/, devocional/, planos/, palavras/,
+// versiculo-do-dia/ e sobre/), o mapa do site (sitemap.xml) e a página de endereço não encontrado (404.html).
 // Os textos estão nos dados do app e em tools/paginas/. O texto bíblico vem sempre da BPM.
 //
 // Uso (na pasta do projeto):  node tools/gerar-paginas.mjs
@@ -21,7 +21,7 @@ const atual = (path) => (existsSync(new URL(path, root)) ? readFileSync(new URL(
 const { arquivos, enderecos } = montarSite(lerDados(root), { hoje, atual });
 
 let gravados = 0;
-for (const pasta of PARTES) {
+for (const pasta of [...PARTES, 'sobre']) {
   mkdirSync(new URL(`${pasta}/`, root), { recursive: true });
   // Página que saiu dos dados não fica para trás.
   for (const file of readdirSync(new URL(`${pasta}/`, root))) {
