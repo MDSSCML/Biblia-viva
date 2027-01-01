@@ -42,6 +42,30 @@ export const PLAN_GROUPS = Object.freeze([
 export const LEGACY_PLAN_ID = 'esperanca-7';
 /** Plano da Bíblia em 1 ano (o destaque de fim de ano usa ele). */
 export const YEAR_PLAN_ID = 'biblia-1-ano';
+/** Página de cada plano no site (planos/<nome>.html), com a lista dos dias e a folha em PDF para imprimir. */
+export const PLAN_PAGES = Object.freeze({
+  'biblia-1-ano': 'biblia-em-1-ano',
+  'nt-90': 'novo-testamento-em-90-dias',
+  'salmos-30': 'salmos-em-30-dias',
+  'proverbios-31': 'proverbios-em-31-dias',
+  'marcos-16': 'marcos-em-16-dias',
+  'quaresma-40': 'quaresma-em-40-dias',
+  'semana-santa-8': 'semana-santa-em-8-dias',
+  'pentecostes-7': 'pentecostes-em-7-dias',
+  'maes-7': 'dia-das-maes-em-7-dias',
+  'pais-7': 'dia-dos-pais-em-7-dias',
+  'natal-7': 'natal-em-7-dias',
+  'ansiedade-7': 'ansiedade-em-7-dias',
+  'esperanca-7': 'esperanca-em-7-dias',
+});
+/**
+ * Link para a folha em PDF de um plano: abre a página dele no site, no ponto em que se baixa.
+ * @param {string} planId Plano.
+ * @returns {string} Endereço a partir da página do app. Plano sem página: a lista de todos.
+ */
+export function planPrintLink(planId) {
+  return `./planos/${Object.hasOwn(PLAN_PAGES, planId) ? `${PLAN_PAGES[planId]}.html` : ''}#imprimir`;
+}
 /** Planos terminados guardados (os mais antigos saem). */
 const MAX_FINISHED = 50;
 
@@ -471,6 +495,33 @@ export function idealStart(plan, today) {
   const season = seasonWindow(plan, today);
   if (!season || season.start <= today) return null;
   return { date: season.start, name: plan.season.startName ?? null };
+}
+
+/**
+ * Datas de um plano que valem hoje, para a página dele no site e para a folha de imprimir.
+ * - Bíblia em 1 ano: de 1º de janeiro a 31 de dezembro. Em dezembro já vale o ano seguinte, como no destaque abaixo. No
+ *   ano bissexto, 29 de fevereiro fica livre: assim, cada data tem a mesma leitura todo ano.
+ * - Planos de época: a próxima vez que a época acontece. No dia seguinte ao fim dela, já vale a do ano que vem.
+ * @param {object} plan Plano.
+ * @param {string} today Hoje.
+ * @returns {null|{year: number, dates: string[], until: string}} dates: a data de cada dia do plano; until: último dia
+ *   em que elas valem. null = plano sem data, que começa em qualquer dia.
+ */
+export function planCalendar(plan, today) {
+  const year = Number(today.slice(0, 4));
+  const total = plan.days.length;
+  if (plan.id === YEAR_PLAN_ID) {
+    const shown = today.slice(5, 7) === '12' ? year + 1 : year;
+    const dates = Array.from({ length: total + 1 }, (_, index) => addDays(`${shown}-01-01`, index))
+      .filter((date) => date !== `${shown}-02-29`).slice(0, total);
+    return { year: shown, dates, until: `${shown}-11-30` };
+  }
+  const anchor = SEASON_ANCHORS[plan.season?.anchor];
+  if (!anchor) return null;
+  const starts = [year, year + 1].map((candidate) => ({ candidate, start: addDays(anchor.date(candidate), plan.season.start) }));
+  const { candidate, start } = starts.find((item) => today <= addDays(item.start, total - 1)) ?? starts[1];
+  const dates = Array.from({ length: total }, (_, index) => addDays(start, index));
+  return { year: candidate, dates, until: dates[total - 1] };
 }
 
 /**

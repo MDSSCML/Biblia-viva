@@ -3,7 +3,7 @@
 //
 // - pasta: a pasta da parte. O endereço da página de entrada é a própria pasta (livros/).
 // - nome: como a parte aparece no rodapé e no caminho de cada página; curto: no topo, em telas largas.
-// - titulo, busca, descricao, foto e abertura: iguais aos de temas.mjs.
+// - titulo, busca, descricao, foto e abertura: iguais aos de temas.mjs. {ano} vira o ano certo (veja planos.mjs).
 
 export const INDICES = {
   versiculos: {
@@ -46,8 +46,8 @@ export const INDICES = {
     nome: 'Planos de leitura',
     curto: 'Planos',
     titulo: 'Planos de leitura da Bíblia',
-    busca: 'Planos de leitura da Bíblia 2027, para imprimir',
-    descricao: 'Planos de leitura da Bíblia para 2027: em 1 ano, em 3 meses, 30 dias ou uma semana, com a lista de cada dia para imprimir ou seguir grátis no aplicativo.',
+    busca: 'Planos de leitura da Bíblia {ano}, para imprimir',
+    descricao: 'Planos de leitura da Bíblia {ano} em PDF: em 1 ano, em 3 meses, em 30 dias ou em uma semana. Baixe, imprima e marque cada dia, ou siga grátis no aplicativo.',
     foto: 'estrada',
     abertura: ['Escolha pelo tempo que você tem, e não pelo que acha que deveria ter. Um plano curto terminado anima mais do que um plano longo abandonado em fevereiro.'],
   },
@@ -65,7 +65,7 @@ export const INDICES = {
     curto: 'Versículo do dia',
     titulo: 'Versículo do dia, com reflexão',
     busca: 'Versículo do dia de hoje, com reflexão',
-    descricao: 'O versículo do dia de hoje, com uma reflexão curta para ler e compartilhar, e a lista completa com um versículo da Bíblia para cada dia de 2027.',
+    descricao: 'O versículo do dia de hoje, com uma reflexão curta para ler e compartilhar, e a lista completa com um versículo da Bíblia para cada dia de {ano}.',
     foto: 'sol-na-montanha',
     abertura: ['Um versículo da Bíblia por dia, com uma reflexão curta. É o mesmo versículo do aviso diário do aplicativo.'],
   },

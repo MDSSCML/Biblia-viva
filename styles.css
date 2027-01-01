@@ -5087,8 +5087,39 @@ h1 {
   min-height: 44px;
 }
 
+/* Título da lista de dias e, do outro lado, o link para a folha em PDF. */
+.plan-days-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-bottom: 4px;
+}
+
+.plan-print-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.plan-print-link svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
 .plan-days-title {
-  margin: 0 0 10px;
+  margin: 0;
   color: #6f6a5a;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 11px;

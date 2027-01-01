@@ -168,19 +168,38 @@ function photoFile(path) {
 const SITE_FILES = new Map([
   ['/paginas.css', 'text/css; charset=utf-8'],
   ['/paginas.js', 'text/javascript; charset=utf-8'],
+  // Folhas para imprimir dos planos: o que monta a do ano novo no aparelho, quando o ano vira.
+  ['/folhas/ano.mjs', 'text/javascript; charset=utf-8'],
+  ['/folhas/folha.mjs', 'text/javascript; charset=utf-8'],
+  ['/folhas/pdf.mjs', 'text/javascript; charset=utf-8'],
+  ['/folhas/qr.mjs', 'text/javascript; charset=utf-8'],
+  ['/folhas/texto.ttf', 'font/ttf'],
+  ['/folhas/forte.ttf', 'font/ttf'],
+  ['/folhas/titulo.ttf', 'font/ttf'],
   ['/sitemap.xml', 'application/xml; charset=utf-8'],
   ['/versiculo-do-dia/versiculos.json', 'application/json; charset=utf-8'],
 ]);
 
+/** Nome de página: letras minúsculas, números e hífen. */
+const PAGE_NAME = '[a-z0-9]+(?:-[a-z0-9]+)*';
+const PAGE_PATH = new RegExp(`^/(versiculos|passagens|devocional|livros|planos|palavras|versiculo-do-dia|sobre)/(?:(${PAGE_NAME})\\.html)?$`);
+/** Folhas dos planos em PDF e a figura pequena de cada uma. */
+const SHEET_PATHS = [
+  [new RegExp(`^/planos/plano-de-leitura-${PAGE_NAME}\\.pdf$`), 'application/pdf'],
+  [new RegExp(`^/folhas/mini/${PAGE_NAME}\\.webp$`), 'image/webp'],
+];
+
 /**
- * Páginas para ler: a lista de cada parte (livros/) e as páginas dela (livros/genesis.html). Só passam as pastas
- * conhecidas e nomes com letras minúsculas, números e hífen: nada de caminho livre, nem "..".
+ * Páginas para ler: a lista de cada parte (livros/), as páginas dela (livros/genesis.html) e as folhas em PDF dos
+ * planos. Só passam as pastas conhecidas e nomes com letras minúsculas, números e hífen: nada de caminho livre, nem "..".
  * @param {string} path Caminho pedido (sem a query).
  * @returns {[string, string]|null} Arquivo e tipo, ou null se não for um desses arquivos.
  */
 function pageFile(path) {
   if (SITE_FILES.has(path)) return [`..${path}`, SITE_FILES.get(path)];
-  const [, folder, name = 'index'] = /^\/(versiculos|passagens|devocional|livros|planos|palavras|versiculo-do-dia|sobre)\/(?:([a-z0-9]+(?:-[a-z0-9]+)*)\.html)?$/.exec(path) ?? [];
+  const sheet = SHEET_PATHS.find(([pattern]) => pattern.test(path));
+  if (sheet) return [`..${path}`, sheet[1]];
+  const [, folder, name = 'index'] = PAGE_PATH.exec(path) ?? [];
   return folder ? [`../${folder}/${name}.html`, 'text/html; charset=utf-8'] : null;
 }
 

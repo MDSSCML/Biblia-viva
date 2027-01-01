@@ -1,12 +1,14 @@
 // Monta todas as páginas que o Google lê e o mapa do site, a partir dos textos do app e dos de tools/paginas/.
 // Só devolve texto: quem grava é tools/gerar-paginas.mjs, e o teste (test/paginas.test.mjs) compara com os arquivos.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DIA_LIVRE, arquivoDaFolha, diaDoMes, medidasDaLista, montarFolha, periodoPorExtenso, versoesDaFolha } from '../../folhas/folha.mjs';
+import { LETRAS, lerLetra } from '../../folhas/pdf.mjs';
 import { readBpmCorpus } from '../../test/usfx-corpus.mjs';
 import { INTRO_GROUPS, countBookWords, introRangeLabel, introReadingTime, readBookIntros, splitIntroText } from '../../src/book-intros.mjs';
 import { emotions } from '../../src/emotions.mjs';
 import { GLOSSARY_ENTRIES, glossaryEquivalences } from '../../src/glossary.mjs';
 import { pickDailyVerse } from '../../src/notify.mjs';
-import { SEASON_ANCHORS, addDays } from '../../src/plans.mjs';
+import { PLAN_PAGES, YEAR_PLAN_ID, addDays, planCalendar } from '../../src/plans.mjs';
 import { FOTOS } from '../fotos.mjs';
 import { DEVOCIONAIS_BUSCA } from './devocionais.mjs';
 import { EXPLICACOES } from './explicacoes.mjs';
@@ -15,7 +17,7 @@ import { FOTO_DO_GRUPO, LIVROS } from './livros.mjs';
 import { convite, html, linha, oracao, pagina, paragrafos, PARTES } from './modelo.mjs';
 import { PALAVRAS } from './palavras.mjs';
 import { PASSAGENS } from './passagens.mjs';
-import { ANO, PLANOS } from './planos.mjs';
+import { PLANOS } from './planos.mjs';
 import { CRIADOR, EMAIL, LINK_CONTATO, SOBRE } from './sobre.mjs';
 import { GRUPOS_DE_TEMAS, TEMAS } from './temas.mjs';
 
@@ -33,8 +35,6 @@ const minuscula = (text) => text.charAt(0).toLocaleLowerCase('pt-BR') + text.sli
 const milhar = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const juntar = (lista) => (lista.length < 2 ? lista.join('') : `${lista.slice(0, -1).join(', ')} e ${lista.at(-1)}`);
 const semAcento = (text) => text.normalize('NFD').replace(/\p{M}/gu, '');
-/** "2027-01-05" vira "5 de janeiro" (com "1º" no primeiro dia do mês). */
-const diaDoMes = (data) => `${Number(data.slice(8)) === 1 ? '1º' : Number(data.slice(8))} de ${MESES[Number(data.slice(5, 7)) - 1]}`;
 
 /**
  * Deixa as aspas em pares num trecho tirado do meio de uma fala. Não muda nenhuma palavra.
@@ -107,18 +107,23 @@ export function lerDados(root) {
     devocionais: JSON.parse(texto('data/devocionais.json')),
     planos: JSON.parse(texto('data/planos.json')).plans,
     versiculos: JSON.parse(texto('data/versiculos-notificacao.json')),
+    letrasDaFolha: Object.fromEntries(Object.entries(LETRAS).map(([apelido, nome]) => [apelido, lerLetra(new Uint8Array(readFileSync(new URL(`folhas/${apelido}.ttf`, root))), nome)])),
+    miniaturas: new Set(readdirSync(new URL('folhas/mini/', root))),
   };
 }
 
 /**
  * Monta o site.
  * @param {ReturnType<typeof lerDados>} dados Dados do projeto.
- * @param {{hoje: string, atual: (path: string) => (string|null)}} opcoes
- *   hoje: AAAA-MM-DD; atual: lê a página que já existe (para a data só mudar quando o conteúdo muda).
- * @returns {{arquivos: Map<string, string>, enderecos: Array<{caminho: string, alterada: string|null}>}} Páginas.
+ * @param {{hoje: string, calendario?: string, atual: (path: string) => (Uint8Array|null)}} opcoes
+ *   hoje: AAAA-MM-DD; calendario: o dia que decide o ano dos planos (por padrão, hoje); atual: lê o arquivo que já
+ *   existe (para a data só mudar quando o conteúdo muda).
+ * @returns {{arquivos: Map<string, string|Uint8Array>, enderecos: Array<{caminho: string, alterada: string|null}>}}
+ *   Páginas, em texto, e folhas em PDF, em bytes.
  */
-export function montarSite(dados, { hoje, atual }) {
-  const { site, corpus, nomes, livros, introducoes, devocionais, planos, versiculos } = dados;
+export function montarSite(dados, { hoje, calendario = hoje, atual }) {
+  const { site, corpus, nomes, livros, introducoes, devocionais, planos, versiculos, letrasDaFolha, miniaturas } = dados;
+  const emTexto = new TextDecoder();
   const prontos = new Map(versiculos.map((item) => [item.code, item]));
   const arquivos = new Map();
   const enderecos = [{ caminho: '', alterada: null }];
@@ -161,7 +166,8 @@ export function montarSite(dados, { hoje, atual }) {
   /** Guarda a página: mantém as datas quando nada mudou, e troca só a data de alteração quando mudou. */
   function guardar(caminho, monta) {
     const arquivo = caminho.endsWith('/') ? `${caminho}index.html` : caminho;
-    const antiga = atual(arquivo)?.replace(/\r\n/g, '\n') ?? null;
+    const bytes = atual(arquivo);
+    const antiga = bytes && emTexto.decode(bytes).replace(/\r\n/g, '\n');
     const lida = (campo) => new RegExp(`"${campo}":"(\\d{4}-\\d{2}-\\d{2})"`).exec(antiga ?? '')?.[1];
     const publicada = lida('datePublished') ?? PRIMEIRA_DATA[caminho.split('/')[0]] ?? hoje;
     let datas = { publicada: arquivo.endsWith('index.html') && !antiga ? hoje : publicada, alterada: lida('dateModified') ?? hoje };
@@ -174,6 +180,30 @@ export function montarSite(dados, { hoje, atual }) {
     enderecos.push({ caminho, alterada: datas.alterada });
   }
 
+  /** Guarda uma folha em PDF. A data da última mudança fica na ficha do próprio arquivo e só muda junto com a folha. */
+  function guardarFolha(caminho, monta) {
+    const antiga = atual(caminho);
+    const lida = antiga && /\/ModDate \(D:(\d{4})(\d{2})(\d{2})\)/.exec(new TextDecoder('latin1').decode(antiga));
+    let data = lida ? lida.slice(1).join('-') : hoje;
+    let folha = monta(data);
+    if (antiga && (folha.length !== antiga.length || folha.some((byte, i) => byte !== antiga[i]))) {
+      data = hoje;
+      folha = monta(data);
+    }
+    arquivos.set(caminho, folha);
+    enderecos.push({ caminho, alterada: data });
+  }
+
+  /* ---------- Ano das datas ---------- */
+
+  /** As datas de cada plano que valem hoje; null para os que começam em qualquer dia. */
+  const datasDe = new Map(planos.map((item) => [item.id, planCalendar(item, calendario)]));
+  /** {ano} no título da busca, na descrição e nos dados para buscadores: só o número. */
+  const comAno = (texto, id) => texto.replaceAll('{ano}', datasDe.get(id)?.year);
+  /** {ano} no corpo da página: com uma marca que diz até quando ele vale. Passado o dia, folhas/ano.mjs põe o novo. */
+  const anoMarcado = (id) => `<span data-ano="${id}" data-ate="${datasDe.get(id).until}">${datasDe.get(id).year}</span>`;
+  const htmlComAno = (texto, id) => html(texto).replaceAll('{ano}', () => anoMarcado(id));
+
   const temas = new Map(TEMAS.map((tema) => [tema.id, tema]));
   const passagens = new Map(PASSAGENS.map((item) => [item.id, item]));
   const devocional = new Map(devocionais.items.map((item) => [item.id, item]));
@@ -185,6 +215,8 @@ export function montarSite(dados, { hoje, atual }) {
 
   /** Uma linha de lista: link e uma explicação curta. */
   const itemLista = (href, nome, texto = '') => `<li><a href="${html(href)}">${html(nome)}</a>${texto ? `<span>${html(texto)}</span>` : ''}</li>`;
+  /** A linha de um plano: o nome pode ter o ano. */
+  const itemPlano = (id, texto) => `<li><a href="../planos/${PLANOS[id].id}.html">${htmlComAno(PLANOS[id].titulo, id)}</a><span>${html(texto)}</span></li>`;
   const lista = (itens) => `<ul class="lista">
               ${itens.join('\n              ')}
             </ul>`;
@@ -196,7 +228,7 @@ export function montarSite(dados, { hoje, atual }) {
       ...d.map((id) => { const item = achar(devocional, id, 'Devocional'); return itemLista(`../devocional/${id}.html`, item.title, `Devocional: “${situacao(item)}”`); }),
       ...p.map((id) => itemLista(`../passagens/${id}.html`, achar(passagens, id, 'Passagem').titulo)),
       ...t.map((id) => { const tema = achar(temas, id, 'Tema'); return itemLista(`../versiculos/${id}.html`, tema.titulo, `${quantos(tema)} versículos`); }),
-      ...l.map((id) => itemLista(`../planos/${PLANOS[id].id}.html`, PLANOS[id].titulo, tempoDoPlano(achar(plano, id, 'Plano')))),
+      ...l.map((id) => itemPlano(id, tempoDoPlano(achar(plano, id, 'Plano')))),
     ];
     return linha({ margem: '<h2>Leia também</h2>', texto: lista(itens), classe: 'veja' });
   }
@@ -468,31 +500,74 @@ export function montarSite(dados, { hoje, atual }) {
 
   /* ---------- Planos de leitura ---------- */
 
+  /**
+   * Link para uma folha em PDF. Nas folhas com data, leva também o que folhas/ano.mjs precisa para montar a do ano novo.
+   * @param {object} item Plano.
+   * @param {'datas'|'sem-datas'|'letra-grande'|'lista'} versao Desenho.
+   * @param {string} texto O que está escrito no link, em HTML.
+   * @param {string} [classe] Classe do link.
+   * @returns {string} HTML.
+   */
+  function linkDaFolha(item, versao, texto, classe = '') {
+    const datas = versao === 'sem-datas' ? null : datasDe.get(item.id);
+    const titulo = tituloDaFolha(item, versao);
+    const extras = datas ? ` data-folha="${item.id}" data-versao="${versao}" data-ate="${datas.until}" data-titulo="${html(titulo)}"` : '';
+    return `<a${classe ? ` class="${classe}"` : ''} href="../${arquivoDaFolha(PLANOS[item.id].id, versao)}" download="${html(nomeDoArquivo(titulo, versao))}"${extras}>${texto}</a>`;
+  }
+  /** Título escrito na folha. */
+  const tituloDaFolha = (item, versao) => (item.id === YEAR_PLAN_ID
+    ? (versao === 'sem-datas' ? 'Plano de leitura da Bíblia em 1 ano' : comAno('Plano de leitura da Bíblia {ano}', item.id))
+    : comAno(PLANOS[item.id].titulo, item.id));
+  /** Nome do arquivo na pasta de downloads da pessoa: sem os sinais que o Windows não aceita. */
+  const nomeDoArquivo = (titulo, versao) => `${titulo.replace(/:/g, ',')}${{ 'sem-datas': ', sem datas', 'letra-grande': ', letra grande' }[versao] ?? ''}.pdf`;
+
   for (const item of planos) {
     const texto = PLANOS[item.id];
-    if (!texto) throw new Error(`Plano sem página (tools/paginas/planos.mjs): ${item.id}`);
-    const comeco = texto.datas === 'ano' ? `${ANO}-01-01`
-      : texto.datas === 'epoca' ? addDays(SEASON_ANCHORS[item.season.anchor].date(ANO), item.season.start) : null;
+    if (!texto || texto.id !== PLAN_PAGES[item.id]) throw new Error(`Plano sem página (tools/paginas/planos.mjs e PLAN_PAGES, em src/plans.mjs): ${item.id}`);
+    const datas = datasDe.get(item.id);
+    if (Boolean(texto.datas) !== Boolean(datas)) throw new Error(`O campo datas não combina com o plano: ${item.id}`);
+    for (const versao of versoesDaFolha(item)) {
+      guardarFolha(arquivoDaFolha(texto.id, versao), (data) => montarFolha({
+        plano: item, versao, hoje: calendario, titulo: tituloDaFolha(item, versao), site, autor: CRIADOR, letras: letrasDaFolha, data,
+      }));
+    }
+
     const dias = item.days.map((dia, index) => {
       const [livro, capitulo] = dia.readings[0].split('.');
-      const data = comeco && addDays(comeco, index);
+      const data = datas?.dates[index];
       return {
-        mes: data?.slice(0, 7),
+        mes: data?.slice(5, 7),
         texto: `<li><span class="dia">${data ? `<time datetime="${data}">${diaDoMes(data)}</time>` : `Dia ${index + 1}`}</span> ${linkApp(`../?versiculo=${livro}.${capitulo}.1`, umSalmo(dia.label.replace(/–/g, ' a ')))}${dia.about ? `<span class="assunto">${html(dia.about)}</span>` : ''}</li>`,
       };
     });
-    const listaDeDias = (itens, inicio = 1) => `<ol class="dias"${inicio > 1 ? ` start="${inicio}"` : ''}>
+    const listaDeDias = (itens, inicio = 1) => `<ol class="dias"${inicio > 1 ? ` start="${inicio}"` : ''}${datas ? ` data-plano="${item.id}" data-ate="${datas.until}"` : ''}>
               ${itens.map(({ texto: linhaDoDia }) => linhaDoDia).join('\n              ')}
             </ol>`;
-    const corpo = [linha({ classe: 'abertura', margem: `<p>${html(maiuscula(tempoDoPlano(item)))}</p>`, texto: `${paragrafos(texto.abertura.map(comLinks))}
-            <p class="acoes" data-imprimir>${linkApp(`../?plano=${item.id}`, 'Seguir este plano no aplicativo')}</p>` })];
-    if (texto.datas === 'ano') {
+    const doAno = texto.datas === 'ano';
+    const corpo = [
+      linha({
+        id: 'imprimir',
+        classe: 'baixar',
+        margem: '<h2>Baixe em PDF para imprimir</h2>',
+        texto: `<img class="folha" src="../folhas/mini/${texto.id}.webp" alt="Folha do plano de leitura, com um quadradinho para cada dia" width="300" height="424">
+            <p>${doAno ? 'Uma folha, frente e verso, com um quadradinho para cada dia. Dobrada nas marcas, cabe dentro da Bíblia.' : `Uma folha, com um quadradinho para cada dia${medidasDaLista(item).linhas ? ' e linhas para anotar a frase que mais falou com você' : ''}.`}</p>
+            <p class="baixar-botao">${linkDaFolha(item, versoesDaFolha(item)[0], datas ? `Baixar o plano de ${anoMarcado(item.id)}` : 'Baixar o plano em PDF', 'botao')}</p>${doAno ? `
+            <p class="acoes">${linkDaFolha(item, 'sem-datas', 'Sem datas, para começar em qualquer dia')} ${linkDaFolha(item, 'letra-grande', 'Com letra grande, em três folhas')}</p>` : ''}`,
+      }),
+      linha({ classe: 'abertura', margem: `<p>${html(maiuscula(tempoDoPlano(item)))}</p>`, texto: `${paragrafos(texto.abertura.map(comLinks))}
+            <p class="acoes" data-imprimir>${linkApp(`../?plano=${item.id}`, 'Seguir este plano no aplicativo')}</p>` }),
+    ];
+    if (doAno) {
       for (const mes of new Set(dias.map((dia) => dia.mes))) {
         const doMes = dias.filter((dia) => dia.mes === mes);
-        corpo.push(linha({ classe: 'mes', margem: `<h2>${maiuscula(MESES[Number(mes.slice(5)) - 1])} de ${mes.slice(0, 4)}</h2>`, texto: listaDeDias(doMes, dias.indexOf(doMes[0]) + 1) }));
+        const inicio = dias.indexOf(doMes[0]) + 1;
+        // Ano bissexto: 29 de fevereiro não tem leitura (planCalendar).
+        const bissexto = `${datas.year}-02-29`;
+        if (mes === '02' && addDays(`${datas.year}-02-28`, 1) === bissexto) doMes.push({ texto: `<li class="livre"><span class="dia"><time datetime="${bissexto}">${diaDoMes(bissexto)}</time></span> ${DIA_LIVRE}</li>` });
+        corpo.push(linha({ classe: 'mes', margem: `<h2>${maiuscula(MESES[Number(mes) - 1])} de ${anoMarcado(item.id)}</h2>`, texto: listaDeDias(doMes, inicio) }));
       }
     } else {
-      corpo.push(linha({ classe: 'mes', margem: `<h2>As leituras de cada dia</h2>${comeco ? `<p>Em ${ANO}, de ${diaDoMes(comeco)} a ${diaDoMes(addDays(comeco, item.days.length - 1))}.</p>` : ''}`, texto: listaDeDias(dias) }));
+      corpo.push(linha({ classe: 'mes', margem: `<h2>As leituras de cada dia</h2>${datas ? `<p data-periodo="${item.id}" data-ate="${datas.until}">${periodoPorExtenso(datas)}</p>` : ''}`, texto: listaDeDias(dias) }));
     }
     corpo.push(veja(texto.veja), convite({
       titulo: 'Siga este plano no aplicativo',
@@ -500,8 +575,23 @@ export function montarSite(dados, { hoje, atual }) {
       botao: 'Começar este plano',
       href: `../?plano=${item.id}`,
     }));
-    guardar(`planos/${texto.id}.html`, (datas) => pagina({
-      ...texto, site, datas, nome: item.title, caminho: `planos/${texto.id}.html`, trilha: [[INDICES.planos.nome, 'planos/']], classe: 'plano', corpo: corpo.join('\n'),
+    guardar(`planos/${texto.id}.html`, (quando) => pagina({
+      ...texto,
+      titulo: comAno(texto.titulo, item.id),
+      tituloMarcado: htmlComAno(texto.titulo, item.id),
+      busca: comAno(texto.busca, item.id),
+      descricao: comAno(texto.descricao, item.id),
+      anoDoTitulo: texto.busca.includes('{ano}') ? item.id : '',
+      site,
+      datas: quando,
+      nome: item.title,
+      caminho: `planos/${texto.id}.html`,
+      trilha: [[INDICES.planos.nome, 'planos/']],
+      classe: 'plano',
+      corpo: corpo.join('\n'),
+      anexos: versoesDaFolha(item).map((versao) => ({
+        '@type': 'MediaObject', name: nomeDoArquivo(tituloDaFolha(item, versao), versao), encodingFormat: 'application/pdf', contentUrl: `${site}${arquivoDaFolha(texto.id, versao)}`,
+      })),
     }));
   }
 
@@ -571,13 +661,14 @@ export function montarSite(dados, { hoje, atual }) {
   /* ---------- Versículo do dia ---------- */
 
   {
-    // Do dia em que a página é gerada (só no primeiro ano) até o fim do ano das datas; o versículo de cada dia é o
-    // mesmo do aviso diário do app (pickDailyVerse). Passado o ano, a página continua achando o de hoje sozinha.
-    const comeco = `${ANO}-01-01`;
-    const total = (Date.UTC(ANO + 1, 0, 1) - Date.UTC(ANO, 0, 1)) / 86400000;
+    // O versículo de cada dia do ano é o mesmo do aviso diário do app (pickDailyVerse). Quando o ano vira, o paginas.js
+    // refaz a lista com a mesma conta.
+    const ano = Number(calendario.slice(0, 4));
+    const comeco = `${ano}-01-01`;
+    const total = (Date.UTC(ano + 1, 0, 1) - Date.UTC(ano, 0, 1)) / 86400000;
     const dias = Array.from({ length: total }, (_, index) => {
       const data = addDays(comeco, index);
-      return { data, item: pickDailyVerse(versiculos, new Date(ANO, Number(data.slice(5, 7)) - 1, Number(data.slice(8)))) };
+      return { data, item: pickDailyVerse(versiculos, new Date(ano, Number(data.slice(5, 7)) - 1, Number(data.slice(8)))) };
     });
     const corpo = [
       linha({
@@ -586,13 +677,13 @@ export function montarSite(dados, { hoje, atual }) {
         texto: paragrafos(INDICES['versiculo-do-dia'].abertura.map(html)),
       }),
       `        <div id="hoje" data-versiculos="./versiculos.json" aria-live="polite"></div>`,
-      `        <h2 class="bloco">Um versículo para cada dia de ${ANO}</h2>`,
+      `        <h2 class="bloco">Um versículo para cada dia de <span id="ano-da-lista">${ano}</span></h2>`,
       ...MESES.map((mes, index) => {
         const doMes = dias.filter(({ data }) => Number(data.slice(5, 7)) === index + 1);
         return linha({
           classe: 'mes',
           margem: `<h3>${maiuscula(mes)}</h3>`,
-          texto: `<details data-mes="${ANO}-${dois(index + 1)}">
+          texto: `<details data-mes="${ano}-${dois(index + 1)}">
               <summary>Ver os ${doMes.length} versículos de ${mes}</summary>
               <ol class="dias">
               ${doMes.map(({ data, item }) => `<li><span class="dia"><time datetime="${data}">${diaDoMes(data)}</time></span> <span class="biblia">${html(acertaAspas([item.text])[0])}</span> ${linkApp(`../?versiculo=${item.code}`, item.reference)}</li>`).join('\n              ')}
@@ -607,7 +698,7 @@ export function montarSite(dados, { hoje, atual }) {
       }),
     ];
     guardar('versiculo-do-dia/', (datas) => pagina({
-      ...INDICES['versiculo-do-dia'], site, datas, caminho: 'versiculo-do-dia/', trilha: [], tipo: 'website', corpo: corpo.join('\n'),
+      ...INDICES['versiculo-do-dia'], descricao: INDICES['versiculo-do-dia'].descricao.replace('{ano}', ano), site, datas, caminho: 'versiculo-do-dia/', trilha: [], tipo: 'website', corpo: corpo.join('\n'),
     }));
     arquivos.set('versiculo-do-dia/versiculos.json', `${JSON.stringify(versiculos.map((item) => [item.code, item.reference, acertaAspas([item.text])[0], item.context, item.word]))}\n`);
   }
@@ -616,7 +707,9 @@ export function montarSite(dados, { hoje, atual }) {
 
   /** Guarda a página de entrada de uma parte, com a lista das páginas dela para os buscadores. */
   function entrada(pasta, corpo, itens, final = convite({})) {
-    const indice = INDICES[pasta];
+    // Só a página dos planos cita o ano, que é o da Bíblia em 1 ano.
+    const comAnoDoPlano = (texto) => comAno(texto, YEAR_PLAN_ID);
+    const indice = { ...INDICES[pasta], busca: comAnoDoPlano(INDICES[pasta].busca), descricao: comAnoDoPlano(INDICES[pasta].descricao) };
     const inteiro = [
       linha({ classe: 'abertura', margem: '', texto: paragrafos(indice.abertura.map(html)) }),
       ...corpo,
@@ -629,6 +722,7 @@ export function montarSite(dados, { hoje, atual }) {
       caminho: `${pasta}/`,
       trilha: [],
       tipo: 'website',
+      anoDoTitulo: INDICES[pasta].busca.includes('{ano}') ? YEAR_PLAN_ID : '',
       corpo: inteiro.join('\n'),
       grafo: [{
         '@type': 'ItemList',
@@ -686,13 +780,19 @@ export function montarSite(dados, { hoje, atual }) {
     ]),
   ], ordem.map((id) => [LIVROS[id][1], `livros/${LIVROS[id][0]}.html`]), convite({ texto: 'Leia ou ouça os 66 livros no aplicativo, com as palavras difíceis explicadas e o mapa do que você já leu. É grátis, sem anúncio e sem cadastro, e funciona até sem internet.' }));
 
-  const grupoDePlanos = (titulo, quais) => linha({ margem: `<h2>${html(titulo)}</h2>`, texto: lista(quais.map((id) => itemLista(`../planos/${PLANOS[id].id}.html`, PLANOS[id].titulo, maiuscula(tempoDoPlano(achar(plano, id, 'Plano')))))) });
+  const grupoDePlanos = (titulo, quais) => linha({ margem: `<h2>${html(titulo)}</h2>`, texto: lista(quais.map((id) => itemPlano(id, maiuscula(tempoDoPlano(achar(plano, id, 'Plano')))))) });
+  /** Todas as folhas, para quem só quer baixar: as da Bíblia em 1 ano e as dos outros planos, com o nome curto. */
+  const todasAsFolhas = [...planos].sort((a, b) => b.days.length - a.days.length).flatMap((item) => versoesDaFolha(item).map((versao) => {
+    const detalhe = { datas: `, com as datas de ${item.id === YEAR_PLAN_ID ? anoMarcado(item.id) : ''}`, 'sem-datas': ', sem datas', 'letra-grande': ', com letra grande', lista: datasDe.get(item.id) ? `, ${anoMarcado(item.id)}` : '' }[versao];
+    return `<li>${linkDaFolha(item, versao, `${html(item.title)}${detalhe}`)}</li>`;
+  }));
   entrada('planos', [
+    linha({ id: 'imprimir', margem: '<h2>Baixe em PDF para imprimir</h2><p>Folhas A4, com um quadradinho para marcar cada dia.</p>', texto: lista(todasAsFolhas) }),
     grupoDePlanos('Ler a Bíblia inteira', ['biblia-1-ano', 'nt-90']),
     grupoDePlanos('Para começar', ['marcos-16', 'proverbios-31', 'salmos-30']),
     grupoDePlanos('Para um momento', ['ansiedade-7', 'esperanca-7']),
     grupoDePlanos('Para uma data', ['quaresma-40', 'semana-santa-8', 'pentecostes-7', 'maes-7', 'pais-7', 'natal-7']),
-  ], planos.map((item) => [PLANOS[item.id].titulo, `planos/${PLANOS[item.id].id}.html`]), convite({
+  ], planos.map((item) => [comAno(PLANOS[item.id].titulo, item.id), `planos/${PLANOS[item.id].id}.html`]), convite({
     titulo: 'Siga um plano no aplicativo',
     texto: 'O aplicativo marca o que você já leu e pode avisar na hora que você escolher. Dá até para ler em grupo com os amigos. É grátis e sem cadastro.',
   }));
@@ -766,7 +866,7 @@ ${enderecos.map(({ caminho, alterada }) => `  <url><loc>${site}${caminho}</loc>$
 `);
   arquivos.set('404.html', paginaNaoEncontrada(site));
 
-  conferir({ arquivos, enderecos, site, corpus, devocional, plano });
+  conferir({ arquivos, enderecos, site, corpus, devocional, plano, miniaturas });
   return { arquivos, enderecos };
 }
 
@@ -824,7 +924,7 @@ const semCodigo = (texto) => texto.replace(/&#(\d+);/g, (_, numero) => String.fr
  * Confere o site inteiro: títulos e descrições únicos e do tamanho certo, um título grande por página, links que
  * existem, fotos que existem. Para com a lista do que está errado.
  */
-function conferir({ arquivos, enderecos, site, corpus, devocional, plano }) {
+function conferir({ arquivos, enderecos, site, corpus, devocional, plano, miniaturas }) {
   const erros = [];
   const vistos = { titulo: new Map(), descricao: new Map() };
   const paginas = [...arquivos].filter(([path]) => path.endsWith('.html') && path !== '404.html');
@@ -860,6 +960,8 @@ function conferir({ arquivos, enderecos, site, corpus, devocional, plano }) {
       else if (alvo.hash && !ancoras.get(arquivo)?.has(alvo.hash.slice(1))) erro(`link para um ponto que não existe: ${href}`);
     }
     for (const [, foto] of texto.matchAll(/assets\/fotos\/(?:link\/)?([a-z-]+)\.(?:webp|jpg)/g)) if (!FOTOS[foto]) erro(`foto que não existe: ${foto}`);
+    for (const [, miniatura] of texto.matchAll(/folhas\/mini\/([a-z0-9-]+\.webp)/g)) if (!miniaturas.has(miniatura)) erro(`miniatura da folha que não existe: ${miniatura}`);
+    if (/\{ano\}|undefined/.test(texto)) erro('ano que não foi preenchido');
     if (!texto.includes(`<link rel="canonical" href="${site}`)) erro('sem endereço oficial');
   }
   if (new Set(enderecos.map(({ caminho }) => caminho)).size !== enderecos.length) erros.push('endereço repetido no mapa do site');

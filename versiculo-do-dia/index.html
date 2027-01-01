@@ -28,7 +28,7 @@
     <script src="../src/theme-boot.js"></script>
     <link rel="stylesheet" href="../paginas.css">
     <script src="../paginas.js" defer></script>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mdsscml.github.io/Biblia-viva/#organizacao","name":"Bíblia Viva","url":"https://mdsscml.github.io/Biblia-viva/","logo":{"@type":"ImageObject","url":"https://mdsscml.github.io/Biblia-viva/assets/icons/icon-512.png","width":512,"height":512}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bíblia Viva","item":"https://mdsscml.github.io/Biblia-viva/"},{"@type":"ListItem","position":2,"name":"Versículo do dia","item":"https://mdsscml.github.io/Biblia-viva/versiculo-do-dia/"}]},{"@type":"CollectionPage","@id":"https://mdsscml.github.io/Biblia-viva/versiculo-do-dia/#pagina","url":"https://mdsscml.github.io/Biblia-viva/versiculo-do-dia/","name":"Versículo do dia, com reflexão","description":"O versículo do dia de hoje, com uma reflexão curta para ler e compartilhar, e a lista completa com um versículo da Bíblia para cada dia de 2027.","datePublished":"2026-12-29","dateModified":"2026-12-29","inLanguage":"pt-BR","isPartOf":{"@id":"https://mdsscml.github.io/Biblia-viva/#site"},"publisher":{"@id":"https://mdsscml.github.io/Biblia-viva/#organizacao"}}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mdsscml.github.io/Biblia-viva/#organizacao","name":"Bíblia Viva","url":"https://mdsscml.github.io/Biblia-viva/","logo":{"@type":"ImageObject","url":"https://mdsscml.github.io/Biblia-viva/assets/icons/icon-512.png","width":512,"height":512}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bíblia Viva","item":"https://mdsscml.github.io/Biblia-viva/"},{"@type":"ListItem","position":2,"name":"Versículo do dia","item":"https://mdsscml.github.io/Biblia-viva/versiculo-do-dia/"}]},{"@type":"CollectionPage","@id":"https://mdsscml.github.io/Biblia-viva/versiculo-do-dia/#pagina","url":"https://mdsscml.github.io/Biblia-viva/versiculo-do-dia/","name":"Versículo do dia, com reflexão","description":"O versículo do dia de hoje, com uma reflexão curta para ler e compartilhar, e a lista completa com um versículo da Bíblia para cada dia de 2027.","datePublished":"2026-12-29","dateModified":"2027-01-01","inLanguage":"pt-BR","isPartOf":{"@id":"https://mdsscml.github.io/Biblia-viva/#site"},"publisher":{"@id":"https://mdsscml.github.io/Biblia-viva/#organizacao"}}]}</script>
   </head>
   <body>
     <a class="pular" href="#conteudo">Pular para o texto</a>
@@ -66,7 +66,7 @@
           <div class="texto"><p>Um versículo da Bíblia por dia, com uma reflexão curta. É o mesmo versículo do aviso diário do aplicativo.</p></div>
         </section>
         <div id="hoje" data-versiculos="./versiculos.json" aria-live="polite"></div>
-        <h2 class="bloco">Um versículo para cada dia de 2027</h2>
+        <h2 class="bloco">Um versículo para cada dia de <span id="ano-da-lista">2027</span></h2>
         <section class="linha mes">
           <div class="margem"><h3>Janeiro</h3></div>
           <div class="texto"><details data-mes="2027-01">
@@ -536,7 +536,7 @@
               <li><a href="../versiculos/curtos.html">Versículos curtos para bio, status e foto</a><span>31 versículos</span></li>
               <li><a href="../versiculos/gratidao.html">Versículos de gratidão e agradecimento a Deus</a><span>12 versículos</span></li>
               <li><a href="../versiculos/esperanca.html">Versículos de esperança</a><span>13 versículos</span></li>
-              <li><a href="../planos/biblia-em-1-ano.html">Plano de leitura bíblica 2027: a Bíblia em 1 ano</a><span>365 dias, uns 10 minutos por dia</span></li>
+              <li><a href="../planos/biblia-em-1-ano.html">Plano de leitura bíblica <span data-ano="biblia-1-ano" data-ate="2027-11-30">2027</span>: a Bíblia em 1 ano</a><span>365 dias, uns 10 minutos por dia</span></li>
             </ul></div>
         </section>
         <aside class="convite">

@@ -184,6 +184,7 @@ import {
   parsePlanLink,
   planInviteLink,
   planInviteMessage,
+  planPrintLink,
   planNotification,
   planStatus,
   readingContext,
@@ -908,6 +909,7 @@ const elements = {
   planDetailRestart: document.querySelector('#plan-detail-restart'),
   planDetailNow: document.querySelector('#plan-detail-now'),
   planDetailSeason: document.querySelector('#plan-detail-season'),
+  planDetailPrint: document.querySelector('#plan-detail-print'),
   planDetailLeave: document.querySelector('#plan-detail-leave'),
   planDaysTitle: document.querySelector('#plan-days-title'),
   planDaysList: document.querySelector('#plan-days-list'),
@@ -13350,6 +13352,7 @@ function renderPlanDetail(plan) {
 
   // Lista de dias: inteira nos planos curtos; nos longos, os dias em volta de onde a pessoa está.
   elements.planDaysTitle.textContent = `Os ${total} dias`;
+  elements.planDetailPrint.href = planPrintLink(plan.id);
   const current = progress ? Math.min(progress.done, total - 1) : 0;
   // Planos de até um mês mostram todos os dias; os longos, só os dias em volta de onde a pessoa está.
   const expanded = state.plans.daysExpanded || total <= PLAN_SEGMENTS_MAX;

@@ -4,10 +4,14 @@
   'use strict';
 
   var hoje = new Date();
-  /** Número do dia, o mesmo cálculo do aviso diário do app (pickDailyVerse, em src/notify.mjs). */
-  var numeroDoDia = Math.floor(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) / 86400000);
+  var anoDeHoje = hoje.getFullYear();
+  /** Número de um dia, o mesmo cálculo do aviso diário do app (pickDailyVerse, em src/notify.mjs). */
+  var contarDias = function (ano, mes, dia) { return Math.floor(Date.UTC(ano, mes, dia) / 86400000); };
+  var numeroDoDia = contarDias(anoDeHoje, hoje.getMonth(), hoje.getDate());
   var dois = function (n) { return String(n).padStart(2, '0'); };
-  var dataDeHoje = hoje.getFullYear() + '-' + dois(hoje.getMonth() + 1) + '-' + dois(hoje.getDate());
+  var dataDeHoje = anoDeHoje + '-' + dois(hoje.getMonth() + 1) + '-' + dois(hoje.getDate());
+  /** Item da vez numa lista que dá a volta. */
+  var daVez = function (lista, numero) { return lista[((numero % lista.length) + lista.length) % lista.length]; };
 
   /** Copia um texto; nos navegadores antigos, usa a seleção de um campo escondido. */
   function copiar(texto) {
@@ -81,7 +85,7 @@
   document.querySelectorAll('[data-imprimir]').forEach(function (acoes) {
     var botao = document.createElement('button');
     botao.type = 'button';
-    botao.textContent = 'Imprimir ou salvar em PDF';
+    botao.textContent = 'Imprimir esta página';
     botao.addEventListener('click', function () { window.print(); });
     acoes.append(botao);
   });
@@ -98,7 +102,7 @@
 
   /** Versículo do dia: o mesmo do aviso diário do aplicativo. */
   function mostrarVersiculo(lista) {
-    var item = lista[((numeroDoDia % lista.length) + lista.length) % lista.length];
+    var item = daVez(lista, numeroDoDia);
     // Hífen que não quebra a linha: "terça-feira" fica inteira.
     var dia = hoje.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace('-', '\u2011');
     var acoes = elemento('p', '', 'acoes');
@@ -121,18 +125,56 @@
     lugar.replaceChildren(elemento('h2', 'Versículo de hoje, ' + dia), elemento('blockquote', item[2], 'biblia'), referencia, elemento('p', item[3] + ' ' + item[4]), acoes);
   }
 
-  if (lugar && lugar.dataset.versiculos) {
-    fetch(lugar.dataset.versiculos).then(function (resposta) {
-      if (!resposta.ok) throw new Error(String(resposta.status));
-      return resposta.json();
-    }).then(mostrarVersiculo).catch(function () {
-      // Sem internet ou sem o arquivo: a lista do ano, logo abaixo, continua valendo.
-      lugar.remove();
+  /** A lista foi feita no ano passado: refaz com o ano de hoje, pela mesma conta do versículo do dia. */
+  function refazerLista(lista) {
+    var ano = document.getElementById('ano-da-lista');
+    if (!ano || ano.textContent === String(anoDeHoje)) return;
+    ano.textContent = String(anoDeHoje);
+    var descricao = document.querySelector('meta[name="description"]');
+    if (descricao) descricao.content = descricao.content.replace(/\b20\d\d\b/, anoDeHoje);
+    document.querySelectorAll('details[data-mes]').forEach(function (mes, indice) {
+      var resumo = mes.querySelector('summary');
+      var nome = resumo.textContent.split(' ').pop();
+      var total = new Date(anoDeHoje, indice + 1, 0).getDate();
+      mes.dataset.mes = anoDeHoje + '-' + dois(indice + 1);
+      resumo.textContent = 'Ver os ' + total + ' versículos de ' + nome;
+      mes.querySelector('ol').replaceChildren.apply(mes.querySelector('ol'), Array.from({ length: total }, function (_, i) {
+        var item = daVez(lista, contarDias(anoDeHoje, indice, i + 1));
+        var dia = elemento('time', (i ? i + 1 : '1º') + ' de ' + nome);
+        var abrir = elemento('a', item[1]);
+        var linha = elemento('li');
+        var margem = elemento('span', '', 'dia');
+        dia.setAttribute('datetime', mes.dataset.mes + '-' + dois(i + 1));
+        abrir.href = '../?versiculo=' + item[0];
+        abrir.rel = 'nofollow';
+        margem.append(dia);
+        linha.append(margem, ' ', elemento('span', item[2], 'biblia'), ' ', abrir);
+        return linha;
+      }));
     });
+    abrirMesDeHoje();
+  }
+
+  /** Abre o mês de hoje na lista do ano e marca o dia. */
+  function abrirMesDeHoje() {
     var mes = document.querySelector('details[data-mes="' + dataDeHoje.slice(0, 7) + '"]');
     var doDia = document.querySelector('time[datetime="' + dataDeHoje + '"]');
     if (mes) mes.open = true;
     if (doDia) doDia.closest('li').classList.add('hoje');
+  }
+
+  if (lugar && lugar.dataset.versiculos) {
+    fetch(lugar.dataset.versiculos).then(function (resposta) {
+      if (!resposta.ok) throw new Error(String(resposta.status));
+      return resposta.json();
+    }).then(function (lista) {
+      mostrarVersiculo(lista);
+      refazerLista(lista);
+    }).catch(function () {
+      // Sem internet ou sem o arquivo: a lista do ano, logo abaixo, continua valendo.
+      lugar.remove();
+    });
+    abrirMesDeHoje();
   }
 
   /** Devocional sugerido para hoje: um por dia, na ordem da lista. */
@@ -149,7 +191,15 @@
     }
   }
 
-  // Nos planos com data, marca o dia de hoje.
-  var linhaDeHoje = document.querySelector('.plano time[datetime="' + dataDeHoje + '"]');
-  if (linhaDeHoje) linhaDeHoje.closest('li').classList.add('hoje');
+  /** Nos planos com data, marca o dia de hoje. */
+  function marcarHoje() {
+    var linhaDeHoje = document.querySelector('.plano time[datetime="' + dataDeHoje + '"]');
+    if (linhaDeHoje) linhaDeHoje.closest('li').classList.add('hoje');
+  }
+
+  // Virada do ano: cada ano escrito na página diz até quando vale. Passou, folhas/ano.mjs troca o ano na página e nos
+  // PDFs, sem ninguém precisar publicar de novo. Sem internet para isso, fica o que já estava escrito.
+  var anoVencido = Array.from(document.querySelectorAll('[data-ate]')).some(function (no) { return dataDeHoje > no.dataset.ate; });
+  if (anoVencido) import('./folhas/ano.mjs').then(function (ano) { return ano.virarAno(document, dataDeHoje); }).then(marcarHoje, marcarHoje);
+  else marcarHoje();
 }());

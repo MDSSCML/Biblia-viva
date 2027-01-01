@@ -125,7 +125,7 @@ O app é uma página só, montada pelo navegador, e o Google quase não tem o qu
 | `livros/` | os 66 livros: resumo, quem escreveu, época, contexto, divisão e versículos conhecidos; e a lista em ordem e por letra | 67 |
 | `versiculos/` | versículos por tema (ansiedade, gratidão, aniversário, abertura de culto...), cada um com explicação curta | 29 |
 | `passagens/` | as passagens mais procuradas, explicadas (Salmos 91, 23 e 121, os 10 Mandamentos, João 3:16...) | 17 |
-| `planos/` | os 13 planos do app, dia a dia, para imprimir | 14 |
+| `planos/` | os 13 planos do app, dia a dia, cada um com a folha em PDF para imprimir | 14 |
 | `devocional/` | os 12 devocionais, com o texto inteiro | 13 |
 | `palavras/` | dicionário bíblico: palavras difíceis e medidas | 9 |
 | `versiculo-do-dia/` | o versículo de hoje, o mesmo do aviso diário, e o de cada dia do ano | 1 |
@@ -136,11 +136,21 @@ Além delas, `sobre/` diz quem criou o app e traz o e-mail para contato e sugest
 - **Como os assuntos foram escolhidos:** pelas sugestões da busca do Google no Brasil, em 29/12/2026 ("versículos para abertura de culto com explicação", "quanto vale um talento na Bíblia", "plano de leitura bíblica 2027 para imprimir").
 - **Refazer as páginas:** `node tools/gerar-paginas.mjs`. Rode sempre que mudar um texto do app usado nelas (introduções, devocionais, palavras difíceis, planos, versículos) ou um texto de `tools/paginas/`. O teste avisa quando as páginas ficaram para trás. Só são regravadas as que mudaram, e a data de cada uma só muda junto com o conteúdo (mudar o topo ou o rodapé, iguais em todas, não conta). Não edite à mão os arquivos dessas pastas, o `sitemap.xml` nem o `404.html`.
 - **O gerador para e avisa** quando um título ou uma descrição não cabe no resultado do Google, quando dois são iguais, quando um link não leva a lugar nenhum ou quando um versículo ficou pela metade.
-- **Todo mês de dezembro:** em `tools/paginas/planos.mjs`, troque o `ANO`; troque o ano também nos títulos e nas descrições que o citam, ali e em `tools/paginas/indices.mjs` (o teste mostra os que faltam); rode o gerador e publique. O versículo do dia continua certo mesmo sem isso.
+- **O ano troca sozinho:** nenhum texto tem o ano escrito. Ao abrir uma página depois da virada, a pessoa já vê o ano novo nos títulos, nas datas e no PDF, sem ninguém publicar nada (veja "Folhas para imprimir", abaixo). O Google e a prévia do link mostram o que está gravado: por isso, **uma vez em dezembro**, rode `node tools/gerar-paginas.mjs` e publique. Não é preciso mudar nenhum texto.
 - **Endereço não muda:** depois de publicada, uma página não troca de endereço. O Google e quem guardou o link perderiam o caminho.
 - **No app:** as páginas usam o mesmo tema e o mesmo tamanho de letra escolhidos no app. No fim da página Hoje, **Para ler e compartilhar** leva a cada parte. Elas não são instaladas com o app: ficam guardadas quando a pessoa abre. No computador, `node server.mjs` também as mostra (http://localhost:4173/livros/).
 - **Quem criou e contato (`sobre/`):** o link **Contato e sugestões** fica no fim de toda tela do app, também no modo simples, e no rodapé de todas as páginas. O nome, o e-mail e os textos estão em `tools/paginas/sobre.mjs`: mude lá e rode o gerador (o nome também está no rodapé do `index.html`; o teste avisa se ficarem diferentes). O e-mail é guardado em duas partes e sai em código no HTML: quem visita vê e copia normalmente, e robôs simples de spam não o reconhecem.
 - **`sitemap.xml`** é a lista dos endereços para os buscadores. **`404.html`** é a página que o GitHub mostra quando o endereço não existe.
+
+### Folhas para imprimir (PDF)
+
+Cada plano tem uma folha A4 em PDF, com um quadradinho para marcar cada dia. O botão **Baixar** fica no alto da página do plano, todas estão juntas em `planos/`, e no app o link **Baixar para imprimir** aparece ao lado da lista de dias.
+
+- **Bíblia em 1 ano:** uma folha, frente e verso, com as datas do ano e os domingos em negrito. Dobrada nas marcas, cabe dentro da Bíblia. Tem também sem datas, para começar em qualquer dia, e com letra grande, em três folhas.
+- **Os outros 12 planos:** uma página cada. Nos mais curtos sobram linhas para anotar uma frase da leitura; os de época trazem as datas daquele ano.
+- **De volta ao app:** o código QR (ou um toque, para quem lê na tela) abre o plano no aplicativo. O rodapé diz quem criou e que pode copiar e distribuir.
+- **Virada do ano:** em 1º de dezembro, a Bíblia em 1 ano passa para o ano seguinte, porque é quando as pessoas procuram o plano novo. Quaresma, Semana Santa e as outras datas passam no dia seguinte ao fim de cada uma. Enquanto o gerador não roda de novo, a própria página faz a troca e monta o PDF no aparelho da pessoa (`folhas/ano.mjs`). Os textos e as leituras não mudam: em ano bissexto, 29 de fevereiro fica livre, e cada data tem a mesma leitura todo ano.
+- **Onde fica:** o desenho, as letras e a explicação de cada arquivo estão em [folhas/LEIA-ME.md](folhas/LEIA-ME.md).
 
 ### Avisar o Google (uma vez só)
 
@@ -179,7 +189,7 @@ Na seção **Planos de leitura**, a pessoa escolhe um plano e lê poucos minutos
 - **Sem culpa, por sequência:** o plano anda pelo dia seguinte ao último lido, não pela data. Quem para alguns dias vê "Você parou no Dia 5. Sem pressa, é só continuar." e segue de onde parou; nada de "atrasado".
 - **Na página Hoje:** uma linha mostra o plano e a leitura do dia ("Dia 5 · Marcos 5 · 4 min") e abre direto nela. Depois de ler, diz que a leitura de hoje está feita. O cartão completo, com a barrinha dos dias, fica em **Planos de leitura**.
 - **No leitor:** quando o capítulo aberto é a leitura do plano, aparece a barra do plano em cima e, no fim, o cartão "Fim da leitura de hoje". Chegando ao fim do capítulo (aberto há pelo menos 15 s), o dia é marcado sozinho; o botão "Concluir o dia" marca na hora. Dias com vários capítulos levam ao próximo capítulo do dia. Concluir um dia conta para a ofensiva.
-- **Página do plano:** descrição, dias, minutos por dia e capítulos; começar, continuar, retomar, recomeçar ou parar; a lista de dias (os planos longos mostram os dias em volta de onde a pessoa está) e **Convidar pelo WhatsApp**, que manda o link `?plano=ID`. Quem abre o link cai na página do plano com o aviso do convite.
+- **Página do plano:** descrição, dias, minutos por dia e capítulos; **Baixar para imprimir**, que leva à folha em PDF; começar, continuar, retomar, recomeçar ou parar; a lista de dias (os planos longos mostram os dias em volta de onde a pessoa está) e **Convidar pelo WhatsApp**, que manda o link `?plano=ID`. Quem abre o link cai na página do plano com o aviso do convite.
 - **Plano concluído:** uma janela comemora, gera um cartão PNG (1080 × 1080) para compartilhar ou baixar e sugere os próximos planos.
 - **Bíblia no Ano Novo:** em dezembro, o catálogo destaca "Bíblia em (ano seguinte)", que pode ser marcada para começar em 1º de janeiro; em janeiro, para começar já.
 - **Notificação:** com um plano em andamento, a notificação diária traz a leitura do dia ("Dia 5 de 16 · Marcos em 16 dias") e abre direto nela (`?leitura=ID`). Se a pessoa já concluiu um dia do plano hoje, ou escolheu "Sempre o versículo do dia" na folha da notificação, chega o versículo do dia. Quem decide é o próprio celular (`sw.js`); o servidor de notificações não fica sabendo do plano.

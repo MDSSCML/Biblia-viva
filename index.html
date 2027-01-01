@@ -699,7 +699,14 @@
               </div>
             </div>
             <section class="plan-days" aria-labelledby="plan-days-title">
-              <h2 id="plan-days-title" class="plan-days-title">Os dias</h2>
+              <div class="plan-days-head">
+                <h2 id="plan-days-title" class="plan-days-title">Os dias</h2>
+                <!-- Página do plano no site, no ponto em que estão as folhas em PDF. -->
+                <a id="plan-detail-print" class="plan-print-link" href="./planos/#imprimir">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3.5h10V9"/><path d="M7 17.5H4.5V9h15v8.5H17"/><path d="M7 14h10v6.5H7z"/></svg>
+                  Baixar para imprimir
+                </a>
+              </div>
               <ol id="plan-days-list" class="plan-days-list"></ol>
               <button id="plan-days-more" class="text-button plan-days-more" type="button" hidden></button>
             </section>

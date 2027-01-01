@@ -7,7 +7,8 @@ import vm from 'node:vm';
 import { emotions } from '../src/emotions.mjs';
 import { GLOSSARY_CATEGORIES, findGlossaryEntry } from '../src/glossary.mjs';
 import { pickDailyVerse } from '../src/notify.mjs';
-import { SEASON_ANCHORS, addDays } from '../src/plans.mjs';
+import { versoesDaFolha } from '../folhas/folha.mjs';
+import { PLAN_PAGES, SEASON_ANCHORS, addDays, planCalendar, planPrintLink } from '../src/plans.mjs';
 import { checkRequest } from '../src/study-server.mjs';
 import { DEVOCIONAIS_BUSCA } from '../tools/paginas/devocionais.mjs';
 import { EXPLICACOES } from '../tools/paginas/explicacoes.mjs';
@@ -16,7 +17,7 @@ import { LIVROS } from '../tools/paginas/livros.mjs';
 import { PARTES } from '../tools/paginas/modelo.mjs';
 import { PALAVRAS } from '../tools/paginas/palavras.mjs';
 import { PASSAGENS } from '../tools/paginas/passagens.mjs';
-import { ANO, PLANOS } from '../tools/paginas/planos.mjs';
+import { PLANOS } from '../tools/paginas/planos.mjs';
 import { LIMITES, acertaAspas, lerDados, montarSite } from '../tools/paginas/site.mjs';
 import { CRIADOR, EMAIL, LINK_CONTATO, SOBRE } from '../tools/paginas/sobre.mjs';
 import { GRUPOS_DE_TEMAS, TEMAS } from '../tools/paginas/temas.mjs';
@@ -27,9 +28,14 @@ const existe = (path) => existsSync(new URL(path, root));
 const dados = lerDados(root);
 const inicio = read('index.html');
 const { site } = dados;
-const atual = (path) => (existe(path) ? readFileSync(new URL(path, root), 'utf8') : null);
+const atual = (path) => (existe(path) ? readFileSync(new URL(path, root)) : null);
+// O dia em que o ano das páginas publicadas vale: o último antes de alguma delas virar. Assim, o teste não depende do dia
+// em que é rodado.
+const calendario = readdirSync(new URL('planos/', root)).filter((nome) => nome.endsWith('.html'))
+  .flatMap((nome) => [...read(`planos/${nome}`).matchAll(/data-ate="([^"]+)"/g)].map((item) => item[1])).sort()[0];
 // Uma data bem na frente: se alguma página mudasse, a data dela mudaria junto e o teste veria.
-const { arquivos, enderecos } = montarSite(dados, { hoje: '2099-01-01', atual });
+const { arquivos, enderecos } = montarSite(dados, { hoje: '2099-01-01', calendario, atual });
+const folhas = [...arquivos.keys()].filter((path) => path.endsWith('.pdf'));
 const paginas = [...arquivos].filter(([path]) => path.endsWith('.html') && path !== '404.html');
 const semHtml = (text) => text.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 /** Só as palavras, para comparar textos sem ligar para aspas, pontos e maiúsculas. */
@@ -39,7 +45,10 @@ const capitulo = (livro, numero) => dados.corpus.get(livro).get(numero).map(({ t
 /* ---------- Arquivos ---------- */
 
 test('as páginas publicadas são as que o gerador faz (se falhar, rode: node tools/gerar-paginas.mjs)', () => {
-  for (const [path, texto] of arquivos) assert.equal(existe(path) && read(path), texto, path);
+  for (const [path, feito] of arquivos) {
+    if (typeof feito === 'string') assert.equal(existe(path) && read(path), feito, path);
+    else assert.ok(atual(path)?.equals(feito), path);
+  }
   for (const pasta of [...PARTES, 'sobre']) {
     for (const nome of readdirSync(new URL(`${pasta}/`, root))) assert.ok(arquivos.has(`${pasta}/${nome}`), `sobrou ${pasta}/${nome}`);
   }
@@ -54,7 +63,8 @@ test('nada ficou de fora: livros, planos, devocionais, grupos de palavras e emo�
   // "Com gratidão" divide a página com o tema da gratidão.
   assert.deepEqual([...TEMAS.map(({ emocao }) => emocao).filter(Boolean), 'grato'].sort(), emotions.map(({ id }) => id).sort());
   for (const { id, grupo } of TEMAS) assert.ok(GRUPOS_DE_TEMAS.some(([nome]) => nome === grupo), id);
-  assert.equal(enderecos.length, 1 + 66 + PALAVRAS.length + dados.planos.length + dados.devocionais.items.length + TEMAS.length + PASSAGENS.length + PARTES.length + 1);
+  assert.equal(enderecos.length, 1 + 66 + PALAVRAS.length + dados.planos.length + dados.devocionais.items.length + TEMAS.length + PASSAGENS.length + PARTES.length + 1 + folhas.length);
+  assert.deepEqual(folhas.sort(), dados.planos.flatMap((plano) => versoesDaFolha(plano).map((versao) => `planos/plano-de-leitura-${PLANOS[plano.id].id}${{ 'sem-datas': '-sem-datas', 'letra-grande': '-letra-grande' }[versao] ?? ''}.pdf`)).sort());
   assert.ok(arquivos.has('sobre/index.html'), 'quem criou e contato');
 });
 
@@ -75,7 +85,7 @@ test('cada página: um título, uma descrição, um endereço oficial, uma foto 
     assert.equal(um(/<meta property="og:description" content="([^"]+)">/g), descricao);
     const foto = um(/<meta property="og:image" content="([^"]+)">/g);
     assert.ok(foto.startsWith(site) && existe(foto.slice(site.length)), foto);
-    um(/<h1>([^<]+)<\/h1>/g);
+    um(/<h1>(.+?)<\/h1>/g);
     um(/<main id="(conteudo)">/g);
     const { '@graph': grafo } = JSON.parse(um(/<script type="application\/ld\+json">(.+?)<\/script>/gs));
     const trilha = grafo.find((item) => item['@type'] === 'BreadcrumbList').itemListElement;
@@ -90,10 +100,10 @@ test('cada página: um título, uma descrição, um endereço oficial, uma foto 
   }
 });
 
-test('mapa do site: a página inicial e todas as páginas, uma vez cada, com o endereço oficial', () => {
+test('mapa do site: a página inicial, todas as páginas e as folhas em PDF, uma vez cada, com o endereço oficial', () => {
   const mapa = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((item) => item[1]);
   assert.equal(mapa[0], site);
-  assert.deepEqual(mapa.slice(1).sort(), paginas.map(([path]) => `${site}${path.replace(/index\.html$/, '')}`).sort());
+  assert.deepEqual(mapa.slice(1).sort(), [...paginas.map(([path]) => path), ...folhas].map((path) => `${site}${path.replace(/index\.html$/, '')}`).sort());
   assert.match(read('404.html'), /<meta name="robots" content="noindex">/);
   assert.ok(!mapa.some((endereco) => endereco.includes('404')));
 });
@@ -135,7 +145,7 @@ test('quem criou: nome, e-mail certo e mensagens com o assunto pronto', () => {
 });
 
 test('quem criou: o e-mail inteiro não fica escrito em nenhum arquivo do projeto', () => {
-  const escritos = new Map([...arquivos, ...['index.html', 'paginas.js', 'tools/paginas/sobre.mjs', 'README.md', 'AGENTS.md', 'CHANGELOG.md'].map((path) => [path, read(path)])]);
+  const escritos = new Map([...[...arquivos].map(([path, feito]) => [path, typeof feito === 'string' ? feito : Buffer.from(feito).toString('latin1')]), ...['folhas/folha.mjs', 'folhas/ano.mjs', 'index.html', 'paginas.js', 'tools/paginas/sobre.mjs', 'README.md', 'AGENTS.md', 'CHANGELOG.md'].map((path) => [path, read(path)])]);
   for (const [path, texto] of escritos) assert.ok(!texto.includes(email) && !/mailto:(?!\$|seu@|x@)/.test(texto.replace(/`[^`]*`/g, '')), path);
 });
 
@@ -165,10 +175,15 @@ test('quem criou: os dados para o Google dizem o mesmo na página e no app', () 
 test('mudar só o rodapé ou o topo não muda a data de nenhuma página; mudar o texto muda', () => {
   const doMapa = (mapa) => new Map([...mapa.matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]+)</g)].map((item) => [item[1], item[2]]));
   const antes = doMapa(read('sitemap.xml'));
-  const rodape = montarSite(dados, { hoje: '2099-01-01', atual: (path) => atual(path)?.replace(/Criado por/g, 'Obra de').replace(/Abrir o aplicativo<\/a>/, 'Entrar</a>') ?? null });
+  const mudada = (path, troca) => (path.endsWith('.html') && existe(path) ? Buffer.from(troca(atual(path).toString())) : atual(path));
+  const rodape = montarSite(dados, { hoje: '2099-01-01', calendario, atual: (path) => mudada(path, (texto) => texto.replace(/Criado por/g, 'Obra de').replace(/Abrir o aplicativo<\/a>/, 'Entrar</a>')) });
   assert.deepEqual(doMapa(rodape.arquivos.get('sitemap.xml')), antes);
-  const texto = montarSite(dados, { hoje: '2099-01-01', atual: (path) => (path === 'livros/rute.html' ? atual(path).replace('<h2>', '<h2>Outro ') : atual(path)) });
+  const texto = montarSite(dados, { hoje: '2099-01-01', calendario, atual: (path) => (path === 'livros/rute.html' ? mudada(path, (antes) => antes.replace('<h2>', '<h2>Outro ')) : atual(path)) });
   assert.deepEqual([...doMapa(texto.arquivos.get('sitemap.xml'))].filter(([, data]) => data === '2099-01-01'), [[`${site}livros/rute.html`, '2099-01-01']]);
+  // Uma folha diferente da gravada também ganha a data do dia, e só ela.
+  const folha = folhas[0];
+  const outra = montarSite(dados, { hoje: '2099-01-01', calendario, atual: (path) => (path === folha ? Buffer.concat([atual(path), Buffer.from(' ')]) : atual(path)) });
+  assert.deepEqual([...doMapa(outra.arquivos.get('sitemap.xml'))].filter(([, data]) => data === '2099-01-01'), [[`${site}${folha}`, '2099-01-01']]);
 });
 
 /* ---------- Textos ---------- */
@@ -314,33 +329,100 @@ test('medidas e dinheiro: as contas das perguntas usam os valores do glossário'
   perto(valor('siclo'), 11.4, 0);
 });
 
+/** Datas dos dias na página de um plano, na ordem. */
+const datasDaPagina = (quais, id) => [...quais.get(`planos/${PLANOS[id].id}.html`).matchAll(/<time datetime="([^"]+)">/g)].map((item) => item[1]);
+
 test('planos com data: o ano inteiro vai de 1º de janeiro a 31 de dezembro, e os de época terminam no dia certo', () => {
-  const datas = (id) => [...arquivos.get(`planos/${PLANOS[id].id}.html`).matchAll(/<time datetime="([^"]+)">/g)].map((item) => item[1]);
-  const doAno = datas('biblia-1-ano');
-  assert.deepEqual([doAno.length, doAno[0], doAno.at(-1)], [365, `${ANO}-01-01`, `${ANO}-12-31`]);
+  const { year } = planCalendar(dados.planos.find(({ id }) => id === 'biblia-1-ano'), calendario);
+  const doAno = datasDaPagina(arquivos, 'biblia-1-ano');
+  assert.deepEqual([doAno[0], doAno.at(-1), new Set(doAno).size], [`${year}-01-01`, `${year}-12-31`, doAno.length]);
   for (const plano of dados.planos) {
-    const texto = PLANOS[plano.id];
-    assert.equal(texto.datas === 'epoca', Boolean(plano.season), plano.id);
+    assert.equal(PLANOS[plano.id].datas === 'epoca', Boolean(plano.season), plano.id);
     if (!plano.season) continue;
-    const ancora = SEASON_ANCHORS[plano.season.anchor].date(ANO);
-    assert.equal(datas(plano.id)[0], addDays(ancora, plano.season.start), plano.id);
+    const datas = datasDaPagina(arquivos, plano.id);
+    const ancora = SEASON_ANCHORS[plano.season.anchor].date(Number(datas.at(-1).slice(0, 4)));
+    assert.equal(datas[0], addDays(ancora, plano.season.start), plano.id);
+    assert.ok(datas.at(-1) >= calendario, `${plano.id}: a época já passou`);
+    const fim = { 'maes-7': 0, 'pais-7': 0, 'semana-santa-8': 0, 'pentecostes-7': 49 }[plano.id];
+    if (fim !== undefined) assert.equal(datas.at(-1), addDays(ancora, fim), plano.id);
   }
-  assert.equal(datas('maes-7').at(-1), SEASON_ANCHORS.maes.date(ANO));
-  assert.equal(datas('pais-7').at(-1), SEASON_ANCHORS.pais.date(ANO));
-  assert.equal(datas('semana-santa-8').at(-1), SEASON_ANCHORS.pascoa.date(ANO));
-  assert.equal(datas('pentecostes-7').at(-1), addDays(SEASON_ANCHORS.pascoa.date(ANO), 49));
-  // Os títulos que citam o ano estão com o ano das datas.
-  for (const texto of [...Object.values(PLANOS), ...Object.values(INDICES)]) {
-    for (const [ano] of JSON.stringify(texto).matchAll(/\b20\d{2}\b/g)) assert.equal(Number(ano), ANO, texto.titulo);
+});
+
+/* ---------- Folhas para imprimir e virada do ano ---------- */
+
+test('folha em PDF: cada plano tem o botão no alto da página, a lista de todos e o link na tela do app', () => {
+  const lista = arquivos.get('planos/index.html');
+  for (const plano of dados.planos) {
+    const pagina = arquivos.get(`planos/${PLANOS[plano.id].id}.html`);
+    const [principal, ...outras] = versoesDaFolha(plano);
+    const bloco = /<section class="linha baixar" id="imprimir">(.+?)<\/section>/s.exec(pagina)[1];
+    assert.ok(pagina.indexOf('id="imprimir"') < pagina.indexOf('class="linha abertura"'), plano.id);
+    const links = [...bloco.matchAll(/<a (?:class="(botao)" )?href="\.\.\/([^"]+\.pdf)" download="([^"]+)\.pdf"([^>]*)>/g)];
+    assert.equal(links.length, 1 + outras.length, plano.id);
+    assert.equal(links[0][1], 'botao', plano.id);
+    for (const [, , href, nome, extras] of links) {
+      assert.ok(folhas.includes(href), href);
+      assert.ok(lista.includes(`href="../${href}"`), `${href} na lista de planos/`);
+      // O Windows não aceita estes sinais no nome de um arquivo.
+      assert.doesNotMatch(semHtml(nome), /[\\/:*?"<>|]/, nome);
+      // Folha com data leva o que a página precisa para trocar por outra quando o ano virar.
+      assert.equal(/data-folha="[^"]+" data-versao="[^"]+" data-ate="[^"]+" data-titulo="[^"]+"/.test(extras), Boolean(planCalendar(plano, calendario)) && !href.endsWith('-sem-datas.pdf'), href);
+    }
+    assert.ok(existe(`folhas/mini/${PLANOS[plano.id].id}.webp`), plano.id);
+    assert.equal(planPrintLink(plano.id), `./planos/${PLANOS[plano.id].id}.html#imprimir`);
   }
+  assert.deepEqual(Object.keys(PLAN_PAGES).sort(), dados.planos.map(({ id }) => id).sort());
+  assert.equal(planPrintLink('outro'), './planos/#imprimir');
+  assert.match(inicio, /<a id="plan-detail-print" class="plan-print-link" href="\.\/planos\/#imprimir">/);
+  assert.match(arquivos.get('planos/biblia-em-1-ano.html'), /<title>Plano de leitura da Bíblia 20\d\d: PDF para imprimir \| Bíblia Viva<\/title>/);
+});
+
+test('virada do ano: nenhum ano fica escrito sem a marca que deixa a página trocar sozinha', () => {
+  // Os anos que as páginas mostram hoje. Outro ano no texto ("Em 2026 este foi...") é história, e não data de plano.
+  const anos = new Set(paginas.flatMap(([, texto]) => [...texto.matchAll(/data-ate="[^"]+">(\d{4})<\/span>/g)].map((item) => item[1])));
+  assert.ok(anos.size > 0);
+  for (const [path, texto] of paginas.filter(([nome]) => !nome.startsWith('versiculo-do-dia/'))) {
+    const visivel = /<main[\s\S]*<\/main>/.exec(texto)[0];
+    const marcado = visivel
+      .replace(/<span data-ano="[a-z0-9-]+" data-ate="\d{4}-\d\d-\d\d">\d{4}<\/span>/g, '')
+      .replace(/<p data-periodo="[a-z0-9-]+" data-ate="\d{4}-\d\d-\d\d">[^<]+<\/p>/g, '')
+      .replace(/<(?:time|ol|a) [^>]*>/g, '');
+    assert.doesNotMatch(marcado, new RegExp(`\\b(?:${[...anos].join('|')})\\b`), path);
+    // O título da busca com ano diz de que plano ele é.
+    assert.equal(/<title>[^<]*\b20\d\d\b/.test(texto), /<body[^>]* data-ano-do-titulo="[a-z0-9-]+"/.test(texto), path);
+    for (const [, id] of texto.matchAll(/data-(?:ano|periodo|folha|plano|ano-do-titulo)="([^"]+)"/g)) assert.ok(PLANOS[id], `${path}: ${id}`);
+    for (const [lista] of texto.matchAll(/<ol class="dias"[^>]*>/g)) assert.equal(/data-plano="[^"]+" data-ate="[^"]+"/.test(lista), texto.includes('<time '), path);
+  }
+  // Os textos não levam ano escrito: quem põe é o calendário.
+  for (const texto of [...Object.values(PLANOS), ...Object.values(INDICES)]) assert.doesNotMatch(JSON.stringify(texto), /\b20\d\d\b/, texto.titulo);
+});
+
+test('virada do ano: o gerador, rodado em dezembro, faz tudo com o ano seguinte, e 29 de fevereiro fica livre', () => {
+  const futuro = montarSite(dados, { hoje: '2027-12-01', atual: () => null });
+  const pagina = futuro.arquivos.get('planos/biblia-em-1-ano.html');
+  assert.match(pagina, /<title>Plano de leitura da Bíblia 2028: PDF para imprimir/);
+  assert.doesNotMatch(/<main[\s\S]*<\/main>/.exec(pagina)[0], /\b2027\b/);
+  const datas = datasDaPagina(futuro.arquivos, 'biblia-1-ano');
+  assert.deepEqual([datas.length, datas[0], datas.at(-1)], [366, '2028-01-01', '2028-12-31']);
+  assert.match(pagina, /<li class="livre"><span class="dia"><time datetime="2028-02-29">29 de fevereiro<\/time><\/span> Dia livre, sem leitura nova<\/li>/);
+  // Cada data tem a mesma leitura todo ano.
+  const leituras = (texto) => [...texto.matchAll(/<time datetime="\d{4}-([^"]+)">[^<]+<\/time><\/span> <a [^>]+>([^<]+)</g)].map((item) => `${item[1]} ${item[2]}`);
+  assert.deepEqual(leituras(pagina), leituras(arquivos.get('planos/biblia-em-1-ano.html')));
+  // As épocas que já passaram também vão para o ano seguinte; o Natal, que ainda não chegou, não.
+  assert.equal(datasDaPagina(futuro.arquivos, 'semana-santa-8').at(-1), '2028-04-16');
+  assert.equal(datasDaPagina(futuro.arquivos, 'natal-7')[0], '2027-12-18');
+  const titulo = Buffer.from(futuro.arquivos.get('planos/plano-de-leitura-biblia-em-1-ano.pdf')).toString('latin1');
+  assert.match(titulo, /\/ModDate \(D:20271201\)/);
+  assert.match(titulo, /\(Plano de leitura da B\xedblia 2028\) Tj/);
 });
 
 test('versículo do dia: a lista do ano e o de hoje são os mesmos do aviso diário do app', async () => {
   const pagina = arquivos.get('versiculo-do-dia/index.html');
   const linhas = [...pagina.matchAll(/<time datetime="(\d{4})-(\d{2})-(\d{2})">[^<]+<\/time><\/span> <span class="biblia">[^<]+<\/span> <a href="\.\.\/\?versiculo=([^"]+)"/g)];
-  assert.equal(linhas.length, 365);
-  for (const [, ano, mes, dia, codigo] of linhas) {
-    assert.equal(codigo, pickDailyVerse(dados.versiculos, new Date(Number(ano), Number(mes) - 1, Number(dia))).code, `${ano}-${mes}-${dia}`);
+  const ano = Number(linhas[0][1]);
+  assert.deepEqual([linhas.length, ano], [(Date.UTC(ano + 1, 0, 1) - Date.UTC(ano, 0, 1)) / 86400000, Number(calendario.slice(0, 4))]);
+  for (const [, , mes, dia, codigo] of linhas) {
+    assert.equal(codigo, pickDailyVerse(dados.versiculos, new Date(ano, Number(mes) - 1, Number(dia))).code, `${ano}-${mes}-${dia}`);
   }
   const lista = JSON.parse(arquivos.get('versiculo-do-dia/versiculos.json'));
   assert.deepEqual(lista.map(([codigo]) => codigo), dados.versiculos.map(({ code }) => code));
@@ -369,7 +451,7 @@ test('visual das páginas: tema claro e escuro, papel e nada buscado de fora', (
   assert.match(css, /:root\[data-theme="dark"\]/);
   assert.match(css, /@media print/);
   assert.match(css, /var\(--reading-scale, 1\)/);
-  assert.doesNotMatch(css + read('paginas.js'), /https?:\/\/|@import|innerHTML/);
+  assert.doesNotMatch(css + read('paginas.js') + read('folhas/ano.mjs'), /https?:\/\/|@import|innerHTML/);
   for (const [path, texto] of paginas) {
     // Fora os créditos das fotos (links de texto), a página só usa arquivos do próprio site.
     for (const [, endereco] of texto.matchAll(/<(?:img|script|link)[^>]+(?:src|href)="(https?:[^"]+)"/g)) assert.ok(endereco.startsWith(site), `${path}: ${endereco}`);
@@ -378,8 +460,8 @@ test('visual das páginas: tema claro e escuro, papel e nada buscado de fora', (
 
 test('servidor local: abre as páginas e nega o que não é delas', () => {
   const status = (url) => checkRequest({ method: 'GET', url, headers: { host: 'localhost:4173' } }, 4173);
-  for (const url of ['/livros/', '/livros/1-samuel.html', '/versiculos/gratidao.html', '/passagens/joao-3-16.html', '/planos/biblia-em-1-ano.html', '/palavras/', '/versiculo-do-dia/', '/sobre/', '/versiculo-do-dia/versiculos.json', '/paginas.css', '/paginas.js', '/sitemap.xml']) assert.equal(status(url), 200, url);
-  for (const url of ['/livros', '/sobre', '/livros/../.env', '/livros/..%2f.env', '/livros/genesis', '/livros/a/b.html', '/tools/paginas/temas.mjs', '/tools/', '/versiculo-do-dia/outro.json', '/outra/']) assert.equal(status(url), 404, url);
+  for (const url of ['/livros/', '/livros/1-samuel.html', '/versiculos/gratidao.html', '/passagens/joao-3-16.html', '/planos/biblia-em-1-ano.html', '/palavras/', '/versiculo-do-dia/', '/sobre/', '/versiculo-do-dia/versiculos.json', '/paginas.css', '/paginas.js', '/sitemap.xml', '/folhas/ano.mjs', '/folhas/texto.ttf', '/folhas/mini/biblia-em-1-ano.webp', ...folhas.map((path) => `/${path}`)]) assert.equal(status(url), 200, url);
+  for (const url of ['/livros', '/sobre', '/livros/../.env', '/livros/..%2f.env', '/livros/genesis', '/livros/a/b.html', '/tools/paginas/temas.mjs', '/tools/', '/versiculo-do-dia/outro.json', '/outra/', '/planos/outro.pdf', '/planos/plano-de-leitura-..%2f.env.pdf', '/folhas/', '/folhas/OFL.txt']) assert.equal(status(url), 404, url);
 });
 
 test('service worker: página para ler abre da rede; sem internet vale a cópia ou, sem cópia, o app', async () => {
@@ -408,6 +490,10 @@ test('service worker: página para ler abre da rede; sem internet vale a cópia 
   assert.equal((await abrir('livros/rute.html', { rede: semRede, copias: { 'livros/rute.html': { nome: 'cópia' }, './': { nome: 'app' } } })).nome, 'cópia');
   assert.deepEqual({ ...(await abrir('livros/rute.html', { rede: semRede, copias: { './': { nome: 'app' } } })) }, { url: scope, code: 302 });
   assert.deepEqual({ ...(await abrir('devocional/', { rede: semRede, copias: { './': { nome: 'app' } } })) }, { url: scope, code: 302 });
+  // Folha em PDF: a cópia, se houver; sem ela, o erro do navegador, e nunca o app com nome de PDF.
+  const pdf = 'planos/plano-de-leitura-biblia-em-1-ano.pdf';
+  assert.equal((await abrir(pdf, { rede: semRede, copias: { [pdf]: { nome: 'cópia' }, './': { nome: 'app' } } })).nome, 'cópia');
+  await assert.rejects(abrir(pdf, { rede: semRede, copias: { './': { nome: 'app' } } }), /sem rede/);
   // O próprio app continua abrindo sem internet, com qualquer parâmetro.
   for (const path of ['', 'index.html', '?versiculo=JHN.3.16']) assert.equal((await abrir(path, { rede: semRede, copias: { './': { nome: 'app' } } })).nome, 'app', path);
 });

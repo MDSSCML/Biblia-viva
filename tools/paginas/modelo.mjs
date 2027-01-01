@@ -79,6 +79,8 @@ export function convite({ titulo = 'Continue no aplicativo Bíblia Viva', texto,
  * @param {string} p.busca Título para o Google, sem o nome do site.
  * @param {string} p.descricao Descrição para o Google e para a prévia do link.
  * @param {string} p.titulo Título grande da página.
+ * @param {string} [p.tituloMarcado] O mesmo título em HTML, quando ele tem o ano marcado (site.mjs).
+ * @param {string} [p.anoDoTitulo] Plano que dá o ano do título da busca, para a página trocar sozinha na virada.
  * @param {string} [p.sub] Linha embaixo do título.
  * @param {string} p.foto Foto da capa (tools/fotos.mjs).
  * @param {string} p.corpo HTML do conteúdo.
@@ -87,6 +89,7 @@ export function convite({ titulo = 'Continue no aplicativo Bíblia Viva', texto,
  * @param {{publicada: string, alterada: string}} p.datas Datas AAAA-MM-DD.
  * @param {'article'|'website'} [p.tipo] Tipo para a prévia do link.
  * @param {Array<object>} [p.grafo] Dados a mais para buscadores.
+ * @param {Array<object>} [p.anexos] Arquivos que a página oferece (as folhas em PDF), para buscadores.
  * @param {object} [p.sobre] Só na página sobre/: o que muda nos dados da página ("AboutPage", mainEntity).
  * @param {string} [p.classe] Classe do corpo da página.
  * @param {string} [p.previa] Título da prévia do link (por padrão, o título grande).
@@ -119,6 +122,7 @@ export function pagina(p) {
       inLanguage: 'pt-BR',
       isAccessibleForFree: true,
       mainEntityOfPage: endereco,
+      ...(p.anexos ? { associatedMedia: p.anexos } : {}),
       author: { '@id': `${p.site}#organizacao` },
       publisher: { '@id': `${p.site}#organizacao` },
     }] : [{
@@ -169,7 +173,7 @@ export function pagina(p) {
     <script src="../paginas.js" defer></script>
     <script type="application/ld+json">${dados(grafo)}</script>
   </head>
-  <body${p.classe ? ` class="${p.classe}"` : ''}>
+  <body${p.classe ? ` class="${p.classe}"` : ''}${p.anoDoTitulo ? ` data-ano-do-titulo="${p.anoDoTitulo}"` : ''}>
     <a class="pular" href="#conteudo">Pular para o texto</a>
     <header class="topo">
       <div class="topo-dentro">
@@ -191,7 +195,7 @@ export function pagina(p) {
         <header class="capa">
           <img src="../assets/fotos/${p.foto}.webp" alt="" width="1200" height="800" fetchpriority="high">
           <div class="capa-texto">
-            <h1>${html(p.titulo)}</h1>${p.sub ? `
+            <h1>${p.tituloMarcado ?? html(p.titulo)}</h1>${p.sub ? `
             <p>${html(p.sub)}</p>` : ''}
           </div>
         </header>

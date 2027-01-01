@@ -1,20 +1,18 @@
 // Páginas dos planos de leitura (planos/): endereço, título e abertura de cada um.
-// Os dias e as leituras são os do app (data/planos.json).
+// Os dias e as leituras são os do app (data/planos.json), e a folha em PDF é desenhada por folhas/folha.mjs.
 //
-// ANO: o ano das datas nas páginas ("Plano de leitura bíblica 2027") e na lista do versículo do dia.
-// Todo mês de dezembro, troque o ano aqui, nos títulos que o citam, e rode: node tools/gerar-paginas.mjs
+// {ano}: não escreva o ano nos textos. O gerador põe no lugar o ano certo de cada plano (planCalendar, em
+// src/plans.mjs), e, quando o ano vira, a própria página troca sozinha (folhas/ano.mjs).
 //
 // Campos: id (endereço, não mude depois de publicado), titulo, busca, descricao, foto, abertura e veja, como em
-// temas.mjs, e datas: 'ano' (a partir de 1º de janeiro) ou 'epoca' (a partir do dia certo daquela época).
-
-export const ANO = 2027;
+// temas.mjs, e datas: 'ano' (de 1º de janeiro a 31 de dezembro) ou 'epoca' (a partir do dia certo daquela época).
 
 export const PLANOS = {
   'biblia-1-ano': {
     id: 'biblia-em-1-ano',
-    titulo: 'Plano de leitura bíblica 2027: a Bíblia em 1 ano',
-    busca: 'Plano de leitura bíblica 2027: a Bíblia em 1 ano',
-    descricao: 'Plano de leitura da Bíblia em 1 ano, dia a dia, com as datas de 2027 e pronto para imprimir: os 1.189 capítulos em 365 dias, uns 10 minutos por dia.',
+    titulo: 'Plano de leitura bíblica {ano}: a Bíblia em 1 ano',
+    busca: 'Plano de leitura da Bíblia {ano}: PDF para imprimir',
+    descricao: 'Baixe grátis o plano de leitura da Bíblia {ano} em PDF para imprimir: uma folha, frente e verso, com quadradinhos. A Bíblia inteira em 1 ano, dia a dia.',
     foto: 'sol-na-montanha',
     datas: 'ano',
     abertura: [
@@ -27,7 +25,7 @@ export const PLANOS = {
     id: 'novo-testamento-em-90-dias',
     titulo: 'Plano de leitura em 3 meses: o Novo Testamento em 90 dias',
     busca: 'Plano de leitura em 3 meses: Novo Testamento',
-    descricao: 'Plano de leitura bíblica em 3 meses: os 27 livros do Novo Testamento em 90 dias, do nascimento de Jesus ao Apocalipse, com a lista de cada dia para imprimir.',
+    descricao: 'Plano de leitura bíblica em 3 meses: os 27 livros do Novo Testamento em 90 dias, do nascimento de Jesus ao Apocalipse, com uma folha em PDF para imprimir.',
     foto: 'estrada',
     abertura: [
       'Do nascimento de Jesus ao Apocalipse, em três meses. São uns nove minutos por dia, e no fim você terá lido os 27 livros do Novo Testamento.',
@@ -39,7 +37,7 @@ export const PLANOS = {
     id: 'salmos-em-30-dias',
     titulo: 'Plano de leitura: os 150 Salmos em 30 dias',
     busca: 'Plano de leitura: os 150 Salmos em 30 dias',
-    descricao: 'Plano para ler os 150 Salmos em 30 dias, em porções de tamanho parecido, uns sete minutos por dia. Com a lista de cada dia, pronta para imprimir.',
+    descricao: 'Plano para ler os 150 Salmos em 30 dias, em porções de tamanho parecido, uns sete minutos por dia. Com uma folha em PDF para imprimir.',
     foto: 'estrelas',
     abertura: [
       'Os Salmos são o livro de orações da Bíblia. Há louvor, reclamação, medo, saudade e gratidão, às vezes na mesma página. Em trinta dias dá para passar por todos.',
@@ -51,7 +49,7 @@ export const PLANOS = {
     id: 'proverbios-em-31-dias',
     titulo: 'Plano de leitura: Provérbios em 31 dias',
     busca: 'Plano de leitura: Provérbios em 31 dias',
-    descricao: 'Um capítulo de Provérbios por dia, durante um mês: conselhos curtos sobre trabalho, amizade, dinheiro e família. Dois minutos por dia, com lista para imprimir.',
+    descricao: 'Um capítulo de Provérbios por dia, durante um mês: conselhos curtos sobre trabalho, amizade, dinheiro e família. Dois minutos por dia, com PDF para imprimir.',
     foto: 'janela',
     abertura: [
       'Provérbios tem 31 capítulos, um para cada dia do mês. É só olhar o calendário: no dia 5, leia o capítulo 5.',
@@ -63,7 +61,7 @@ export const PLANOS = {
     id: 'marcos-em-16-dias',
     titulo: 'Por onde começar a ler a Bíblia: Marcos em 16 dias',
     busca: 'Por onde começar a ler a Bíblia: Marcos em 16 dias',
-    descricao: 'Vai ler a Bíblia pela primeira vez? Comece por Marcos, o Evangelho mais curto: um capítulo por dia, uns quatro minutos, com a lista dos 16 dias para imprimir.',
+    descricao: 'Vai ler a Bíblia pela primeira vez? Comece por Marcos, o Evangelho mais curto: um capítulo por dia, uns quatro minutos, com a folha em PDF para imprimir.',
     foto: 'lago-parado',
     abertura: [
       'Para quem nunca leu a Bíblia, Marcos é um bom começo. É o Evangelho mais curto e o mais rápido no ritmo: Jesus ensina, cura, acalma a tempestade e caminha até a cruz e o túmulo vazio.',
@@ -73,9 +71,9 @@ export const PLANOS = {
   },
   'quaresma-40': {
     id: 'quaresma-em-40-dias',
-    titulo: 'Quaresma 2027: leitura da Bíblia em 40 dias',
-    busca: 'Quaresma 2027: leitura da Bíblia em 40 dias',
-    descricao: 'Plano de leitura da Bíblia para a Quaresma de 2027: 40 dias, um capítulo por dia, do deserto ao caminho da cruz, começando na Quarta-feira de Cinzas.',
+    titulo: 'Quaresma {ano}: leitura da Bíblia em 40 dias',
+    busca: 'Quaresma {ano}: leitura da Bíblia em 40 dias',
+    descricao: 'Plano de leitura da Bíblia para a Quaresma de {ano}: 40 dias, um capítulo por dia, do deserto ao caminho da cruz, desde a Quarta-feira de Cinzas. Com PDF.',
     foto: 'duna',
     datas: 'epoca',
     abertura: [
@@ -86,9 +84,9 @@ export const PLANOS = {
   },
   'semana-santa-8': {
     id: 'semana-santa-em-8-dias',
-    titulo: 'Semana Santa 2027: leitura da Bíblia em 8 dias',
-    busca: 'Semana Santa 2027: leitura bíblica em 8 dias',
-    descricao: 'Leitura da Bíblia para a Semana Santa de 2027, do Domingo de Ramos à Páscoa: um capítulo por dia sobre a última semana de Jesus em Jerusalém.',
+    titulo: 'Semana Santa {ano}: leitura da Bíblia em 8 dias',
+    busca: 'Semana Santa {ano}: leitura bíblica em 8 dias',
+    descricao: 'Leitura da Bíblia para a Semana Santa de {ano}, do Domingo de Ramos à Páscoa: um capítulo por dia sobre a última semana de Jesus em Jerusalém.',
     foto: 'vale',
     datas: 'epoca',
     abertura: [
@@ -99,9 +97,9 @@ export const PLANOS = {
   },
   'pentecostes-7': {
     id: 'pentecostes-em-7-dias',
-    titulo: 'Pentecostes 2027: leitura da Bíblia em 7 dias',
-    busca: 'Pentecostes 2027: leitura bíblica em 7 dias',
-    descricao: 'Sete dias de leitura da Bíblia até o Pentecostes de 2027: a promessa do Espírito Santo, das palavras dos profetas às de Jesus, até Atos 2.',
+    titulo: 'Pentecostes {ano}: leitura da Bíblia em 7 dias',
+    busca: 'Pentecostes {ano}: leitura bíblica em 7 dias',
+    descricao: 'Sete dias de leitura da Bíblia até o Pentecostes de {ano}: a promessa do Espírito Santo, das palavras dos profetas às de Jesus, até Atos 2.',
     foto: 'nuvens-no-mar',
     datas: 'epoca',
     abertura: [
@@ -165,7 +163,7 @@ export const PLANOS = {
     id: 'esperanca-em-7-dias',
     titulo: 'Plano de leitura: sete dias de esperança',
     busca: 'Plano de leitura: sete dias de esperança',
-    descricao: 'Um plano curto para voltar a ler a Bíblia: sete dias de esperança, um capítulo por dia, de João 1 a Romanos 8, uns três minutos cada, com lista para imprimir.',
+    descricao: 'Um plano curto para voltar a ler a Bíblia: sete dias de esperança, um capítulo por dia, de João 1 a Romanos 8, uns três minutos cada, com PDF para imprimir.',
     foto: 'cachoeira',
     abertura: [
       'Uma semana para criar espaço na rotina e voltar a ler a Bíblia. São sete capítulos conhecidos, um por dia, que falam de começo, coragem, amor e esperança.',

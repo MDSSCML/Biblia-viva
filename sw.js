@@ -17,6 +17,7 @@
  * - Link de devocional (devocional/<nome>.html): quem já tem o app vai direto para o texto, mesmo sem internet.
  * - Páginas para ler (livros/, versiculos/, passagens/, planos/, palavras/, versiculo-do-dia/) e a de quem criou (sobre/):
  *   não entram na instalação; cada uma é guardada quando é aberta. Sem internet e sem cópia, a pessoa vai para o app.
+ *   O mesmo vale para as folhas dos planos em PDF (planos/*.pdf) e para o que elas usam (folhas/).
  * - Fora do site (bible-api, Firebase/IA) e a IA local (/api/): o service worker não mexe.
  *   Sem internet, a leitura usa o arquivo BPM pelo app (offline-bible.mjs).
  *
@@ -415,6 +416,11 @@ function isAppPage(url) {
   return ['', 'index.html'].includes(sitePath(url));
 }
 
+/** É uma folha em PDF (planos/plano-de-leitura-....pdf)? */
+function isPdf(url) {
+  return url.pathname.endsWith('.pdf');
+}
+
 self.addEventListener('install', (event) => {
   // Guarda tudo de uma vez; se algum arquivo faltar, tenta de novo na próxima visita.
   event.waitUntil(
@@ -483,8 +489,10 @@ async function networkFirst(request) {
   }
   const cached = await cachedCopy(request);
   if (cached) return cached;
-  // Sem cópia, espera a rede mesmo (ou mostra o erro do navegador). Página para ler sem internet: abre o app.
-  if (request.mode === 'navigate' && !isAppPage(new URL(request.url))) {
+  // Sem cópia, espera a rede mesmo (ou mostra o erro do navegador). Página para ler sem internet: abre o app. Um PDF,
+  // não: o app seria salvo no aparelho com nome de PDF.
+  const url = new URL(request.url);
+  if (request.mode === 'navigate' && !isAppPage(url) && !isPdf(url)) {
     return network.catch(() => Response.redirect(self.registration.scope, 302));
   }
   return network;

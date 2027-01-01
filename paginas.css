@@ -383,7 +383,8 @@ cite {
   padding: 3px 0;
 }
 
-.lista span {
+/* A explicação, embaixo do link (o ano, dentro do link, não é uma). */
+.lista li > span {
   display: block;
   color: var(--soft);
   font-size: 16px;
@@ -440,6 +441,61 @@ cite {
 
 .conhecidos .biblia + .acoes {
   margin-bottom: 24px;
+}
+
+/* ---------- Folha em PDF para imprimir (planos/) ---------- */
+
+/* A capa fica mais baixa: no celular, o botão de baixar aparece logo na primeira tela. */
+.plano .capa {
+  min-height: 220px;
+}
+
+/* O texto fica ao lado da figura; com a letra grande, quando não cabe, desce para baixo dela. */
+.baixar .texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+
+.baixar .texto > p {
+  flex: 1 1 8.2em;
+}
+
+/* A miniatura é papel: continua branca no tema escuro. */
+.folha {
+  display: block;
+  width: 104px;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.baixar p {
+  margin: 0;
+}
+
+.baixar .texto > .baixar-botao,
+.baixar .texto > .acoes {
+  flex-basis: 100%;
+}
+
+.baixar .botao {
+  display: block;
+  padding-block: 11px;
+}
+
+.baixar .acoes {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* Aviso de folhas/ano.mjs, quando o PDF do ano novo não pôde ser montado. */
+.texto [role="alert"] {
+  display: block;
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 16px;
 }
 
 /* ---------- Dias dos planos ---------- */
@@ -654,7 +710,7 @@ summary {
 
 :root[data-simple="on"] .margem,
 :root[data-simple="on"] .acoes,
-:root[data-simple="on"] .lista span,
+:root[data-simple="on"] .lista li > span,
 :root[data-simple="on"] .trilha ol {
   font-size: 18px;
 }
@@ -667,6 +723,32 @@ summary {
 
   .capa-texto {
     padding: 40px 44px 38px;
+  }
+
+  .plano .capa {
+    min-height: 320px;
+  }
+
+  .baixar .texto {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+    gap: 14px 30px;
+  }
+
+  .baixar .folha {
+    grid-row: 1 / span 4;
+    width: 100%;
+  }
+
+  .baixar-botao,
+  .baixar .acoes {
+    grid-column: 2;
+  }
+
+  .baixar .botao {
+    display: inline-block;
   }
 
   .linha {
@@ -748,6 +830,7 @@ summary {
   .capa img,
   .capa::after,
   .linha.veja,
+  #imprimir,
   .convite,
   .rodape nav,
   .acoes,
@@ -764,7 +847,9 @@ summary {
     padding: 0;
   }
 
-  .capa {
+  .capa,
+  .plano .capa,
+  .sobre .capa {
     display: block;
     min-height: 0;
     background: none;
