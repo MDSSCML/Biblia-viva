@@ -66,6 +66,7 @@
 - Corpus BPM local para busca textual e testes automatizados.
 
 ### Alterado
+- Devocionais: **José chorou alto** e **Levante-se e coma** ficaram mais perto do que a Bíblia conta (o primeiro e o segundo choro de José, a parada em Berseba, o pão assado nas brasas com água e a missão de Eliseu).
 - Devocionais: em 14 textos, o que estava na leitura e o texto não dizia agora entra nele, como o envio dos discípulos em **Com a porta trancada** e a rede cheia em **Brasas na praia**.
 - Link de um devocional: quem ainda não tem o app vê a página com o texto inteiro e o botão "Abrir no aplicativo"; antes, a página passava direto para o app, e o Google não tinha o que ler nela. Quem já tem o app continua indo direto para o texto.
 - `tools/gerar-devocionais.mjs` não escreve mais as páginas de `devocional/`: agora são feitas por `tools/gerar-paginas.mjs`, com as outras.
